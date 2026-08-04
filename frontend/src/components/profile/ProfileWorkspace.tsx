@@ -1,0 +1,379 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  BookOpen,
+  Check,
+  Copy,
+  Link2,
+  UserRound,
+} from "lucide-react";
+import { useAuth } from "@/contexts/auth-context";
+import { findStudentByInviteCode } from "@/lib/auth/mock-auth";
+import {
+  AuthError,
+  GRADES,
+  SUBJECTS,
+  type Grade,
+  type SubjectId,
+  type User,
+} from "@/lib/auth/types";
+import {
+  Field,
+  FormError,
+  FormSuccess,
+  SubmitButton,
+  TextInput,
+} from "@/components/auth/FormFields";
+
+function roleLabel(role: User["role"]) {
+  return role === "student" ? "دانش‌آموز" : "ولی";
+}
+
+function InviteCodeCard({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <section className="rounded-[1.5rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-6">
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft text-primary-deep">
+          <Link2 className="h-4 w-4" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-extrabold tracking-tight">کد دعوت شما</h2>
+          <p className="mt-1 text-sm leading-7 text-muted-fg">
+            این کد را به ولی بدهید تا حساب‌تان را در پروفایل خودش وصل کند.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <code
+              dir="ltr"
+              className="inline-flex min-h-11 items-center rounded-xl border border-border bg-white px-3.5 font-mono text-sm font-bold tracking-wider text-foreground"
+            >
+              {code}
+            </code>
+            <button
+              type="button"
+              onClick={() => void copyCode()}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-white px-3.5 text-sm font-semibold transition hover:border-primary/40"
+            >
+              {copied ? (
+                <>
+                  <Check className="h-4 w-4 text-primary-deep" aria-hidden />
+                  کپی شد
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4 text-primary-deep" aria-hidden />
+                  کپی کد
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function LinkedChildCard({ child }: { child: User | null }) {
+  if (!child) {
+    return (
+      <section className="rounded-[1.5rem] border border-dashed border-border bg-soft/30 p-5 sm:p-6">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-muted-fg">
+            <BookOpen className="h-4 w-4" aria-hidden />
+          </span>
+          <div>
+            <h2 className="text-base font-extrabold tracking-tight">فرزند متصل</h2>
+            <p className="mt-1 text-sm leading-7 text-muted-fg">
+              هنوز حساب دانش‌آموزی با این کد در داده ماک پیدا نشد. کد را ذخیره کنید تا داشبورد با
+              پروفایل آزمایشی ساخته شود.
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const gradeLabel = GRADES.find((g) => g.value === child.profile.grade)?.label;
+  const subjectLabels = SUBJECTS.filter((s) =>
+    child.profile.subjects.includes(s.id),
+  ).map((s) => s.label);
+
+  return (
+    <section className="rounded-[1.5rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-6">
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft text-primary-deep">
+          <BookOpen className="h-4 w-4" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-extrabold tracking-tight">فرزند متصل</h2>
+          <p className="mt-1 text-sm leading-7 text-muted-fg">
+            از روی کد دعوت در داده آزمایشی فرانت‌اند شناسایی شده است.
+          </p>
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-border bg-soft/35 px-3.5 py-3">
+              <dt className="text-xs text-muted-fg">نام</dt>
+              <dd className="mt-0.5 font-bold">{child.profile.fullName}</dd>
+            </div>
+            <div className="rounded-xl border border-border bg-soft/35 px-3.5 py-3">
+              <dt className="text-xs text-muted-fg">پایه</dt>
+              <dd className="mt-0.5 font-bold">{gradeLabel ?? "—"}</dd>
+            </div>
+            <div className="rounded-xl border border-border bg-soft/35 px-3.5 py-3 sm:col-span-2">
+              <dt className="text-xs text-muted-fg">دروس تمرکز</dt>
+              <dd className="mt-1 flex flex-wrap gap-1.5">
+                {subjectLabels.length > 0 ? (
+                  subjectLabels.map((label) => (
+                    <span
+                      key={label}
+                      className="rounded-lg border border-border bg-white px-2.5 py-1 text-xs font-semibold"
+                    >
+                      {label}
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-sm text-muted-fg">تعیین نشده</span>
+                )}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ProfileEditForm({ user }: { user: User }) {
+  const { updateProfile } = useAuth();
+  const router = useRouter();
+  const isStudent = user.role === "student";
+  const isFirstSetup = !user.profile.completed;
+
+  const [fullName, setFullName] = useState(user.profile.fullName);
+  const [phone, setPhone] = useState(user.profile.phone ?? "");
+  const [grade, setGrade] = useState<Grade | undefined>(user.profile.grade);
+  const [subjects, setSubjects] = useState<SubjectId[]>(user.profile.subjects);
+  const [childInviteCode, setChildInviteCode] = useState(
+    user.profile.childInviteCode ?? "",
+  );
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  function toggleSubject(id: SubjectId) {
+    setSubjects((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    setLoading(true);
+    try {
+      await updateProfile({
+        fullName,
+        phone,
+        grade,
+        subjects,
+        childInviteCode,
+      });
+      setSuccess("پروفایل ذخیره شد.");
+      if (isFirstSetup) {
+        router.replace("/home");
+      }
+    } catch (err) {
+      setError(err instanceof AuthError ? err.message : "ذخیره پروفایل ناموفق بود.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      className="rounded-[1.5rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-6"
+      noValidate
+    >
+      <h2 className="text-base font-extrabold tracking-tight">
+        {isFirstSetup ? "تکمیل پروفایل" : "ویرایش اطلاعات"}
+      </h2>
+      <p className="mt-1 text-sm leading-7 text-muted-fg">
+        {isStudent
+          ? "پایه و دروس تمرکز را تنظیم کنید تا خانه و معلم هوشمند دقیق‌تر شوند."
+          : "کد دعوت فرزند را وارد کنید تا پیشرفت او در خانه ولی دیده شود."}
+      </p>
+
+      <div className="mt-5 space-y-5">
+        <FormError message={error} />
+        <FormSuccess message={success} />
+
+        <Field label="نام و نام خانوادگی">
+          <TextInput
+            name="fullName"
+            autoComplete="name"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            required
+          />
+        </Field>
+
+        <Field label="شماره موبایل" hint="اختیاری — برای اعلان‌ها">
+          <TextInput
+            name="phone"
+            type="tel"
+            inputMode="tel"
+            dir="ltr"
+            className="text-left"
+            placeholder="0912…"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+        </Field>
+
+        {isStudent ? (
+          <>
+            <Field label="پایه تحصیلی">
+              <select
+                name="grade"
+                value={grade ?? ""}
+                onChange={(e) =>
+                  setGrade(e.target.value ? (Number(e.target.value) as Grade) : undefined)
+                }
+                className="min-h-12 w-full cursor-pointer rounded-xl border border-border bg-white px-3.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                required
+              >
+                <option value="" disabled>
+                  انتخاب پایه
+                </option>
+                {GRADES.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <fieldset>
+              <legend className="mb-2 text-sm font-semibold text-foreground">
+                دروس مورد تمرکز
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {SUBJECTS.map((subject) => {
+                  const selected = subjects.includes(subject.id);
+                  return (
+                    <button
+                      key={subject.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => toggleSubject(subject.id)}
+                      className={`min-h-11 cursor-pointer rounded-xl border px-3.5 text-sm font-bold transition ${
+                        selected
+                          ? "border-primary bg-soft text-primary-deep"
+                          : "border-border bg-white text-muted-fg hover:border-primary/40 hover:text-foreground"
+                      }`}
+                    >
+                      {subject.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          </>
+        ) : (
+          <Field
+            label="کد دعوت فرزند"
+            hint="کد را از پروفایل دانش‌آموز بگیرید — حساب نمونه: NOVIS-9A2K"
+          >
+            <TextInput
+              name="childInviteCode"
+              dir="ltr"
+              className="text-left font-mono tracking-wider"
+              placeholder="NOVIS-XXXX"
+              value={childInviteCode}
+              onChange={(e) => setChildInviteCode(e.target.value.toUpperCase())}
+              required
+            />
+          </Field>
+        )}
+
+        <SubmitButton loading={loading}>
+          {isFirstSetup ? "تکمیل پروفایل و ادامه" : "ذخیره تغییرات"}
+        </SubmitButton>
+      </div>
+    </form>
+  );
+}
+
+export function ProfileWorkspace() {
+  const { user } = useAuth();
+
+  if (!user) return null;
+
+  const isStudent = user.role === "student";
+  const gradeLabel = GRADES.find((g) => g.value === user.profile.grade)?.label;
+  const inviteCode = user.profile.inviteCode;
+  const linkedChild =
+    !isStudent && user.profile.childInviteCode
+      ? findStudentByInviteCode(user.profile.childInviteCode)
+      : null;
+
+  return (
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-10">
+      <section className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-surface/90 p-6 shadow-[var(--shadow-lift)] sm:p-8">
+        <div
+          className="pointer-events-none absolute -start-16 -top-20 h-48 w-48 rounded-full bg-primary/15 blur-3xl"
+          aria-hidden
+        />
+        <div
+          className="pointer-events-none absolute -bottom-24 -end-10 h-56 w-56 rounded-full bg-accent/15 blur-3xl"
+          aria-hidden
+        />
+
+        <div className="relative flex items-start gap-4">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-deep text-on-primary shadow-[var(--shadow-glow)]">
+            <UserRound className="h-5 w-5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-primary-deep">پروفایل</p>
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
+              {user.profile.fullName || "حساب کاربری"}
+            </h1>
+            <p className="mt-2 text-sm leading-7 text-muted-fg sm:text-base">
+              {roleLabel(user.role)}
+              {" · "}
+              <span dir="ltr" className="inline-block">
+                {user.email}
+              </span>
+              {gradeLabel ? ` · ${gradeLabel}` : ""}
+              {!user.profile.completed
+                ? " — قبل از ورود به خانه، پروفایل را کامل کنید."
+                : " — داده آزمایشی فقط در فرانت‌اند ذخیره می‌شود."}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <div className="mt-6 space-y-6">
+        {isStudent && inviteCode ? <InviteCodeCard code={inviteCode} /> : null}
+        {!isStudent && user.profile.childInviteCode ? (
+          <LinkedChildCard child={linkedChild} />
+        ) : null}
+        <ProfileEditForm key={user.id} user={user} />
+      </div>
+    </main>
+  );
+}

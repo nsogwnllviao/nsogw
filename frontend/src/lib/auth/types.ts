@@ -16,6 +16,9 @@ export type UserProfile = {
   phone?: string;
   grade?: Grade;
   subjects: SubjectId[];
+  /** Student-owned shareable code for parent linking (frontend mock). */
+  inviteCode?: string;
+  /** Parent-entered code that links to a child account. */
   childInviteCode?: string;
   completed: boolean;
 };

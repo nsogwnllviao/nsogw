@@ -30,6 +30,7 @@ const DEMO_USERS: StoredUser[] = [
       phone: "09120000001",
       grade: 9,
       subjects: ["math", "science", "persian"],
+      inviteCode: "NOVIS-9A2K",
       completed: true,
     },
   },
@@ -75,12 +76,53 @@ function createToken(prefix: string) {
   return `${prefix}_${random}`;
 }
 
+function createInviteCode() {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let suffix = "";
+  for (let i = 0; i < 4; i += 1) {
+    const idx =
+      typeof crypto !== "undefined" && "getRandomValues" in crypto
+        ? crypto.getRandomValues(new Uint32Array(1))[0] % alphabet.length
+        : Math.floor(Math.random() * alphabet.length);
+    suffix += alphabet[idx];
+  }
+  return `NOVIS-${suffix}`;
+}
+
+/** Find a student by invite code — frontend mock directory lookup. */
+export function findStudentByInviteCode(code: string): User | null {
+  const normalized = code.trim().toUpperCase();
+  if (!normalized) return null;
+  const users = ensureSeedUsers();
+  const match = users.find(
+    (item) =>
+      item.role === "student" &&
+      item.profile.inviteCode?.toUpperCase() === normalized,
+  );
+  return match ? stripPassword(match) : null;
+}
+
 function ensureSeedUsers() {
   const existing = readUsers();
-  if (existing.length > 0) return existing;
+  if (existing.length === 0) {
+    writeUsers(DEMO_USERS);
+    return DEMO_USERS;
+  }
 
-  writeUsers(DEMO_USERS);
-  return DEMO_USERS;
+  let changed = false;
+  const next = existing.map((user) => {
+    if (user.role !== "student" || user.profile.inviteCode) return user;
+    changed = true;
+    const inviteCode =
+      user.id === "demo-student" ? "NOVIS-9A2K" : createInviteCode();
+    return {
+      ...user,
+      profile: { ...user.profile, inviteCode },
+    };
+  });
+
+  if (changed) writeUsers(next);
+  return next;
 }
 
 function createSession(user: StoredUser): Session {
@@ -111,8 +153,21 @@ export const DEMO_CREDENTIALS = {
 /** Mock auth API — swap this module for real backend calls later. */
 export async function getSession(): Promise<Session | null> {
   await delay(120);
-  ensureSeedUsers();
-  return readSession();
+  const users = ensureSeedUsers();
+  const session = readSession();
+  if (!session) return null;
+
+  const fresh = users.find((item) => item.id === session.user.id);
+  if (!fresh) {
+    clearSession();
+    return null;
+  }
+
+  const next: Session = { ...session, user: stripPassword(fresh) };
+  if (JSON.stringify(next.user) !== JSON.stringify(session.user)) {
+    writeSession(next);
+  }
+  return next;
 }
 
 export async function login(input: AuthCredentials): Promise<Session> {
@@ -204,21 +259,30 @@ export async function updateProfile(input: UpdateProfileInput): Promise<Session>
   }
 
   if (session.user.role === "parent") {
-    const code = input.childInviteCode?.trim();
+    const code = input.childInviteCode?.trim().toUpperCase();
     if (!code || code.length < 4) {
       throw new AuthError("VALIDATION", "کد دعوت فرزند را وارد کنید.");
     }
   }
 
+  const existing = users[index];
+  const studentInviteCode =
+    session.user.role === "student"
+      ? existing.profile.inviteCode ?? createInviteCode()
+      : undefined;
+
   const nextUser: StoredUser = {
-    ...users[index],
+    ...existing,
     profile: {
       fullName: input.fullName.trim(),
       phone: input.phone?.trim() || undefined,
       grade: session.user.role === "student" ? input.grade : undefined,
       subjects: session.user.role === "student" ? input.subjects : [],
+      inviteCode: studentInviteCode,
       childInviteCode:
-        session.user.role === "parent" ? input.childInviteCode?.trim() : undefined,
+        session.user.role === "parent"
+          ? input.childInviteCode?.trim().toUpperCase()
+          : undefined,
       completed: true,
     },
   };
