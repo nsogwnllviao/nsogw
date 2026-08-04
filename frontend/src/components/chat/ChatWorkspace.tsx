@@ -1,0 +1,252 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { History, AlertCircle } from "lucide-react";
+import { SUBJECTS, type SubjectId } from "@/lib/auth/types";
+import { useAuth } from "@/contexts/auth-context";
+import {
+  createConversation,
+  deleteConversation,
+  getConversation,
+  getDailyUsage,
+  listConversations,
+  sendMessage,
+} from "@/lib/chat/mock-chat";
+import {
+  ChatError,
+  type Conversation,
+  type ConversationSummary,
+  type DailyUsage,
+} from "@/lib/chat/types";
+import { ChatComposer } from "./ChatComposer";
+import { ChatSidebar } from "./ChatSidebar";
+import { ChatThread } from "./ChatThread";
+import { NewChatPanel } from "./NewChatPanel";
+
+type ChatWorkspaceProps = {
+  conversationId?: string;
+};
+
+export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
+  const { user } = useAuth();
+  const router = useRouter();
+
+  const [summaries, setSummaries] = useState<ConversationSummary[]>([]);
+  const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [subject, setSubject] = useState<SubjectId>("math");
+  const [usage, setUsage] = useState<DailyUsage | null>(null);
+  const [loadingList, setLoadingList] = useState(true);
+  const [loadingThread, setLoadingThread] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const refreshMeta = useCallback(async () => {
+    const [nextList, nextUsage] = await Promise.all([listConversations(), getDailyUsage()]);
+    setSummaries(nextList);
+    setUsage(nextUsage);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        setLoadingList(true);
+        await refreshMeta();
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof ChatError ? err.message : "بارگذاری تاریخچه ناموفق بود.");
+        }
+      } finally {
+        if (!cancelled) setLoadingList(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshMeta]);
+
+  useEffect(() => {
+    if (user?.profile.subjects[0]) {
+      setSubject(user.profile.subjects[0]);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!conversationId) {
+      setConversation(null);
+      setLoadingThread(false);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        setLoadingThread(true);
+        setError(null);
+        const next = await getConversation(conversationId);
+        if (!cancelled) setConversation(next);
+      } catch (err) {
+        if (!cancelled) {
+          setConversation(null);
+          setError(err instanceof ChatError ? err.message : "گفتگو پیدا نشد.");
+          router.replace("/chat");
+        }
+      } finally {
+        if (!cancelled) setLoadingThread(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [conversationId, router]);
+
+  const limitReached = Boolean(usage && usage.used >= usage.limit);
+
+  async function handleStart(firstMessage: string) {
+    setError(null);
+    setPending(true);
+    try {
+      const created = await createConversation({ subject, firstMessage });
+      await refreshMeta();
+      setConversation(created);
+      setSidebarOpen(false);
+      router.push(`/chat/${created.id}`);
+    } catch (err) {
+      setError(err instanceof ChatError ? err.message : "شروع گفتگو ناموفق بود.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function handleSend(content: string) {
+    if (!conversation) return;
+    setError(null);
+    setPending(true);
+
+    const optimisticUser = {
+      id: `temp_${Date.now()}`,
+      role: "user" as const,
+      content,
+      createdAt: new Date().toISOString(),
+    };
+    setConversation({
+      ...conversation,
+      messages: [...conversation.messages, optimisticUser],
+    });
+
+    try {
+      const updated = await sendMessage({
+        conversationId: conversation.id,
+        content,
+      });
+      setConversation(updated);
+      await refreshMeta();
+    } catch (err) {
+      setConversation(conversation);
+      setError(err instanceof ChatError ? err.message : "ارسال پیام ناموفق بود.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    setError(null);
+    try {
+      await deleteConversation(id);
+      await refreshMeta();
+      if (conversationId === id) {
+        setConversation(null);
+        router.push("/chat");
+      }
+    } catch (err) {
+      setError(err instanceof ChatError ? err.message : "حذف گفتگو ناموفق بود.");
+    }
+  }
+
+  const subjectLabel =
+    SUBJECTS.find((s) => s.id === conversation?.subject)?.label ?? "درس";
+
+  return (
+    <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-center justify-between gap-3 border-b border-border/70 bg-surface/80 px-4 py-2.5 lg:hidden">
+          <button
+            type="button"
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-white px-3 text-sm font-semibold"
+            onClick={() => setSidebarOpen(true)}
+          >
+            <History className="h-4 w-4 text-primary-deep" aria-hidden />
+            تاریخچه
+          </button>
+          <p className="text-xs text-muted-fg">
+            {loadingList ? "…" : `${summaries.length} گفتگو`}
+          </p>
+        </div>
+
+        {error ? (
+          <div
+            className="mx-4 mt-3 flex items-start gap-2 rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm text-foreground sm:mx-6"
+            role="alert"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+            <p>{error}</p>
+          </div>
+        ) : null}
+
+        {conversationId && loadingThread ? (
+          <div className="flex flex-1 items-center justify-center">
+            <div
+              className="h-10 w-10 animate-spin rounded-full border-2 border-soft border-t-primary"
+              role="status"
+              aria-label="در حال بارگذاری گفتگو"
+            />
+          </div>
+        ) : conversation ? (
+          <>
+            <ChatThread
+              messages={conversation.messages}
+              pending={pending}
+              title={conversation.title}
+              subjectLabel={subjectLabel}
+            />
+            <ChatComposer
+              pending={pending}
+              disabled={limitReached}
+              onSend={handleSend}
+            />
+          </>
+        ) : (
+          <NewChatPanel
+            subject={subject}
+            onSubjectChange={setSubject}
+            pending={pending}
+            disabled={limitReached}
+            onStart={handleStart}
+          />
+        )}
+      </div>
+
+      <ChatSidebar
+        items={summaries}
+        activeId={conversationId ?? null}
+        usage={usage}
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        onSelect={(id) => {
+          setSidebarOpen(false);
+          router.push(`/chat/${id}`);
+        }}
+        onNew={() => {
+          setSidebarOpen(false);
+          setConversation(null);
+          setError(null);
+          router.push("/chat");
+        }}
+        onDelete={(id) => void handleDelete(id)}
+      />
+    </div>
+  );
+}

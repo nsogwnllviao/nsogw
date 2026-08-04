@@ -1,0 +1,102 @@
+import type { SubjectId } from "@/lib/auth/types";
+
+export type MessageRole = "user" | "assistant" | "system";
+
+export type ChatMessage = {
+  id: string;
+  role: MessageRole;
+  content: string;
+  createdAt: string;
+};
+
+export type Conversation = {
+  id: string;
+  userId: string;
+  subject: SubjectId;
+  title: string;
+  messages: ChatMessage[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ConversationSummary = {
+  id: string;
+  subject: SubjectId;
+  title: string;
+  preview: string;
+  updatedAt: string;
+  messageCount: number;
+};
+
+export type DailyUsage = {
+  date: string;
+  used: number;
+  limit: number;
+};
+
+export type CreateConversationInput = {
+  subject: SubjectId;
+  firstMessage?: string;
+};
+
+export type SendMessageInput = {
+  conversationId: string;
+  content: string;
+};
+
+export type ChatErrorCode =
+  | "UNAUTHORIZED"
+  | "NOT_FOUND"
+  | "VALIDATION"
+  | "DAILY_LIMIT"
+  | "EMPTY";
+
+export class ChatError extends Error {
+  code: ChatErrorCode;
+
+  constructor(code: ChatErrorCode, message: string) {
+    super(message);
+    this.name = "ChatError";
+    this.code = code;
+  }
+}
+
+export const FREE_DAILY_QUESTION_LIMIT = 10;
+
+export const SUGGESTED_PROMPTS: Record<SubjectId, string[]> = {
+  math: [
+    "معادله درجه دو رو چطور حل کنم؟",
+    "فرق بین محیط و مساحت چیه؟",
+    "برای حل مسئله نسبت و تناسب راهنمایی می‌خواهم.",
+  ],
+  science: [
+    "فتوسنتز دقیقاً چه مراحلی دارد؟",
+    "تفاوت سلول گیاهی و جانوری چیست؟",
+    "چرخه آب را مرحله‌به‌مرحله توضیح بده.",
+  ],
+  physics: [
+    "قانون دوم نیوتن را با مثال توضیح بده.",
+    "انرژی پتانسیل و جنبشی چه فرقی دارند؟",
+    "مدار الکتریکی سری و موازی را مقایسه کن.",
+  ],
+  chemistry: [
+    "جدول تناوبی را چطور بخوانم؟",
+    "تفاوت پیوند یونی و کووالانسی چیست؟",
+    "تعادل شیمیایی را ساده توضیح بده.",
+  ],
+  persian: [
+    "آرایه‌های ادبی این بیت را پیدا کنیم؟",
+    "چطور خلاصه درس را بنویسم؟",
+    "معنی این شعر را گام‌به‌گام بگو.",
+  ],
+  arabic: [
+    "صرف فعل ماضی را تمرین کنیم.",
+    "تفاوت اسم فاعل و مفعول چیست؟",
+    "این جمله را تجزیه و ترکیب کنیم.",
+  ],
+  english: [
+    "Present perfect را با مثال توضیح بده.",
+    "چطور پاراگراف انگلیسی بنویسم؟",
+    "فرق between و among چیست؟",
+  ],
+};
