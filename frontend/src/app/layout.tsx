@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Syne, Vazirmatn } from "next/font/google";
+import { Providers } from "./providers";
 import "./globals.css";
 
 const vazirmatn = Vazirmatn({
@@ -30,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${vazirmatn.variable} ${syne.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans text-foreground bg-background">
-        {children}
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Menu, X, Sparkles } from "lucide-react";
+import { useAuth } from "@/contexts/auth-context";
 
 const links = [
   { href: "#features", label: "قابلیت‌ها" },
@@ -15,6 +17,13 @@ export function Header() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const reduce = useReducedMotion();
+  const { status, user } = useAuth();
+  const signedIn = status === "authenticated" && user;
+  const accountHref = signedIn
+    ? user.profile.completed
+      ? "/home"
+      : "/profile"
+    : "/register";
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -67,15 +76,23 @@ export function Header() {
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
-          <a
-            href="#cta"
-            className="cursor-pointer rounded-xl px-3 py-2 text-sm font-semibold text-muted-fg transition-colors hover:text-foreground"
-          >
-            ورود
-          </a>
-          <a href="#cta" className="btn-primary text-sm">
-            شروع رایگان
-          </a>
+          {signedIn ? (
+            <Link href={accountHref} className="btn-primary text-sm">
+              ورود به پنل
+            </Link>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="cursor-pointer rounded-xl px-3 py-2 text-sm font-semibold text-muted-fg transition-colors hover:text-foreground"
+              >
+                ورود
+              </Link>
+              <Link href="/register" className="btn-primary text-sm">
+                شروع رایگان
+              </Link>
+            </>
+          )}
         </div>
 
         <button
@@ -110,13 +127,32 @@ export function Header() {
                   {link.label}
                 </a>
               ))}
-              <a
-                href="#cta"
-                className="btn-primary mt-2 justify-center text-sm"
-                onClick={() => setOpen(false)}
-              >
-                شروع رایگان
-              </a>
+              {signedIn ? (
+                <Link
+                  href={accountHref}
+                  className="btn-primary mt-2 justify-center text-sm"
+                  onClick={() => setOpen(false)}
+                >
+                  ورود به پنل
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    href="/login"
+                    className="mt-1 rounded-xl px-3 py-3 text-base font-semibold text-foreground hover:bg-soft/50"
+                    onClick={() => setOpen(false)}
+                  >
+                    ورود
+                  </Link>
+                  <Link
+                    href="/register"
+                    className="btn-primary mt-1 justify-center text-sm"
+                    onClick={() => setOpen(false)}
+                  >
+                    شروع رایگان
+                  </Link>
+                </>
+              )}
             </nav>
           </motion.div>
         ) : null}

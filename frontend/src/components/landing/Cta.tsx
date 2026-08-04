@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ArrowLeft, Building2, Rocket } from "lucide-react";
 import { Reveal } from "./Reveal";
 
@@ -21,16 +22,16 @@ export function Cta() {
             پلن رایگان برای شروع؛ وقتی آماده بودید، اشتراک دانش‌آموز یا دموی مدرسه را فعال کنید.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <a
-              href="#"
+            <Link
+              href="/register"
               className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl bg-white px-5 text-sm font-extrabold text-primary-deep shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
             >
               <Rocket className="h-4 w-4" aria-hidden />
               ساخت حساب رایگان
               <ArrowLeft className="h-4 w-4" aria-hidden />
-            </a>
+            </Link>
             <a
-              href="#"
+              href="mailto:hello@novis.app?subject=دموی%20مدرسه"
               className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl border border-white/35 bg-white/10 px-5 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white/15"
             >
               <Building2 className="h-4 w-4" aria-hidden />
