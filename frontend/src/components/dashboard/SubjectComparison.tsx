@@ -8,6 +8,8 @@ import type { SubjectScore } from "@/lib/dashboard/types";
 
 type SubjectComparisonProps = {
   scores: SubjectScore[];
+  /** Parent copy talks about the child; student copy is second-person. */
+  audience?: "student" | "parent";
 };
 
 function subjectLabel(subject: SubjectId) {
@@ -20,8 +22,9 @@ function deltaCopy(delta: number) {
   return "هم‌سطح میانگین هم‌پایه";
 }
 
-export function SubjectComparison({ scores }: SubjectComparisonProps) {
+export function SubjectComparison({ scores, audience = "student" }: SubjectComparisonProps) {
   const reduceMotion = useReducedMotion();
+  const isParent = audience === "parent";
 
   const ranked = useMemo(
     () =>
@@ -36,8 +39,13 @@ export function SubjectComparison({ scores }: SubjectComparisonProps) {
   const aheadCount = scores.filter((s) => s.score > s.peerAverage).length;
   const behindCount = scores.filter((s) => s.score < s.peerAverage).length;
 
-  const summary =
-    aheadCount > behindCount
+  const summary = isParent
+    ? aheadCount > behindCount
+      ? `در ${aheadCount} درس از میانگین هم‌پایه جلوتر است`
+      : behindCount > aheadCount
+        ? `در ${behindCount} درس جای پیشرفت دارد`
+        : "نزدیک به میانگین هم‌پایه است"
+    : aheadCount > behindCount
       ? `در ${aheadCount} درس از میانگین هم‌پایه جلوتری`
       : behindCount > aheadCount
         ? `در ${behindCount} درس جای پیشرفت داری`
@@ -67,7 +75,7 @@ export function SubjectComparison({ scores }: SubjectComparisonProps) {
               className="h-2.5 w-5 rounded-full bg-gradient-to-l from-primary to-primary-deep"
               aria-hidden
             />
-            نمره تو
+            {isParent ? "نمره فرزند" : "نمره تو"}
           </li>
           <li className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-white/80 px-3 py-1.5">
             <span
@@ -191,7 +199,9 @@ export function SubjectComparison({ scores }: SubjectComparisonProps) {
 
       <footer className="relative border-t border-border/60 px-5 py-3 sm:px-6">
         <p className="text-xs leading-6 text-muted-fg">
-          نقطه تیره میانگین ناشناس هم‌پایه‌ات است. میله فیروزه‌ای نمره فعلی تو را نشان می‌دهد.
+          {isParent
+            ? "نقطه تیره میانگین ناشناس هم‌پایه است. میله فیروزه‌ای نمره فعلی فرزند را نشان می‌دهد."
+            : "نقطه تیره میانگین ناشناس هم‌پایه‌ات است. میله فیروزه‌ای نمره فعلی تو را نشان می‌دهد."}
         </p>
       </footer>
     </section>

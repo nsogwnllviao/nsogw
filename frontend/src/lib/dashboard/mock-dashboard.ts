@@ -1,14 +1,19 @@
 import { readSession } from "@/lib/auth/storage";
+import { findStudentByInviteCode } from "@/lib/auth/mock-auth";
 import { SUBJECTS, type SubjectId, type User } from "@/lib/auth/types";
 import { listConversations } from "@/lib/chat/mock-chat";
 import {
   DashboardError,
   type ActivityItem,
+  type CheckInQuestion,
+  type ParentAlert,
+  type ParentDashboardData,
   type StudentDashboardData,
   type StudyFocus,
   type SubjectScore,
   type TopicMastery,
   type WeeklyPoint,
+  type WeeklyReport,
 } from "./types";
 
 function delay(ms = 380) {
@@ -24,6 +29,62 @@ function requireStudent(): User {
     throw new DashboardError("FORBIDDEN", "داشبورد پیشرفت فقط برای دانش‌آموز در دسترس است.");
   }
   return session.user;
+}
+
+function requireParent(): User {
+  const session = readSession();
+  if (!session) {
+    throw new DashboardError("UNAUTHORIZED", "لطفاً دوباره وارد شوید.");
+  }
+  if (session.user.role !== "parent") {
+    throw new DashboardError("FORBIDDEN", "داشبورد اولیاء فقط برای ولی در دسترس است.");
+  }
+  return session.user;
+}
+
+/** Resolve linked child from invite code — frontend mock only. */
+function resolveLinkedChild(parent: User): User {
+  const code = parent.profile.childInviteCode?.trim().toUpperCase() || "NOVIS-DEMO";
+
+  const fromDirectory = findStudentByInviteCode(code);
+  if (fromDirectory) return fromDirectory;
+
+  if (parent.id === "demo-parent" || code === "NOVIS-9A2K") {
+    return {
+      id: "demo-student",
+      email: "student@novis.app",
+      role: "student",
+      createdAt: "2026-07-01T08:00:00.000Z",
+      profile: {
+        fullName: "آوا محمدی",
+        phone: "09120000001",
+        grade: 9,
+        subjects: ["math", "science", "persian"],
+        inviteCode: "NOVIS-9A2K",
+        completed: true,
+      },
+    };
+  }
+
+  const seed = hashSeed(code);
+  const grades = [7, 8, 9, 10, 11, 12] as const;
+  const grade = grades[seeded(seed, 0, grades.length - 1, 1)];
+  const subjectPool: SubjectId[] = ["math", "science", "persian", "english", "physics"];
+  const subjects = subjectPool.slice(0, seeded(seed, 3, 4, 2));
+
+  return {
+    id: `child_${code.replace(/[^a-zA-Z0-9]/g, "").toLowerCase()}`,
+    email: `child+${code.toLowerCase()}@novis.app`,
+    role: "student",
+    createdAt: parent.createdAt,
+    profile: {
+      fullName: "فرزند متصل",
+      grade,
+      subjects,
+      inviteCode: code,
+      completed: true,
+    },
+  };
 }
 
 function subjectLabel(subject: SubjectId) {
@@ -257,17 +318,13 @@ async function buildRecentActivity(userId: string): Promise<ActivityItem[]> {
   }
 }
 
-export async function getStudentDashboard(): Promise<StudentDashboardData> {
-  await delay();
-  const user = requireStudent();
-  const seed = hashSeed(`${user.id}:${user.profile.grade ?? 0}`);
-  const subjects = pickSubjects(user);
-  const subjectScores = buildSubjectScores(user, seed);
+function buildProgressCore(child: User) {
+  const seed = hashSeed(`${child.id}:${child.profile.grade ?? 0}`);
+  const subjects = pickSubjects(child);
+  const subjectScores = buildSubjectScores(child, seed);
   const weeklyTrend = buildWeeklyTrend(seed);
   const weakTopics = buildTopics(subjects, seed, "weak");
   const strongTopics = buildTopics(subjects, seed, "strong");
-  const studyPlan = buildStudyPlan(weakTopics, seed);
-  const recentActivity = await buildRecentActivity(user.id);
 
   const overallScore = Math.round(
     subjectScores.reduce((sum, s) => sum + s.score, 0) / Math.max(subjectScores.length, 1),
@@ -279,23 +336,234 @@ export async function getStudentDashboard(): Promise<StudentDashboardData> {
   const last = weeklyTrend[weeklyTrend.length - 1]?.score ?? overallScore;
 
   return {
-    studentId: user.id,
-    grade: user.profile.grade,
-    streakDays: seeded(seed, 2, 14, 9),
-    questionsThisWeek: seeded(seed, 8, 28, 11),
-    overallScore,
-    peerOverallAverage,
-    weeklyDelta: last - first,
+    seed,
+    subjects,
     subjectScores,
     weeklyTrend,
     weakTopics,
     strongTopics,
+    overallScore,
+    peerOverallAverage,
+    weeklyDelta: last - first,
+    streakDays: seeded(seed, 2, 14, 9),
+    questionsThisWeek: seeded(seed, 8, 28, 11),
+  };
+}
+
+function buildParentAlerts(
+  childName: string,
+  weak: TopicMastery[],
+  weeklyDelta: number,
+  seed: number,
+): ParentAlert[] {
+  const alerts: ParentAlert[] = [];
+  const critical = weak.filter((t) => t.mastery < 45 || t.trend === "down").slice(0, 2);
+
+  critical.forEach((topic, index) => {
+    alerts.push({
+      id: `alert_${topic.id}`,
+      severity: topic.mastery < 40 ? "urgent" : "attention",
+      title: `توجه به ${topic.topic}`,
+      body: `${childName} در «${topic.topic}» (${subjectLabel(topic.subject)}) با تسلط ${topic.mastery}٪ نیاز به مرور دارد. یک تمرین کوتاه این هفته کمک می‌کند.`,
+      subject: topic.subject,
+      at: index === 0 ? "امروز" : "دیروز",
+    });
+  });
+
+  if (weeklyDelta < 0) {
+    alerts.push({
+      id: "alert_weekly_dip",
+      severity: "attention",
+      title: "کاهش جزئی در روند هفتگی",
+      body: `نمره کلی ${childName} نسبت به شش هفته قبل ${Math.abs(weeklyDelta)} امتیاز کمتر شده. یک گفت‌وگوی کوتاه درباره برنامه مطالعه کمک‌کننده است.`,
+      at: "این هفته",
+    });
+  }
+
+  if (alerts.length === 0) {
+    alerts.push({
+      id: "alert_ok",
+      severity: "info",
+      title: "وضعیت پایدار",
+      body: `این هفته سیگنال اضطراری برای ${childName} ثبت نشده. می‌توانی با سوالات پایشی زیر، حال تحصیلی را چک کنی.`,
+      at: "همین الان",
+    });
+  }
+
+  void seed;
+  return alerts.slice(0, 3);
+}
+
+function buildWeeklyReport(
+  childName: string,
+  overallScore: number,
+  peerOverallAverage: number,
+  weak: TopicMastery[],
+  strong: TopicMastery[],
+  questionsThisWeek: number,
+): WeeklyReport {
+  const delta = overallScore - peerOverallAverage;
+  const peerLine =
+    delta >= 0
+      ? `${delta} امتیاز بالاتر از میانگین هم‌پایه`
+      : `${Math.abs(delta)} امتیاز پایین‌تر از میانگین هم‌پایه`;
+
+  return {
+    weekLabel: "گزارش هفته جاری",
+    summary: `${childName} این هفته ${questionsThisWeek} سوال با معلم هوشمند داشته و نمره کلی ${overallScore} است (${peerLine}).`,
+    highlights: strong.slice(0, 2).map((t) => `قوت در ${t.topic} (${subjectLabel(t.subject)}) — ${t.mastery}٪`),
+    focusAreas: weak.slice(0, 2).map((t) => `تمرکز روی ${t.topic} (${subjectLabel(t.subject)}) — ${t.mastery}٪`),
+    fileName: `novis-weekly-${childName.replace(/\s+/g, "-")}.txt`,
+  };
+}
+
+function buildCheckInQuestions(weak: TopicMastery[], seed: number): CheckInQuestion[] {
+  const fromWeak = weak.slice(0, 2).map((topic) => ({
+    id: `check_${topic.id}`,
+    question: `امروز درباره «${topic.topic}» چه چیزی برایت روشن‌تر شد؟`,
+    hint: `اگر جواب نامشخص بود، پیشنهاد کن ۱۰–۱۵ دقیقه با معلم هوشمند روی ${subjectLabel(topic.subject)} کار کند.`,
+    relatedSubject: topic.subject,
+  }));
+
+  const extras: CheckInQuestion[] = [
+    {
+      id: "check_energy",
+      question: "امروز انرژی‌ات برای درس خواندن چطور بود؟",
+      hint: "اگر خستگی یا استرس شنیدی، برنامه مطالعه را کوتاه‌تر و واقع‌بینانه‌تر کن.",
+    },
+    {
+      id: "check_help",
+      question: "کجا بیشتر به کمک نیاز داشتی — کتاب، تمرین، یا توضیح؟",
+      hint: seeded(seed, 0, 1, 77) === 0
+        ? "پاسخ را با نقاط ضعف داشبورد مقایسه کن."
+        : "اگر «توضیح» بود، یک جلسه کوتاه با معلم هوشمند پیشنهاد بده.",
+    },
+  ];
+
+  return [...fromWeak, ...extras].slice(0, 4);
+}
+
+function buildParentActivity(
+  childName: string,
+  weak: TopicMastery[],
+  seed: number,
+): ActivityItem[] {
+  return [
+    {
+      id: "pact_chat",
+      type: "chat",
+      title: `${childName} یک گفتگو درباره ${weak[0] ? subjectLabel(weak[0].subject) : "درس"} داشت`,
+      subject: weak[0]?.subject,
+      at: "دیروز",
+    },
+    {
+      id: "pact_quiz",
+      type: "quiz",
+      title: "مرور کوتاه ۱۰ سوالی تکمیل شد",
+      subject: weak[1]?.subject ?? "math",
+      at: "۲ روز پیش",
+    },
+    {
+      id: "pact_review",
+      type: "review",
+      title: `پیشنهاد مرور برای ${weak[0]?.topic ?? "مبحث ضعیف"}`,
+      subject: weak[0]?.subject,
+      at: `${seeded(seed, 3, 5, 88)} روز پیش`,
+    },
+  ];
+}
+
+export async function getStudentDashboard(): Promise<StudentDashboardData> {
+  await delay();
+  const user = requireStudent();
+  const core = buildProgressCore(user);
+  const studyPlan = buildStudyPlan(core.weakTopics, core.seed);
+  const recentActivity = await buildRecentActivity(user.id);
+
+  return {
+    studentId: user.id,
+    grade: user.profile.grade,
+    streakDays: core.streakDays,
+    questionsThisWeek: core.questionsThisWeek,
+    overallScore: core.overallScore,
+    peerOverallAverage: core.peerOverallAverage,
+    weeklyDelta: core.weeklyDelta,
+    subjectScores: core.subjectScores,
+    weeklyTrend: core.weeklyTrend,
+    weakTopics: core.weakTopics,
+    strongTopics: core.strongTopics,
     studyPlan,
     recentActivity,
     generatedAt: new Date().toISOString(),
   };
 }
 
+export async function getParentDashboard(): Promise<ParentDashboardData> {
+  await delay();
+  const parent = requireParent();
+  const child = resolveLinkedChild(parent);
+  const core = buildProgressCore(child);
+  const childName = child.profile.fullName.split(" ")[0] ?? child.profile.fullName;
+
+  return {
+    parentId: parent.id,
+    child: {
+      id: child.id,
+      fullName: child.profile.fullName,
+      grade: child.profile.grade,
+      inviteCode: child.profile.inviteCode ?? parent.profile.childInviteCode ?? "—",
+    },
+    streakDays: core.streakDays,
+    questionsThisWeek: core.questionsThisWeek,
+    overallScore: core.overallScore,
+    peerOverallAverage: core.peerOverallAverage,
+    weeklyDelta: core.weeklyDelta,
+    subjectScores: core.subjectScores,
+    weeklyTrend: core.weeklyTrend,
+    weakTopics: core.weakTopics,
+    strongTopics: core.strongTopics,
+    alerts: buildParentAlerts(childName, core.weakTopics, core.weeklyDelta, core.seed),
+    weeklyReport: buildWeeklyReport(
+      childName,
+      core.overallScore,
+      core.peerOverallAverage,
+      core.weakTopics,
+      core.strongTopics,
+      core.questionsThisWeek,
+    ),
+    checkInQuestions: buildCheckInQuestions(core.weakTopics, core.seed),
+    recentActivity: buildParentActivity(childName, core.weakTopics, core.seed),
+    generatedAt: new Date().toISOString(),
+  };
+}
+
 export function getSubjectLabel(subject: SubjectId) {
   return subjectLabel(subject);
+}
+
+/** Mock weekly report download — text blob standing in for PDF. */
+export function downloadMockWeeklyReport(report: WeeklyReport, childFullName: string) {
+  const lines = [
+    "Novis — گزارش هفتگی اولیاء (نسخه آزمایشی فرانت‌اند)",
+    "================================================",
+    `فرزند: ${childFullName}`,
+    report.weekLabel,
+    "",
+    report.summary,
+    "",
+    "نقاط قوت:",
+    ...report.highlights.map((h) => `• ${h}`),
+    "",
+    "تمرکز پیشنهادی:",
+    ...report.focusAreas.map((f) => `• ${f}`),
+    "",
+    "این فایل فقط برای دموی فرانت‌اند است و از سرور تولید نشده.",
+  ];
+  const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = report.fileName;
+  a.click();
+  URL.revokeObjectURL(url);
 }

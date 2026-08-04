@@ -56,6 +56,57 @@ export type StudentDashboardData = {
   generatedAt: string;
 };
 
+export type LinkedChild = {
+  id: string;
+  fullName: string;
+  grade?: Grade;
+  inviteCode: string;
+};
+
+export type ParentAlert = {
+  id: string;
+  severity: "info" | "attention" | "urgent";
+  title: string;
+  body: string;
+  subject?: SubjectId;
+  at: string;
+};
+
+export type WeeklyReport = {
+  weekLabel: string;
+  summary: string;
+  highlights: string[];
+  focusAreas: string[];
+  /** Mock export filename; no real PDF backend. */
+  fileName: string;
+};
+
+export type CheckInQuestion = {
+  id: string;
+  question: string;
+  hint: string;
+  relatedSubject?: SubjectId;
+};
+
+export type ParentDashboardData = {
+  parentId: string;
+  child: LinkedChild;
+  streakDays: number;
+  questionsThisWeek: number;
+  overallScore: number;
+  peerOverallAverage: number;
+  weeklyDelta: number;
+  subjectScores: SubjectScore[];
+  weeklyTrend: WeeklyPoint[];
+  weakTopics: TopicMastery[];
+  strongTopics: TopicMastery[];
+  alerts: ParentAlert[];
+  weeklyReport: WeeklyReport;
+  checkInQuestions: CheckInQuestion[];
+  recentActivity: ActivityItem[];
+  generatedAt: string;
+};
+
 export type DashboardErrorCode = "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND";
 
 export class DashboardError extends Error {

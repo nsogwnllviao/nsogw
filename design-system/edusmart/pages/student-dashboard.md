@@ -48,4 +48,4 @@ Persian, calm, actionable. Prefer “تمرین با معلم هوشمند” ov
 - Purple analytics aesthetic
 - Dense KPI strip without charts
 - Revealing peer identity
-- Parent analytics widgets on this page (parents use `ParentHome` stub)
+- Parent analytics widgets on this page (parents use `ParentHome` / parent-dashboard)
