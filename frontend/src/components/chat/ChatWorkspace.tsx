@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { History, AlertCircle } from "lucide-react";
 import { SUBJECTS, type SubjectId } from "@/lib/auth/types";
 import { useAuth } from "@/contexts/auth-context";
@@ -28,13 +28,19 @@ type ChatWorkspaceProps = {
   conversationId?: string;
 };
 
+function isSubjectId(value: string | null): value is SubjectId {
+  return Boolean(value && SUBJECTS.some((item) => item.id === value));
+}
+
 export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   const { user } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [summaries, setSummaries] = useState<ConversationSummary[]>([]);
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [subject, setSubject] = useState<SubjectId>("math");
+  const [draftPrompt, setDraftPrompt] = useState("");
   const [usage, setUsage] = useState<DailyUsage | null>(null);
   const [loadingList, setLoadingList] = useState(true);
   const [loadingThread, setLoadingThread] = useState(false);
@@ -68,10 +74,16 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   }, [refreshMeta]);
 
   useEffect(() => {
-    if (user?.profile.subjects[0]) {
+    const fromQuery = searchParams.get("subject");
+    if (isSubjectId(fromQuery)) {
+      setSubject(fromQuery);
+    } else if (user?.profile.subjects[0]) {
       setSubject(user.profile.subjects[0]);
     }
-  }, [user]);
+
+    const prompt = searchParams.get("prompt");
+    if (prompt) setDraftPrompt(prompt);
+  }, [user, searchParams]);
 
   useEffect(() => {
     if (!conversationId) {
@@ -224,6 +236,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
             onSubjectChange={setSubject}
             pending={pending}
             disabled={limitReached}
+            draftPrompt={draftPrompt}
             onStart={handleStart}
           />
         )}

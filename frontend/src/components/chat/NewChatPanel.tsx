@@ -10,6 +10,7 @@ type NewChatPanelProps = {
   onSubjectChange: (subject: SubjectId) => void;
   pending: boolean;
   disabled?: boolean;
+  draftPrompt?: string;
   onStart: (firstMessage: string) => Promise<void> | void;
 };
 
@@ -18,6 +19,7 @@ export function NewChatPanel({
   onSubjectChange,
   pending,
   disabled,
+  draftPrompt,
   onStart,
 }: NewChatPanelProps) {
   const prompts = SUGGESTED_PROMPTS[subject] ?? [];
@@ -85,6 +87,7 @@ export function NewChatPanel({
         pending={pending}
         disabled={disabled}
         placeholder="یا سوال خودت را بنویس…"
+        initialValue={draftPrompt}
         onSend={onStart}
       />
     </div>

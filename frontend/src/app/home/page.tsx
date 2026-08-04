@@ -4,8 +4,8 @@ import { AppHeader } from "@/components/app/AppHeader";
 import { HomeDashboard } from "@/components/app/HomeDashboard";
 
 export const metadata: Metadata = {
-  title: "خانه | Novis",
-  description: "داشبورد کاربری Novis",
+  title: "خانه دانش‌آموز | Novis",
+  description: "داشبورد پیشرفت تحصیلی و مسیر مطالعه Novis",
 };
 
 export default function HomePage() {

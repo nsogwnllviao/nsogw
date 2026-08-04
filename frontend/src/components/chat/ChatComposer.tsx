@@ -7,6 +7,7 @@ type ChatComposerProps = {
   disabled?: boolean;
   pending?: boolean;
   placeholder?: string;
+  initialValue?: string;
   onSend: (content: string) => Promise<void> | void;
 };
 
@@ -14,9 +15,10 @@ export function ChatComposer({
   disabled,
   pending,
   placeholder = "سوال درسی‌ات را بنویس…",
+  initialValue = "",
   onSend,
 }: ChatComposerProps) {
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(initialValue);
 
   async function submit() {
     const content = value.trim();
