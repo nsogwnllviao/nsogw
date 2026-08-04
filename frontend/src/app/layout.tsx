@@ -1,0 +1,37 @@
+import type { Metadata } from "next";
+import { Syne, Vazirmatn } from "next/font/google";
+import "./globals.css";
+
+const vazirmatn = Vazirmatn({
+  variable: "--font-vazirmatn",
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+});
+
+const syne = Syne({
+  variable: "--font-syne",
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: "Novis | نوویس — یادگیری هوشمند مطابق کتاب درسی",
+  description:
+    "پلتفرم هوشمند آموزشی برای دانش‌آموز، ولی، معلم و مدیر مدرسه. معلم خصوصی هوش مصنوعی منطبق با برنامه درسی وزارت آموزش و پرورش.",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html
+      lang="fa"
+      dir="rtl"
+      className={`${vazirmatn.variable} ${syne.variable} h-full antialiased`}
+    >
+      <body className="min-h-full flex flex-col font-sans text-foreground bg-background">
+        {children}
+      </body>
+    </html>
+  );
+}
