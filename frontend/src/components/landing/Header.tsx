@@ -41,23 +41,23 @@ export function Header() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-50 px-3 pt-3 sm:px-4">
+    <header className="sticky top-0 z-50 px-2.5 pt-3 sm:px-4">
       <motion.div
         initial={reduce ? false : { y: -16, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-        className={`mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 rounded-2xl px-3 transition-all duration-300 sm:h-16 sm:px-5 ${
+        className={`mx-auto flex h-14 max-w-6xl min-w-0 items-center justify-between gap-2 rounded-2xl px-2.5 transition-all duration-300 sm:h-16 sm:gap-3 sm:px-5 ${
           scrolled || open
             ? "glass shadow-[var(--shadow-lift)]"
             : "nav-idle"
         }`}
       >
-        <a href="#top" className="group flex items-center gap-2.5 cursor-pointer">
-          <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-deep text-on-primary shadow-[0_8px_20px_rgba(13,148,136,0.35)]">
+        <a href="#top" className="group flex min-w-0 items-center gap-2 cursor-pointer sm:gap-2.5">
+          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-deep text-on-primary shadow-[0_8px_20px_rgba(13,148,136,0.35)]">
             <Sparkles className="h-4 w-4" aria-hidden />
           </span>
-          <span className="flex flex-col leading-none">
-            <span className="font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
+          <span className="flex min-w-0 flex-col leading-none">
+            <span className="font-display text-base font-bold tracking-tight text-foreground sm:text-xl">
               Novis
             </span>
             <span className="mt-0.5 text-[11px] font-medium text-muted-fg">نوویس</span>

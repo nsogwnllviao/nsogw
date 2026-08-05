@@ -70,7 +70,7 @@ export function StudentDashboard() {
 
   if (loading) {
     return (
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
+      <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-10 sm:px-4">
         <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3">
           <div
             className="h-10 w-10 animate-spin rounded-full border-2 border-soft border-t-primary"
@@ -85,7 +85,7 @@ export function StudentDashboard() {
 
   if (error || !data) {
     return (
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
+      <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-10 sm:px-4">
         <div className="rounded-[1.75rem] border border-border bg-surface/90 p-8 text-center shadow-[var(--shadow-lift)]">
           <p className="font-bold text-foreground">{error ?? "داده‌ای یافت نشد."}</p>
           <button
@@ -103,7 +103,7 @@ export function StudentDashboard() {
   const deltaPositive = data.weeklyDelta >= 0;
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:py-10">
+    <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-8 sm:px-4 sm:py-10">
       <section className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-surface/90 p-6 shadow-[var(--shadow-lift)] sm:p-8">
         <div
           className="pointer-events-none absolute -start-16 -top-20 h-48 w-48 rounded-full bg-primary/15 blur-3xl"
@@ -125,12 +125,12 @@ export function StudentDashboard() {
               پیشرفت دروس، نقاط ضعف، و مقایسه ناشناس با هم‌پایه‌ها — همه با داده آزمایشی فرانت‌اند.
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <Link href="/chat" className="btn-primary">
+          <div className="flex flex-wrap gap-3 sm:flex-nowrap">
+            <Link href="/chat" className="btn-primary w-full sm:w-auto">
               <MessageCircle className="h-4 w-4" aria-hidden />
               ادامه با معلم هوشمند
             </Link>
-            <Link href="/profile" className="btn-secondary">
+            <Link href="/profile" className="btn-secondary w-full sm:w-auto">
               <BookOpen className="h-4 w-4" aria-hidden />
               پروفایل
             </Link>
@@ -281,13 +281,13 @@ export function StudentDashboard() {
                   key={topic.id}
                   className="flex items-center justify-between gap-2 text-sm"
                 >
-                  <span className="font-medium">
+                  <span className="min-w-0 truncate font-medium">
                     {topic.topic}
                     <span className="ms-1 text-xs text-muted-fg">
                       ({SUBJECTS.find((s) => s.id === topic.subject)?.label})
                     </span>
                   </span>
-                  <span className="font-extrabold text-primary-deep">{topic.mastery}٪</span>
+                  <span className="shrink-0 font-extrabold text-primary-deep">{topic.mastery}٪</span>
                 </li>
               ))}
             </ul>

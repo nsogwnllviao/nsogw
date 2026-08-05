@@ -64,11 +64,12 @@ export function ChatComposer({
           className="btn-primary min-h-12 min-w-12 shrink-0 px-0 disabled:cursor-not-allowed disabled:opacity-50"
           aria-label="ارسال"
         >
-          <SendHorizontal className="h-4 w-4" aria-hidden />
+          <SendHorizontal className="h-4 w-4 -scale-x-100" aria-hidden />
         </button>
       </div>
       <p className="mx-auto mt-2 max-w-3xl text-[11px] text-muted-fg">
-        Enter برای ارسال · Shift+Enter برای خط جدید
+        <span className="sm:hidden">دکمه ارسال را بزنید</span>
+        <span className="hidden sm:inline">Enter برای ارسال · Shift+Enter برای خط جدید</span>
       </p>
     </form>
   );

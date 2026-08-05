@@ -461,7 +461,7 @@ export function ProfileWorkspace() {
       : null;
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-10">
+    <main className="mx-auto w-full max-w-2xl min-w-0 flex-1 px-3 py-8 sm:px-4 sm:py-10">
       <section className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-surface/90 p-6 shadow-[var(--shadow-lift)] sm:p-8">
         <div
           className="pointer-events-none absolute -start-16 -top-20 h-48 w-48 rounded-full bg-primary/15 blur-3xl"
@@ -481,10 +481,10 @@ export function ProfileWorkspace() {
             <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
               {user.profile.fullName || "حساب کاربری"}
             </h1>
-            <p className="mt-2 text-sm leading-7 text-muted-fg sm:text-base">
+            <p className="mt-2 break-words text-sm leading-7 text-muted-fg sm:text-base">
               {roleLabel(user.role)}
               {" · "}
-              <span dir="ltr" className="inline-block">
+              <span dir="ltr" className="inline break-all">
                 {user.email}
               </span>
               {gradeLabel ? ` · ${gradeLabel}` : ""}

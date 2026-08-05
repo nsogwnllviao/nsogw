@@ -112,7 +112,7 @@ export function SubjectComparison({ scores, audience = "student" }: SubjectCompa
                       </h3>
                     </div>
                     <p
-                      className={`mt-1 inline-flex items-center gap-1 text-xs font-bold ${
+                      className={`mt-1 inline-flex max-w-[14rem] items-center gap-1 text-xs font-bold sm:max-w-none ${
                         tied
                           ? "text-muted-fg"
                           : ahead
@@ -133,7 +133,7 @@ export function SubjectComparison({ scores, audience = "student" }: SubjectCompa
 
                   <div className="shrink-0 text-end">
                     <p
-                      className="font-display text-3xl font-bold leading-none tracking-tight text-foreground tabular-nums"
+                      className="font-display text-2xl font-bold leading-none tracking-tight text-foreground tabular-nums sm:text-3xl"
                       dir="ltr"
                     >
                       {item.score}
