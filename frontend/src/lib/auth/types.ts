@@ -1,20 +1,31 @@
+export type {
+  AcademicTrack,
+  Grade,
+  SubjectId,
+} from "@/lib/curriculum";
+
+export {
+  ACADEMIC_TRACKS,
+  GRADES,
+  GRADE_COVERAGE_DETAIL,
+  GRADE_COVERAGE_LABEL,
+  SUBJECTS,
+  TEXTBOOKS,
+  getSubjectsForGrade,
+  getTextbooksForGrade,
+  requiresTrack,
+} from "@/lib/curriculum";
+
+import type { AcademicTrack, Grade, SubjectId } from "@/lib/curriculum";
+
 export type UserRole = "student" | "parent";
-
-export type Grade = 7 | 8 | 9 | 10 | 11 | 12;
-
-export type SubjectId =
-  | "math"
-  | "science"
-  | "physics"
-  | "chemistry"
-  | "persian"
-  | "arabic"
-  | "english";
 
 export type UserProfile = {
   fullName: string;
   phone?: string;
   grade?: Grade;
+  /** رشته متوسطه دوم (پایه‌های ۱۰ تا ۱۲) */
+  track?: AcademicTrack;
   subjects: SubjectId[];
   /** Student-owned shareable code for parent linking (frontend mock). */
   inviteCode?: string;
@@ -52,6 +63,7 @@ export type UpdateProfileInput = {
   fullName: string;
   phone?: string;
   grade?: Grade;
+  track?: AcademicTrack;
   subjects: SubjectId[];
   childInviteCode?: string;
 };
@@ -73,22 +85,3 @@ export class AuthError extends Error {
     this.code = code;
   }
 }
-
-export const SUBJECTS: { id: SubjectId; label: string }[] = [
-  { id: "math", label: "ریاضی" },
-  { id: "science", label: "علوم" },
-  { id: "physics", label: "فیزیک" },
-  { id: "chemistry", label: "شیمی" },
-  { id: "persian", label: "فارسی" },
-  { id: "arabic", label: "عربی" },
-  { id: "english", label: "انگلیسی" },
-];
-
-export const GRADES: { value: Grade; label: string }[] = [
-  { value: 7, label: "پایه هفتم" },
-  { value: 8, label: "پایه هشتم" },
-  { value: 9, label: "پایه نهم" },
-  { value: 10, label: "پایه دهم" },
-  { value: 11, label: "پایه یازدهم" },
-  { value: 12, label: "پایه دوازدهم" },
-];

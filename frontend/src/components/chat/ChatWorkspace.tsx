@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { History, AlertCircle } from "lucide-react";
-import { SUBJECTS, type SubjectId } from "@/lib/auth/types";
+import { SUBJECTS, getSubjectsForGrade, type SubjectId } from "@/lib/auth/types";
 import { useAuth } from "@/contexts/auth-context";
 import {
   createConversation,
@@ -47,6 +47,14 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   const [pending, setPending] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const chatSubjects = useMemo((): SubjectId[] => {
+    if (user?.profile.subjects.length) return user.profile.subjects;
+    if (user?.profile.grade) {
+      return getSubjectsForGrade(user.profile.grade, user.profile.track);
+    }
+    return SUBJECTS.slice(0, 8).map((item) => item.id);
+  }, [user]);
 
   const refreshMeta = useCallback(async () => {
     const [nextList, nextUsage] = await Promise.all([listConversations(), getDailyUsage()]);
@@ -233,6 +241,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         ) : (
           <NewChatPanel
             subject={subject}
+            subjects={chatSubjects}
             onSubjectChange={setSubject}
             pending={pending}
             disabled={limitReached}

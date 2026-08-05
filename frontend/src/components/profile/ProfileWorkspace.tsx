@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
@@ -12,9 +12,14 @@ import {
 import { useAuth } from "@/contexts/auth-context";
 import { findStudentByInviteCode } from "@/lib/auth/mock-auth";
 import {
+  ACADEMIC_TRACKS,
   AuthError,
   GRADES,
   SUBJECTS,
+  getSubjectsForGrade,
+  getTextbooksForGrade,
+  requiresTrack,
+  type AcademicTrack,
   type Grade,
   type SubjectId,
   type User,
@@ -106,7 +111,8 @@ function LinkedChildCard({ child }: { child: User | null }) {
     );
   }
 
-  const gradeLabel = GRADES.find((g) => g.value === child.profile.grade)?.label;
+  const gradeInfo = GRADES.find((g) => g.value === child.profile.grade);
+  const trackLabel = ACADEMIC_TRACKS.find((t) => t.id === child.profile.track)?.label;
   const subjectLabels = SUBJECTS.filter((s) =>
     child.profile.subjects.includes(s.id),
   ).map((s) => s.label);
@@ -129,7 +135,10 @@ function LinkedChildCard({ child }: { child: User | null }) {
             </div>
             <div className="rounded-xl border border-border bg-soft/35 px-3.5 py-3">
               <dt className="text-xs text-muted-fg">پایه</dt>
-              <dd className="mt-0.5 font-bold">{gradeLabel ?? "—"}</dd>
+              <dd className="mt-0.5 font-bold">
+                {gradeInfo?.label ?? "—"}
+                {trackLabel ? ` · ${trackLabel}` : ""}
+              </dd>
             </div>
             <div className="rounded-xl border border-border bg-soft/35 px-3.5 py-3 sm:col-span-2">
               <dt className="text-xs text-muted-fg">دروس تمرکز</dt>
@@ -164,6 +173,7 @@ function ProfileEditForm({ user }: { user: User }) {
   const [fullName, setFullName] = useState(user.profile.fullName);
   const [phone, setPhone] = useState(user.profile.phone ?? "");
   const [grade, setGrade] = useState<Grade | undefined>(user.profile.grade);
+  const [track, setTrack] = useState<AcademicTrack | undefined>(user.profile.track);
   const [subjects, setSubjects] = useState<SubjectId[]>(user.profile.subjects);
   const [childInviteCode, setChildInviteCode] = useState(
     user.profile.childInviteCode ?? "",
@@ -171,6 +181,54 @@ function ProfileEditForm({ user }: { user: User }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  const availableSubjectIds = useMemo(() => {
+    if (!grade) return [];
+    return getSubjectsForGrade(grade, track);
+  }, [grade, track]);
+
+  const availableSubjects = useMemo(
+    () => SUBJECTS.filter((item) => availableSubjectIds.includes(item.id)),
+    [availableSubjectIds],
+  );
+
+  const textbooks = useMemo(() => {
+    if (!grade) return [];
+    return getTextbooksForGrade(grade, track);
+  }, [grade, track]);
+
+  const gradeGroups = useMemo(() => {
+    const cycles = [
+      { id: "elementary", label: "دوره ابتدایی" },
+      { id: "lower-secondary", label: "متوسطه اول" },
+      { id: "upper-secondary", label: "متوسطه دوم" },
+    ] as const;
+    return cycles.map((cycle) => ({
+      ...cycle,
+      grades: GRADES.filter((item) => item.cycle === cycle.id),
+    }));
+  }, []);
+
+  function handleGradeChange(next: Grade | undefined) {
+    setGrade(next);
+    if (!next || !requiresTrack(next)) {
+      setTrack(undefined);
+    }
+    if (next) {
+      const nextIds = new Set(getSubjectsForGrade(next, requiresTrack(next) ? track : undefined));
+      setSubjects((prev) => prev.filter((id) => nextIds.has(id)));
+    } else {
+      setSubjects([]);
+    }
+  }
+
+  function handleTrackChange(next: AcademicTrack | undefined) {
+    setTrack(next);
+    if (grade) {
+      const nextIds = new Set(getSubjectsForGrade(grade, next));
+      setSubjects((prev) => prev.filter((id) => nextIds.has(id)));
+    }
+  }
 
   function toggleSubject(id: SubjectId) {
     setSubjects((prev) =>
@@ -188,6 +246,7 @@ function ProfileEditForm({ user }: { user: User }) {
         fullName,
         phone,
         grade,
+        track,
         subjects,
         childInviteCode,
       });
@@ -213,7 +272,7 @@ function ProfileEditForm({ user }: { user: User }) {
       </h2>
       <p className="mt-1 text-sm leading-7 text-muted-fg">
         {isStudent
-          ? "پایه و دروس تمرکز را تنظیم کنید تا خانه و معلم هوشمند دقیق‌تر شوند."
+          ? "پایه (اول تا دوازدهم)، رشته و دروس تمرکز را مطابق کتاب درسی وزارت تنظیم کنید."
           : "کد دعوت فرزند را وارد کنید تا پیشرفت او در خانه ولی دیده شود."}
       </p>
 
@@ -251,7 +310,9 @@ function ProfileEditForm({ user }: { user: User }) {
                 name="grade"
                 value={grade ?? ""}
                 onChange={(e) =>
-                  setGrade(e.target.value ? (Number(e.target.value) as Grade) : undefined)
+                  handleGradeChange(
+                    e.target.value ? (Number(e.target.value) as Grade) : undefined,
+                  )
                 }
                 className="min-h-12 w-full cursor-pointer rounded-xl border border-border bg-white px-3.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
                 required
@@ -259,39 +320,99 @@ function ProfileEditForm({ user }: { user: User }) {
                 <option value="" disabled>
                   انتخاب پایه
                 </option>
-                {GRADES.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
+                {gradeGroups.map((group) => (
+                  <optgroup key={group.id} label={group.label}>
+                    {group.grades.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </Field>
+
+            {grade && requiresTrack(grade) ? (
+              <Field label="رشته تحصیلی">
+                <select
+                  name="track"
+                  value={track ?? ""}
+                  onChange={(e) =>
+                    handleTrackChange(
+                      e.target.value ? (e.target.value as AcademicTrack) : undefined,
+                    )
+                  }
+                  className="min-h-12 w-full cursor-pointer rounded-xl border border-border bg-white px-3.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  required
+                >
+                  <option value="" disabled>
+                    انتخاب رشته
+                  </option>
+                  {ACADEMIC_TRACKS.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : null}
 
             <fieldset>
               <legend className="mb-2 text-sm font-semibold text-foreground">
                 دروس مورد تمرکز
               </legend>
-              <div className="flex flex-wrap gap-2">
-                {SUBJECTS.map((subject) => {
-                  const selected = subjects.includes(subject.id);
-                  return (
-                    <button
-                      key={subject.id}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => toggleSubject(subject.id)}
-                      className={`min-h-11 cursor-pointer rounded-xl border px-3.5 text-sm font-bold transition ${
-                        selected
-                          ? "border-primary bg-soft text-primary-deep"
-                          : "border-border bg-white text-muted-fg hover:border-primary/40 hover:text-foreground"
-                      }`}
-                    >
-                      {subject.label}
-                    </button>
-                  );
-                })}
-              </div>
+              {!grade ? (
+                <p className="text-sm text-muted-fg">ابتدا پایه را انتخاب کنید.</p>
+              ) : grade >= 10 && !track ? (
+                <p className="text-sm text-muted-fg">برای دیدن دروس، رشته را انتخاب کنید.</p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {availableSubjects.map((subject) => {
+                    const selected = subjects.includes(subject.id);
+                    return (
+                      <button
+                        key={subject.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => toggleSubject(subject.id)}
+                        className={`min-h-11 cursor-pointer rounded-xl border px-3.5 text-sm font-bold transition ${
+                          selected
+                            ? "border-primary bg-soft text-primary-deep"
+                            : "border-border bg-white text-muted-fg hover:border-primary/40 hover:text-foreground"
+                        }`}
+                      >
+                        {subject.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </fieldset>
+
+            {textbooks.length > 0 && grade != null && (grade < 10 || track) ? (
+              <section className="rounded-xl border border-border bg-soft/25 p-4">
+                <h3 className="text-sm font-extrabold tracking-tight">
+                  کتب درسی رسمی این پایه
+                </h3>
+                <p className="mt-1 text-xs leading-6 text-muted-fg">
+                  چاپ سازمان پژوهش و برنامه‌ریزی آموزشی — وزارت آموزش و پرورش
+                </p>
+                <ul className="mt-3 max-h-48 space-y-1.5 overflow-y-auto text-sm">
+                  {textbooks.map((book) => (
+                    <li
+                      key={book.id}
+                      className="flex items-start gap-2 rounded-lg border border-border/70 bg-white px-3 py-2"
+                    >
+                      <BookOpen
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-deep"
+                        aria-hidden
+                      />
+                      <span className="leading-6">{book.title}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
           </>
         ) : (
           <Field
@@ -325,6 +446,7 @@ export function ProfileWorkspace() {
 
   const isStudent = user.role === "student";
   const gradeLabel = GRADES.find((g) => g.value === user.profile.grade)?.label;
+  const trackLabel = ACADEMIC_TRACKS.find((t) => t.id === user.profile.track)?.label;
   const inviteCode = user.profile.inviteCode;
   const linkedChild =
     !isStudent && user.profile.childInviteCode
@@ -359,6 +481,7 @@ export function ProfileWorkspace() {
                 {user.email}
               </span>
               {gradeLabel ? ` · ${gradeLabel}` : ""}
+              {trackLabel ? ` · ${trackLabel}` : ""}
               {!user.profile.completed
                 ? " — قبل از ورود به خانه، پروفایل را کامل کنید."
                 : " — داده آزمایشی فقط در فرانت‌اند ذخیره می‌شود."}

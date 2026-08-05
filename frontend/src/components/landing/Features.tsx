@@ -8,6 +8,7 @@ import {
   ClipboardPen,
   type LucideIcon,
 } from "lucide-react";
+import { GRADES } from "@/lib/curriculum";
 import { Reveal, Stagger, StaggerItem } from "./Reveal";
 
 const features: {
@@ -18,8 +19,8 @@ const features: {
 }[] = [
   {
     title: "معلم هوشمند (AI Tutor)",
-    body: "پاسخ‌ها منطبق با کتاب رسمی وزارت؛ روند سقراطی که راهنمایی می‌کند، نه اینکه جواب آماده بدهد.",
-    detail: "پایه‌های ۷ تا ۱۲ · دروس اصلی",
+    body: "پاسخ‌ها منطبق با کتاب رسمی وزارت برای پایه‌های اول تا دوازدهم؛ روند سقراطی که راهنمایی می‌کند، نه اینکه جواب آماده بدهد.",
+    detail: "اول تا دوازدهم · کتب رسمی وزارت",
     icon: BrainCircuit,
   },
   {
@@ -30,13 +31,13 @@ const features: {
   },
   {
     title: "نمای اولیاء",
-    body: "وضعیت تحصیلی فرزند را لحظه‌ای دنبال کنید و وقتی نیاز به توجه ویژه است، اعلان بگیرید.",
+    body: "وضعیت تحصیلی فرزند را از ابتدایی تا متوسطه دوم لحظه‌ای دنبال کنید و وقتی نیاز به توجه ویژه است، اعلان بگیرید.",
     detail: "داشبورد · اعلان هوشمند",
     icon: BellRing,
   },
   {
     title: "دستیار طرح‌درس معلم",
-    body: "طرح‌درس، فعالیت کلاسی و پرسش ارزیابی — هم‌راستا با اهداف کلی و جزئی برنامه درسی.",
+    body: "طرح‌درس، فعالیت کلاسی و پرسش ارزیابی برای همه پایه‌ها — هم‌راستا با اهداف کلی و جزئی برنامه درسی.",
     detail: "صرفه‌جویی زمان آماده‌سازی",
     icon: ClipboardPen,
   },
@@ -54,8 +55,21 @@ export function Features() {
             از سوال درسی تا دید مدیریتی
           </h2>
           <p className="mt-4 max-w-2xl text-base leading-8 text-muted-fg sm:text-lg">
-            هسته محصول روی یادگیری واقعی بنا شده؛ بقیه ماژول‌ها همان داده را برای ولی، معلم و مدرسه زنده می‌کنند.
+            پوشش کامل پایه‌های اول تا دوازدهم؛ هسته محصول روی یادگیری واقعی بنا شده و همان داده را برای ولی، معلم و مدرسه زنده می‌کند.
           </p>
+        </Reveal>
+
+        <Reveal delay={0.05}>
+          <ul className="mt-8 flex flex-wrap gap-2" aria-label="پایه‌های پوشش">
+            {GRADES.map((grade) => (
+              <li
+                key={grade.value}
+                className="rounded-xl border border-border/80 bg-soft/50 px-3 py-1.5 text-xs font-bold text-primary-deep sm:text-sm"
+              >
+                {grade.label}
+              </li>
+            ))}
+          </ul>
         </Reveal>
 
         <Stagger className="mt-12 grid gap-4 md:grid-cols-2" delay={0.08}>

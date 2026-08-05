@@ -2,11 +2,12 @@
 
 import { BookOpenCheck, Sparkles } from "lucide-react";
 import { SUBJECTS, type SubjectId } from "@/lib/auth/types";
-import { SUGGESTED_PROMPTS } from "@/lib/chat/types";
+import { getSuggestedPrompts } from "@/lib/chat/types";
 import { ChatComposer } from "./ChatComposer";
 
 type NewChatPanelProps = {
   subject: SubjectId;
+  subjects?: SubjectId[];
   onSubjectChange: (subject: SubjectId) => void;
   pending: boolean;
   disabled?: boolean;
@@ -16,13 +17,18 @@ type NewChatPanelProps = {
 
 export function NewChatPanel({
   subject,
+  subjects,
   onSubjectChange,
   pending,
   disabled,
   draftPrompt,
   onStart,
 }: NewChatPanelProps) {
-  const prompts = SUGGESTED_PROMPTS[subject] ?? [];
+  const prompts = getSuggestedPrompts(subject);
+  const subjectOptions =
+    subjects && subjects.length > 0
+      ? SUBJECTS.filter((item) => subjects.includes(item.id))
+      : SUBJECTS;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -35,8 +41,8 @@ export function NewChatPanel({
             معلم هوشمند Novis
           </h1>
           <p className="mt-3 text-sm leading-7 text-muted-fg sm:text-base">
-            سوال درسی‌ات را بپرس. پاسخ‌ها سقراطی‌اند: راهنمایی مرحله‌ای مطابق کتاب درسی، نه جواب
-            آماده.
+            سوال درسی‌ات را برای پایه‌های اول تا دوازدهم بپرس. پاسخ‌ها سقراطی‌اند: راهنمایی مرحله‌ای
+            مطابق کتاب درسی، نه جواب آماده.
           </p>
         </div>
 
@@ -46,7 +52,7 @@ export function NewChatPanel({
             انتخاب درس
           </p>
           <div className="flex flex-wrap gap-2">
-            {SUBJECTS.map((item) => {
+            {subjectOptions.map((item) => {
               const active = item.id === subject;
               return (
                 <button

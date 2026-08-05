@@ -14,7 +14,7 @@ export default function RegisterPage() {
     <AuthGuard guestOnly>
       <AuthShell
         title="ساخت حساب رایگان"
-        subtitle="نقش خود را انتخاب کنید و در چند ثانیه شروع کنید."
+        subtitle="نقش خود را انتخاب کنید. پایه‌های اول تا دوازدهم پشتیبانی می‌شوند."
         footer={
           <>
             قبلاً ثبت‌نام کرده‌اید؟{" "}
