@@ -94,6 +94,12 @@ export const ACADEMIC_TRACKS: TrackInfo[] = [
   { id: "islamic", label: "علوم و معارف اسلامی" },
 ];
 
+/** برچسب پوشش کامل پایه‌ها برای کپی محصول و بازاریابی */
+export const GRADE_COVERAGE_LABEL = "پایه‌های اول تا دوازدهم";
+
+export const GRADE_COVERAGE_DETAIL =
+  "از اول دبستان تا دوازدهم — ابتدایی، متوسطه اول و متوسطه دوم";
+
 export const CYCLE_ORDER: EducationCycle[] = [
   "elementary",
   "lower-secondary",

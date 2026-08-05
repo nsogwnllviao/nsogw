@@ -7,6 +7,8 @@ export type {
 export {
   ACADEMIC_TRACKS,
   GRADES,
+  GRADE_COVERAGE_DETAIL,
+  GRADE_COVERAGE_LABEL,
   SUBJECTS,
   TEXTBOOKS,
   getSubjectsForGrade,

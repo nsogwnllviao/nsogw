@@ -10,7 +10,7 @@
 
 ## Page Job
 
-Convert visitors to start a free AI Tutor trial or request a school demo.
+Convert visitors to start a free AI Tutor trial (grades 1–12 / پایه‌های اول تا دوازدهم) or request a school demo.
 
 ## Visual Direction
 

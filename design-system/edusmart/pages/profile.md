@@ -6,7 +6,7 @@
 
 ## Job
 
-One job: finish or update the account so home and parent linking work — grade/subjects for students, invite code for parent↔child.
+One job: finish or update the account so home and parent linking work — grade (۱–۱۲) / track / subjects for students, invite code for parent↔child.
 
 ## Layout
 

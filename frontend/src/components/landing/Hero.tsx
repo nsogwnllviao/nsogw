@@ -60,7 +60,7 @@ export function Hero() {
               transition={{ duration: 0.55, delay: 0.28 }}
               className="mt-4 max-w-md text-base leading-8 text-white/70 sm:text-lg"
             >
-              راهنمایی سقراطی برای دانش‌آموز، گزارش شفاف برای ولی، و ابزارهای سریع برای معلم و مدرسه — در یک تجربه مدرن.
+              از پایه اول تا دوازدهم، مطابق کتاب درسی وزارت — راهنمایی سقراطی برای دانش‌آموز، گزارش شفاف برای ولی، و ابزارهای سریع برای معلم و مدرسه.
             </motion.p>
 
             <motion.div
@@ -109,7 +109,7 @@ function TutorPreview() {
               <MessageCircle className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-sm font-bold text-white">جلسه ریاضی · پایه نهم</p>
+              <p className="text-sm font-bold text-white">جلسه ریاضی · پایه چهارم</p>
               <p className="text-xs text-white/55">معلم هوشمند فعال</p>
             </div>
           </div>
@@ -121,17 +121,17 @@ function TutorPreview() {
 
         <div className="space-y-3">
           <div className="ms-auto max-w-[88%] rounded-2xl rounded-es-md bg-white/10 px-3.5 py-3 text-sm leading-7 text-white/90">
-            معادله درجه دوم رو از کجا باید شروع کنم؟
+            جمع و تفریق کسرها رو از کجا باید شروع کنم؟
           </div>
           <div className="max-w-[92%] rounded-2xl rounded-ee-md bg-gradient-to-l from-primary/40 to-primary/20 px-3.5 py-3 text-sm leading-7 text-white">
             <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-teal-100">
               <BookOpenCheck className="h-3.5 w-3.5" />
               Novis
             </span>
-            اول بگو مقدار a، b و c رو چی دیدی؟ قدم‌به‌قدم جلو می‌رویم — جواب آماده نیست.
+            اول بگو صورت و مخرج هر کسر چی نوشته؟ قدم‌به‌قدم جلو می‌رویم — جواب آماده نیست.
           </div>
           <div className="ms-auto max-w-[70%] rounded-2xl rounded-es-md bg-white/10 px-3.5 py-3 text-sm leading-7 text-white/90">
-            a برابر ۲ و b برابر ۵ است…
+            یکی ۲ روی ۳ است و یکی ۱ روی ۶…
           </div>
         </div>
 

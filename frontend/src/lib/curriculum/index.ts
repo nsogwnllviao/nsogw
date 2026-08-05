@@ -13,6 +13,8 @@ export {
   ACADEMIC_TRACKS,
   CYCLE_ORDER,
   GRADES,
+  GRADE_COVERAGE_DETAIL,
+  GRADE_COVERAGE_LABEL,
   getGradeInfo,
   gradesByCycle,
   isValidTrack,

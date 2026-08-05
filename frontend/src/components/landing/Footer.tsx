@@ -10,7 +10,9 @@ export function Footer() {
           </span>
           <div>
             <p className="font-display text-xl font-bold text-foreground">Novis</p>
-            <p className="mt-1 text-sm text-muted-fg">نوویس — پلتفرم هوشمند مدیریت آموزشی</p>
+            <p className="mt-1 text-sm text-muted-fg">
+              نوویس — یادگیری هوشمند برای پایه‌های اول تا دوازدهم
+            </p>
           </div>
         </div>
         <nav
