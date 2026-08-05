@@ -262,7 +262,7 @@ export function StudentDashboard() {
             {data.studyPlan.map((item, index) => (
               <li
                 key={item.id}
-                className="rounded-2xl border border-border/80 bg-white/70 px-4 py-3"
+                className="rounded-2xl border border-border/80 bg-surface/70 px-4 py-3"
               >
                 <p className="text-xs font-bold text-muted-fg">گام {index + 1}</p>
                 <p className="mt-0.5 font-bold">{item.title}</p>

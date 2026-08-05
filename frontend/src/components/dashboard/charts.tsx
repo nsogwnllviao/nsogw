@@ -74,14 +74,14 @@ export function RadarChart({ scores }: RadarChartProps) {
         })}
         <polygon
           points={peerPoly}
-          fill="rgba(74, 101, 99, 0.12)"
+          fill="color-mix(in srgb, var(--color-muted-fg) 14%, transparent)"
           stroke="var(--color-muted-fg)"
           strokeWidth="1.5"
           strokeDasharray="4 3"
         />
         <polygon
           points={studentPoly}
-          fill="rgba(13, 148, 136, 0.22)"
+          fill="color-mix(in srgb, var(--color-primary) 22%, transparent)"
           stroke="var(--color-primary)"
           strokeWidth="2.25"
         />

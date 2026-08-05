@@ -8,7 +8,7 @@ import {
   ClipboardPen,
   type LucideIcon,
 } from "lucide-react";
-import { GRADES } from "@/lib/curriculum";
+import { GRADE_COVERAGE_LABEL, GRADES } from "@/lib/curriculum";
 import { Reveal, Stagger, StaggerItem } from "./Reveal";
 
 const features: {
@@ -20,7 +20,7 @@ const features: {
   {
     title: "معلم هوشمند (AI Tutor)",
     body: "پاسخ‌ها منطبق با کتاب رسمی وزارت برای پایه‌های اول تا دوازدهم؛ روند سقراطی که راهنمایی می‌کند، نه اینکه جواب آماده بدهد.",
-    detail: "اول تا دوازدهم · کتب رسمی وزارت",
+    detail: `${GRADE_COVERAGE_LABEL} · کتب رسمی وزارت`,
     icon: BrainCircuit,
   },
   {

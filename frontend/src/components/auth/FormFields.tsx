@@ -16,7 +16,7 @@ export function Field({ label, error, hint, children }: FieldProps) {
       {children}
       {hint && !error ? <span className="mt-1.5 block text-xs text-muted-fg">{hint}</span> : null}
       {error ? (
-        <span className="mt-1.5 block text-xs font-medium text-red-600" role="alert">
+        <span className="mt-1.5 block text-xs font-medium text-red-600 dark:text-red-400" role="alert">
           {error}
         </span>
       ) : null}
@@ -31,9 +31,8 @@ type InputProps = InputHTMLAttributes<HTMLInputElement> & {
 export function TextInput({ invalid, className = "", ...props }: InputProps) {
   return (
     <input
-      className={`min-h-12 w-full rounded-xl border bg-white px-3.5 text-sm text-foreground outline-none transition placeholder:text-muted-fg/70 focus:border-primary focus:ring-2 focus:ring-primary/20 ${
-        invalid ? "border-red-400" : "border-border"
-      } ${className}`}
+      aria-invalid={invalid || undefined}
+      className={`field-control ${invalid ? "is-invalid" : ""} ${className}`}
       {...props}
     />
   );
@@ -61,7 +60,7 @@ export function FormError({ message }: { message?: string | null }) {
   if (!message) return null;
   return (
     <div
-      className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700"
+      className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700 dark:border-red-500/35 dark:bg-red-500/10 dark:text-red-300"
       role="alert"
     >
       {message}
@@ -73,7 +72,7 @@ export function FormSuccess({ message }: { message?: string | null }) {
   if (!message) return null;
   return (
     <div
-      className="rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-3 text-sm text-primary-deep"
+      className="rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-3 text-sm text-primary-deep dark:border-primary/35 dark:bg-primary/10 dark:text-primary"
       role="status"
     >
       {message}
@@ -112,7 +111,7 @@ export function RoleToggle({ value, onChange }: RoleToggleProps) {
               className={`min-h-12 cursor-pointer rounded-xl border px-3 text-sm font-bold transition ${
                 selected
                   ? "border-primary bg-soft text-primary-deep shadow-sm"
-                  : "border-border bg-white text-muted-fg hover:border-primary/40 hover:text-foreground"
+                  : "border-border bg-surface text-muted-fg hover:border-primary/40 hover:text-foreground"
               }`}
             >
               {role.label}

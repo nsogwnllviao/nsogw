@@ -6,6 +6,7 @@ export type {
 
 export {
   ACADEMIC_TRACKS,
+  CYCLE_ORDER,
   GRADES,
   GRADE_COVERAGE_DETAIL,
   GRADE_COVERAGE_LABEL,
@@ -13,6 +14,7 @@ export {
   TEXTBOOKS,
   getSubjectsForGrade,
   getTextbooksForGrade,
+  gradesByCycle,
   requiresTrack,
 } from "@/lib/curriculum";
 

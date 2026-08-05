@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, MessageCircle, Sparkles, UserRound } from "lucide-react";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { useAuth } from "@/contexts/auth-context";
 
 export function AppHeader() {
@@ -33,7 +34,7 @@ export function AppHeader() {
               className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold transition ${
                 chatActive
                   ? "border-primary/40 bg-soft/70 text-primary-deep"
-                  : "border-border bg-white text-foreground hover:border-primary/40"
+                  : "border-border bg-surface text-foreground hover:border-primary/40"
               }`}
             >
               <MessageCircle className="h-4 w-4 text-primary-deep" aria-hidden />
@@ -42,15 +43,16 @@ export function AppHeader() {
           ) : null}
           <Link
             href="/profile"
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-white px-3 text-sm font-semibold text-foreground transition hover:border-primary/40"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-semibold text-foreground transition hover:border-primary/40"
           >
             <UserRound className="h-4 w-4 text-primary-deep" aria-hidden />
             <span className="hidden sm:inline">{user?.profile.fullName ?? "پروفایل"}</span>
           </Link>
+          <ThemeToggle />
           <button
             type="button"
             onClick={() => void handleLogout()}
-            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-white text-muted-fg transition hover:text-foreground"
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted-fg transition hover:border-primary/40 hover:text-foreground"
             aria-label="خروج"
           >
             <LogOut className="h-4 w-4" />

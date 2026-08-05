@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Syne, Vazirmatn } from "next/font/google";
 import { Providers } from "./providers";
+import { themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
 const vazirmatn = Vazirmatn({
@@ -28,8 +29,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="fa"
       dir="rtl"
+      suppressHydrationWarning
       className={`${vazirmatn.variable} ${syne.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body className="min-h-full flex flex-col font-sans text-foreground bg-background">
         <Providers>{children}</Providers>
       </body>
