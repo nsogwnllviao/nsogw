@@ -66,14 +66,14 @@ function InviteCodeCard({ code }: { code: string }) {
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <code
               dir="ltr"
-              className="inline-flex min-h-11 items-center rounded-xl border border-border bg-white px-3.5 font-mono text-sm font-bold tracking-wider text-foreground"
+              className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface px-3.5 font-mono text-sm font-bold tracking-wider text-foreground"
             >
               {code}
             </code>
             <button
               type="button"
               onClick={() => void copyCode()}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-white px-3.5 text-sm font-semibold transition hover:border-primary/40"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface px-3.5 text-sm font-semibold transition hover:border-primary/40"
             >
               {copied ? (
                 <>
@@ -99,7 +99,7 @@ function LinkedChildCard({ child }: { child: User | null }) {
     return (
       <section className="rounded-[1.5rem] border border-dashed border-border bg-soft/30 p-5 sm:p-6">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-muted-fg">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface text-muted-fg">
             <BookOpen className="h-4 w-4" aria-hidden />
           </span>
           <div>
@@ -150,7 +150,7 @@ function LinkedChildCard({ child }: { child: User | null }) {
                   subjectLabels.map((label) => (
                     <span
                       key={label}
-                      className="rounded-lg border border-border bg-white px-2.5 py-1 text-xs font-semibold"
+                      className="rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold"
                     >
                       {label}
                     </span>
@@ -321,7 +321,7 @@ function ProfileEditForm({ user }: { user: User }) {
                     e.target.value ? (Number(e.target.value) as Grade) : undefined,
                   )
                 }
-                className="min-h-12 w-full cursor-pointer rounded-xl border border-border bg-white px-3.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                className="field-control cursor-pointer"
                 required
               >
                 <option value="" disabled>
@@ -349,7 +349,7 @@ function ProfileEditForm({ user }: { user: User }) {
                       e.target.value ? (e.target.value as AcademicTrack) : undefined,
                     )
                   }
-                  className="min-h-12 w-full cursor-pointer rounded-xl border border-border bg-white px-3.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  className="field-control cursor-pointer"
                   required
                 >
                   <option value="" disabled>
@@ -385,7 +385,7 @@ function ProfileEditForm({ user }: { user: User }) {
                         className={`min-h-11 cursor-pointer rounded-xl border px-3.5 text-sm font-bold transition ${
                           selected
                             ? "border-primary bg-soft text-primary-deep"
-                            : "border-border bg-white text-muted-fg hover:border-primary/40 hover:text-foreground"
+                            : "border-border bg-surface text-muted-fg hover:border-primary/40 hover:text-foreground"
                         }`}
                       >
                         {subject.label}
@@ -408,7 +408,7 @@ function ProfileEditForm({ user }: { user: User }) {
                   {textbooks.map((book) => (
                     <li
                       key={book.id}
-                      className="flex items-start gap-2 rounded-lg border border-border/70 bg-white px-3 py-2"
+                      className="flex items-start gap-2 rounded-lg border border-border/70 bg-surface px-3 py-2"
                     >
                       <BookOpen
                         className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-deep"

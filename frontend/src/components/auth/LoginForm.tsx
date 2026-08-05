@@ -100,14 +100,14 @@ export function LoginForm() {
           <button
             type="button"
             onClick={() => fillDemo("student")}
-            className="cursor-pointer rounded-lg border border-border bg-white px-3 py-2 text-xs font-bold text-foreground transition hover:border-primary/40"
+            className="cursor-pointer rounded-lg border border-border bg-surface px-3 py-2 text-xs font-bold text-foreground transition hover:border-primary/40"
           >
             دانش‌آموز نمونه
           </button>
           <button
             type="button"
             onClick={() => fillDemo("parent")}
-            className="cursor-pointer rounded-lg border border-border bg-white px-3 py-2 text-xs font-bold text-foreground transition hover:border-primary/40"
+            className="cursor-pointer rounded-lg border border-border bg-surface px-3 py-2 text-xs font-bold text-foreground transition hover:border-primary/40"
           >
             ولی نمونه
           </button>

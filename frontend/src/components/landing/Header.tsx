@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Menu, X, Sparkles } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 const links = [
   { href: "#features", label: "قابلیت‌ها" },
@@ -48,7 +49,7 @@ export function Header() {
         className={`mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 rounded-2xl px-3 transition-all duration-300 sm:h-16 sm:px-5 ${
           scrolled || open
             ? "glass shadow-[var(--shadow-lift)]"
-            : "bg-white/40 backdrop-blur-md border border-white/40"
+            : "nav-idle"
         }`}
       >
         <a href="#top" className="group flex items-center gap-2.5 cursor-pointer">
@@ -76,6 +77,7 @@ export function Header() {
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
+          <ThemeToggle />
           {signedIn ? (
             <Link href={accountHref} className="btn-primary text-sm">
               ورود به پنل
@@ -95,16 +97,19 @@ export function Header() {
           )}
         </div>
 
-        <button
-          type="button"
-          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground md:hidden"
-          aria-expanded={open}
-          aria-controls="mobile-nav"
-          aria-label={open ? "بستن منو" : "باز کردن منو"}
-          onClick={() => setOpen((v) => !v)}
-        >
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeToggle />
+          <button
+            type="button"
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground"
+            aria-expanded={open}
+            aria-controls="mobile-nav"
+            aria-label={open ? "بستن منو" : "باز کردن منو"}
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </motion.div>
 
       <AnimatePresence>

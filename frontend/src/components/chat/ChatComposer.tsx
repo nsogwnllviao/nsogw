@@ -56,7 +56,7 @@ export function ChatComposer({
           onKeyDown={handleKeyDown}
           disabled={disabled || pending}
           placeholder={placeholder}
-          className="max-h-36 min-h-12 flex-1 resize-none rounded-2xl border border-border bg-white px-4 py-3 text-sm leading-6 outline-none transition focus:border-primary/50 disabled:opacity-60"
+          className="field-control max-h-36 min-h-12 flex-1 resize-none rounded-2xl px-4 py-3 leading-6"
         />
         <button
           type="submit"

@@ -64,7 +64,7 @@ export function ChatSidebar({
           </div>
           <button
             type="button"
-            className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-border lg:hidden"
+            className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-border bg-surface lg:hidden"
             onClick={onClose}
             aria-label="بستن تاریخچه"
           >
@@ -119,7 +119,7 @@ export function ChatSidebar({
                       </button>
                       <button
                         type="button"
-                        className="me-1 my-1 inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-xl text-muted-fg opacity-0 transition hover:bg-white hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
+                        className="me-1 my-1 inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-xl text-muted-fg opacity-0 transition hover:bg-soft hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
                         aria-label={`حذف ${item.title}`}
                         onClick={() => onDelete(item.id)}
                       >

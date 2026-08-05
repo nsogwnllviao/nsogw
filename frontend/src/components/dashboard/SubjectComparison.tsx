@@ -70,14 +70,14 @@ export function SubjectComparison({ scores, audience = "student" }: SubjectCompa
         </div>
 
         <ul className="flex flex-wrap items-center gap-3 text-xs font-semibold text-muted-fg">
-          <li className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-white/80 px-3 py-1.5">
+          <li className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-surface/80 px-3 py-1.5">
             <span
               className="h-2.5 w-5 rounded-full bg-gradient-to-l from-primary to-primary-deep"
               aria-hidden
             />
             {isParent ? "نمره فرزند" : "نمره تو"}
           </li>
-          <li className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-white/80 px-3 py-1.5">
+          <li className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-surface/80 px-3 py-1.5">
             <span
               className="relative flex h-3 w-3 items-center justify-center"
               aria-hidden
@@ -117,7 +117,7 @@ export function SubjectComparison({ scores, audience = "student" }: SubjectCompa
                           ? "text-muted-fg"
                           : ahead
                             ? "text-primary-deep"
-                            : "text-[#c45a20]"
+                            : "text-accent"
                       }`}
                     >
                       {tied ? (
@@ -149,7 +149,7 @@ export function SubjectComparison({ scores, audience = "student" }: SubjectCompa
 
                 <div className="mt-4">
                   <div
-                    className="relative h-3.5 w-full overflow-visible rounded-full bg-[#e7f1ef]"
+                    className="relative h-3.5 w-full overflow-visible rounded-full bg-soft"
                     role="img"
                     aria-label={`${subjectLabel(item.subject)}: نمره ${item.score}، میانگین هم‌پایه ${item.peerAverage}`}
                   >
@@ -177,7 +177,7 @@ export function SubjectComparison({ scores, audience = "student" }: SubjectCompa
                       style={{ insetInlineStart: `calc(${peerPos}% - 7px)` }}
                     >
                       <span className="relative flex h-3.5 w-3.5 items-center justify-center">
-                        <span className="absolute inset-0 rounded-full bg-white shadow-[0_0_0_1px_rgba(5,47,46,0.12)]" />
+                        <span className="absolute inset-0 rounded-full bg-surface shadow-[0_0_0_1px_var(--color-border)]" />
                         <span className="absolute inset-[-3px] rounded-full bg-accent/25 blur-[2px]" />
                         <span className="relative h-2 w-2 rounded-full bg-night" />
                       </span>

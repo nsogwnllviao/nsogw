@@ -143,7 +143,7 @@ export function ParentHome() {
               <BookOpen className="h-4 w-4" aria-hidden />
               پروفایل و کد دعوت
             </Link>
-            <div className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-white px-3 text-sm font-semibold">
+            <div className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-semibold">
               <Users className="h-4 w-4 text-primary-deep" aria-hidden />
               <span className="font-mono tracking-wider" dir="ltr">
                 {data.child.inviteCode}
@@ -304,7 +304,7 @@ export function ParentHome() {
               return (
                 <li
                   key={q.id}
-                  className="rounded-2xl border border-border/80 bg-white/70 px-4 py-3"
+                  className="rounded-2xl border border-border/80 bg-surface/70 px-4 py-3"
                 >
                   <p className="text-xs font-bold text-muted-fg">سوال {index + 1}</p>
                   <p className="mt-0.5 font-bold leading-6">{q.question}</p>
@@ -314,7 +314,7 @@ export function ParentHome() {
                     className={`mt-3 inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-bold transition ${
                       done
                         ? "bg-soft text-primary-deep"
-                        : "border border-border bg-white hover:border-primary/40"
+                        : "border border-border bg-surface hover:border-primary/40"
                     }`}
                     onClick={() => setAnswered((prev) => ({ ...prev, [q.id]: true }))}
                     aria-pressed={done}
