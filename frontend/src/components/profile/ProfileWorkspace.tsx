@@ -14,10 +14,13 @@ import { findStudentByInviteCode } from "@/lib/auth/mock-auth";
 import {
   ACADEMIC_TRACKS,
   AuthError,
+  CYCLE_ORDER,
+  GRADE_COVERAGE_LABEL,
   GRADES,
   SUBJECTS,
   getSubjectsForGrade,
   getTextbooksForGrade,
+  gradesByCycle,
   requiresTrack,
   type AcademicTrack,
   type Grade,
@@ -198,14 +201,15 @@ function ProfileEditForm({ user }: { user: User }) {
   }, [grade, track]);
 
   const gradeGroups = useMemo(() => {
-    const cycles = [
-      { id: "elementary", label: "دوره ابتدایی" },
-      { id: "lower-secondary", label: "متوسطه اول" },
-      { id: "upper-secondary", label: "متوسطه دوم" },
-    ] as const;
-    return cycles.map((cycle) => ({
-      ...cycle,
-      grades: GRADES.filter((item) => item.cycle === cycle.id),
+    const labels: Record<(typeof CYCLE_ORDER)[number], string> = {
+      elementary: "دوره ابتدایی (اول تا ششم)",
+      "lower-secondary": "متوسطه اول (هفتم تا نهم)",
+      "upper-secondary": "متوسطه دوم (دهم تا دوازدهم)",
+    };
+    return CYCLE_ORDER.map((cycle) => ({
+      id: cycle,
+      label: labels[cycle],
+      grades: gradesByCycle(cycle),
     }));
   }, []);
 
@@ -272,7 +276,7 @@ function ProfileEditForm({ user }: { user: User }) {
       </h2>
       <p className="mt-1 text-sm leading-7 text-muted-fg">
         {isStudent
-          ? "پایه (اول تا دوازدهم)، رشته و دروس تمرکز را مطابق کتاب درسی وزارت تنظیم کنید."
+          ? `${GRADE_COVERAGE_LABEL}، رشته (متوسطه دوم) و دروس تمرکز را مطابق کتاب درسی وزارت تنظیم کنید.`
           : "کد دعوت فرزند را وارد کنید تا پیشرفت او در خانه ولی دیده شود."}
       </p>
 
@@ -305,7 +309,10 @@ function ProfileEditForm({ user }: { user: User }) {
 
         {isStudent ? (
           <>
-            <Field label="پایه تحصیلی">
+            <Field
+              label="پایه تحصیلی"
+              hint={`${GRADE_COVERAGE_LABEL} — ابتدایی، متوسطه اول و متوسطه دوم`}
+            >
               <select
                 name="grade"
                 value={grade ?? ""}
@@ -318,7 +325,7 @@ function ProfileEditForm({ user }: { user: User }) {
                 required
               >
                 <option value="" disabled>
-                  انتخاب پایه
+                  انتخاب پایه (اول تا دوازدهم)
                 </option>
                 {gradeGroups.map((group) => (
                   <optgroup key={group.id} label={group.label}>
