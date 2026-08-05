@@ -63,7 +63,13 @@ export class ChatError extends Error {
 
 export const FREE_DAILY_QUESTION_LIMIT = 10;
 
-export const SUGGESTED_PROMPTS: Record<SubjectId, string[]> = {
+const DEFAULT_PROMPTS = [
+  "این مبحث کتاب را قدم‌به‌قدم مرور کنیم.",
+  "یک تمرین مرتبط با درس امروز بده و راهنمایی کن.",
+  "نکته‌های مهم این فصل را خلاصه کن، نه جواب آماده.",
+];
+
+const SUBJECT_PROMPTS: Partial<Record<SubjectId, string[]>> = {
   math: [
     "معادله درجه دو رو چطور حل کنم؟",
     "فرق بین محیط و مساحت چیه؟",
@@ -84,6 +90,11 @@ export const SUGGESTED_PROMPTS: Record<SubjectId, string[]> = {
     "تفاوت پیوند یونی و کووالانسی چیست؟",
     "تعادل شیمیایی را ساده توضیح بده.",
   ],
+  biology: [
+    "ساختار DNA را ساده توضیح بده.",
+    "تفاوت میتوز و میوز چیست؟",
+    "چرخه کربن را مرحله‌به‌مرحله بگو.",
+  ],
   persian: [
     "آرایه‌های ادبی این بیت را پیدا کنیم؟",
     "چطور خلاصه درس را بنویسم؟",
@@ -99,4 +110,22 @@ export const SUGGESTED_PROMPTS: Record<SubjectId, string[]> = {
     "چطور پاراگراف انگلیسی بنویسم؟",
     "فرق between و among چیست؟",
   ],
+  history: [
+    "علل انقلاب مشروطه را مرور کنیم.",
+    "تفاوت دوره قاجار و پهلوی چیست؟",
+    "یک خط زمانی از این درس بسازیم.",
+  ],
+  geography: [
+    "اقلیم‌های ایران را مقایسه کنیم.",
+    "فرق آب و هوا و اقلیم چیست؟",
+    "نقشه را چطور بخوانم؟",
+  ],
 };
+
+/** پیشنهادهای شروع گفتگو بر اساس درس */
+export function getSuggestedPrompts(subject: SubjectId): string[] {
+  return SUBJECT_PROMPTS[subject] ?? DEFAULT_PROMPTS;
+}
+
+/** @deprecated Prefer getSuggestedPrompts — kept for callers that need a map */
+export const SUGGESTED_PROMPTS: Partial<Record<SubjectId, string[]>> = SUBJECT_PROMPTS;

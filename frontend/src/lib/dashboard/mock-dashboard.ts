@@ -67,7 +67,7 @@ function resolveLinkedChild(parent: User): User {
   }
 
   const seed = hashSeed(code);
-  const grades = [7, 8, 9, 10, 11, 12] as const;
+  const grades = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
   const grade = grades[seeded(seed, 0, grades.length - 1, 1)];
   const subjectPool: SubjectId[] = ["math", "science", "persian", "english", "physics"];
   const subjects = subjectPool.slice(0, seeded(seed, 3, 4, 2));
@@ -107,7 +107,9 @@ function seeded(seed: number, min: number, max: number, salt = 0) {
   return Math.round(min + t * (max - min));
 }
 
-const TOPIC_BANK: Record<SubjectId, { topic: string; suggestion: string; prompt: string }[]> = {
+const TOPIC_BANK: Partial<
+  Record<SubjectId, { topic: string; suggestion: string; prompt: string }[]>
+> = {
   math: [
     {
       topic: "معادله درجه دو",
@@ -199,6 +201,18 @@ const TOPIC_BANK: Record<SubjectId, { topic: string; suggestion: string; prompt:
   ],
 };
 
+const DEFAULT_TOPICS = [
+  {
+    topic: "مرور فصل کتاب",
+    suggestion: "یک فصل از کتاب درسی را با معلم هوشمند مرور کن.",
+    prompt: "یک فصل از کتاب درسی را قدم‌به‌قدم مرور کنیم.",
+  },
+];
+
+function topicsForSubject(subject: SubjectId) {
+  return TOPIC_BANK[subject] ?? DEFAULT_TOPICS;
+}
+
 function pickSubjects(user: User): SubjectId[] {
   if (user.profile.subjects.length > 0) return user.profile.subjects;
   return ["math", "science", "persian"];
@@ -228,7 +242,7 @@ function buildTopics(
 ): TopicMastery[] {
   const items: TopicMastery[] = [];
   subjects.forEach((subject, sIndex) => {
-    const bank = TOPIC_BANK[subject] ?? [];
+    const bank = topicsForSubject(subject);
     bank.forEach((entry, tIndex) => {
       const mastery =
         kind === "weak"

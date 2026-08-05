@@ -254,6 +254,15 @@ export async function updateProfile(input: UpdateProfileInput): Promise<Session>
     throw new AuthError("VALIDATION", "پایه تحصیلی را انتخاب کنید.");
   }
 
+  if (
+    session.user.role === "student" &&
+    input.grade &&
+    input.grade >= 10 &&
+    !input.track
+  ) {
+    throw new AuthError("VALIDATION", "رشته تحصیلی متوسطه دوم را انتخاب کنید.");
+  }
+
   if (session.user.role === "student" && input.subjects.length === 0) {
     throw new AuthError("VALIDATION", "حداقل یک درس را انتخاب کنید.");
   }
@@ -277,6 +286,10 @@ export async function updateProfile(input: UpdateProfileInput): Promise<Session>
       fullName: input.fullName.trim(),
       phone: input.phone?.trim() || undefined,
       grade: session.user.role === "student" ? input.grade : undefined,
+      track:
+        session.user.role === "student" && input.grade && input.grade >= 10
+          ? input.track
+          : undefined,
       subjects: session.user.role === "student" ? input.subjects : [],
       inviteCode: studentInviteCode,
       childInviteCode:
