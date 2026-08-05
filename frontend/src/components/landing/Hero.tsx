@@ -67,15 +67,15 @@ export function Hero() {
               initial={reduce ? false : { opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, delay: 0.36 }}
-              className="mt-8 flex flex-wrap items-center gap-3"
+              className="mt-8 flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center"
             >
-              <Link href="/register" className="btn-accent">
+              <Link href="/register" className="btn-accent w-full justify-center sm:w-auto">
                 شروع رایگان
                 <ArrowLeft className="h-4 w-4" aria-hidden />
               </Link>
               <a
                 href="#features"
-                className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-5 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white/15"
+                className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-5 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white/15 sm:w-auto"
               >
                 <Waves className="h-4 w-4" aria-hidden />
                 کشف قابلیت‌ها
@@ -103,17 +103,17 @@ function TutorPreview() {
     <div className="float-y relative mx-auto w-full max-w-md">
       <div className="absolute -inset-4 rounded-[2rem] bg-gradient-to-br from-primary/40 via-transparent to-accent/30 blur-2xl" />
       <div className="glass-dark relative overflow-hidden rounded-[1.75rem] p-4 shadow-[0_30px_80px_rgba(0,0,0,0.35)] sm:p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/30 text-teal-100">
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/30 text-teal-100">
               <MessageCircle className="h-4 w-4" />
             </span>
-            <div>
-              <p className="text-sm font-bold text-white">جلسه ریاضی · پایه چهارم</p>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-white">جلسه ریاضی · پایه چهارم</p>
               <p className="text-xs text-white/55">معلم هوشمند فعال</p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-400/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-emerald-400/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
             آنلاین
           </span>

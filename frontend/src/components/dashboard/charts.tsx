@@ -15,7 +15,7 @@ export function RadarChart({ scores }: RadarChartProps) {
   const size = 280;
   const cx = size / 2;
   const cy = size / 2;
-  const maxR = 96;
+  const maxR = 88;
   const levels = [0.25, 0.5, 0.75, 1];
   const n = Math.max(scores.length, 3);
   const angleStep = (Math.PI * 2) / n;
@@ -38,11 +38,16 @@ export function RadarChart({ scores }: RadarChartProps) {
       .join(" ");
   }
 
+  function shortLabel(subject: SubjectId) {
+    const full = label(subject);
+    return full.length > 10 ? `${full.slice(0, 9)}…` : full;
+  }
+
   const studentPoly = polygon(scores.map((s) => s.score));
   const peerPoly = polygon(scores.map((s) => s.peerAverage));
 
   return (
-    <figure className="w-full">
+    <figure className="w-full overflow-hidden">
       <svg
         viewBox={`0 0 ${size} ${size}`}
         className="mx-auto h-auto w-full max-w-[280px]"
@@ -86,7 +91,8 @@ export function RadarChart({ scores }: RadarChartProps) {
           strokeWidth="2.25"
         />
         {scores.map((score, index) => {
-          const tip = point(index, 112);
+          const tip = point(index, 118);
+          const full = label(score.subject);
           return (
             <text
               key={score.subject}
@@ -94,9 +100,10 @@ export function RadarChart({ scores }: RadarChartProps) {
               y={tip.y}
               textAnchor="middle"
               dominantBaseline="middle"
-              className="fill-foreground text-[11px] font-bold"
+              className="fill-foreground text-[10px] font-bold sm:text-[11px]"
             >
-              {label(score.subject)}
+              <title>{full}</title>
+              {shortLabel(score.subject)}
             </text>
           );
         })}
