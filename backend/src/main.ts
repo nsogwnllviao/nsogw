@@ -1,0 +1,63 @@
+import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { NestFactory } from '@nestjs/core';
+import {
+  FastifyAdapter,
+  NestFastifyApplication,
+} from '@nestjs/platform-fastify';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { Logger } from 'nestjs-pino';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule,
+    new FastifyAdapter({ logger: false }),
+    { bufferLogs: true },
+  );
+
+  const configService = app.get(ConfigService);
+  const logger = app.get(Logger);
+  app.useLogger(logger);
+
+  const apiPrefix = configService.getOrThrow<string>('app.apiPrefix');
+  const corsOrigin = configService.getOrThrow<string>('app.corsOrigin');
+  const port = configService.getOrThrow<number>('app.port');
+  const nodeEnv = configService.getOrThrow<string>('app.nodeEnv');
+
+  app.setGlobalPrefix(apiPrefix, {
+    exclude: ['health', 'ready'],
+  });
+
+  app.enableCors({
+    origin: corsOrigin.split(',').map((origin) => origin.trim()),
+    credentials: true,
+  });
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      transformOptions: { enableImplicitConversion: true },
+    }),
+  );
+
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('Novis API')
+    .setDescription('Edu Smart / Novis modular monolith API (Scope 1)')
+    .setVersion('0.1.0')
+    .addBearerAuth()
+    .build();
+
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup('docs', app, document);
+
+  await app.listen(port, '0.0.0.0');
+  logger.log(
+    `Novis API listening on http://localhost:${port}/${apiPrefix} (${nodeEnv})`,
+  );
+  logger.log(`Swagger docs at http://localhost:${port}/docs`);
+}
+
+void bootstrap();

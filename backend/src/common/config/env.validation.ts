@@ -1,0 +1,50 @@
+import { z } from 'zod';
+
+export const envSchema = z.object({
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'])
+    .default('development'),
+  PORT: z.coerce.number().int().positive().default(3001),
+  API_PREFIX: z.string().default('api/v1'),
+  CORS_ORIGIN: z.string().default('http://localhost:3000'),
+
+  DATABASE_URL: z.string().min(1),
+
+  REDIS_HOST: z.string().default('localhost'),
+  REDIS_PORT: z.coerce.number().int().positive().default(6379),
+  REDIS_URL: z.string().default('redis://localhost:6379'),
+
+  MINIO_ENDPOINT: z.string().default('localhost'),
+  MINIO_API_PORT: z.coerce.number().int().positive().default(9000),
+  MINIO_BUCKET: z.string().default('novis'),
+  MINIO_ROOT_USER: z.string().default('novisminio'),
+  MINIO_ROOT_PASSWORD: z.string().min(1),
+  MINIO_USE_SSL: z
+    .union([z.boolean(), z.string()])
+    .transform((value) => value === true || value === 'true')
+    .default(false),
+
+  JWT_ACCESS_SECRET: z.string().min(16),
+  JWT_REFRESH_SECRET: z.string().min(16),
+  JWT_ACCESS_TTL: z.string().default('15m'),
+  JWT_REFRESH_TTL: z.string().default('7d'),
+
+  LOG_LEVEL: z
+    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+    .default('info'),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export function validateEnv(config: Record<string, unknown>): Env {
+  const parsed = envSchema.safeParse(config);
+
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+      .join('; ');
+    throw new Error(`Invalid environment configuration: ${details}`);
+  }
+
+  return parsed.data;
+}

@@ -1,0 +1,29 @@
+import { registerAs } from '@nestjs/config';
+
+export default registerAs('app', () => ({
+  nodeEnv: process.env.NODE_ENV ?? 'development',
+  port: Number(process.env.PORT ?? 3001),
+  apiPrefix: process.env.API_PREFIX ?? 'api/v1',
+  corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:3000',
+  databaseUrl: process.env.DATABASE_URL,
+  redis: {
+    host: process.env.REDIS_HOST ?? 'localhost',
+    port: Number(process.env.REDIS_PORT ?? 6379),
+    url: process.env.REDIS_URL ?? 'redis://localhost:6379',
+  },
+  minio: {
+    endpoint: process.env.MINIO_ENDPOINT ?? 'localhost',
+    port: Number(process.env.MINIO_API_PORT ?? 9000),
+    bucket: process.env.MINIO_BUCKET ?? 'novis',
+    accessKey: process.env.MINIO_ROOT_USER ?? 'novisminio',
+    secretKey: process.env.MINIO_ROOT_PASSWORD,
+    useSsl: process.env.MINIO_USE_SSL === 'true',
+  },
+  jwt: {
+    accessSecret: process.env.JWT_ACCESS_SECRET,
+    refreshSecret: process.env.JWT_REFRESH_SECRET,
+    accessTtl: process.env.JWT_ACCESS_TTL ?? '15m',
+    refreshTtl: process.env.JWT_REFRESH_TTL ?? '7d',
+  },
+  logLevel: process.env.LOG_LEVEL ?? 'info',
+}));

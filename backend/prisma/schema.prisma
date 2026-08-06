@@ -1,0 +1,41 @@
+// Novis backend — Prisma schema (Scope 1 modular monolith)
+// https://pris.ly/d/prisma-schema
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  student
+  parent
+  teacher
+  school_admin
+  platform_admin
+}
+
+enum UserStatus {
+  active
+  inactive
+  suspended
+  pending
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  phone        String?    @unique
+  email        String?    @unique
+  passwordHash String?    @map("password_hash")
+  role         UserRole
+  status       UserStatus @default(pending)
+  locale       String     @default("fa")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  @@map("users")
+}
