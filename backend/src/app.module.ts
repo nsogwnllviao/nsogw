@@ -5,6 +5,7 @@ import { LoggerModule } from 'nestjs-pino';
 import configuration from './common/config/configuration';
 import { validateEnv } from './common/config/env.validation';
 import { HealthModule } from './modules/health/health.module';
+import { ProfileModule } from './modules/profile/profile.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
@@ -34,6 +35,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ]),
     PrismaModule,
     HealthModule,
+    ProfileModule,
   ],
 })
 export class AppModule {}

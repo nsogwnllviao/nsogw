@@ -26,16 +26,76 @@ enum UserStatus {
   pending
 }
 
+enum FamilyRelation {
+  parent
+  guardian
+  other
+}
+
 model User {
   id           String     @id @default(uuid()) @db.Uuid
   phone        String?    @unique
   email        String?    @unique
   passwordHash String?    @map("password_hash")
+  fullName     String?    @map("full_name")
   role         UserRole
   status       UserStatus @default(pending)
   locale       String     @default("fa")
+  notifyEmail  Boolean    @default(true) @map("notify_email")
+  notifySms    Boolean    @default(true) @map("notify_sms")
+  notifyPush   Boolean    @default(true) @map("notify_push")
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
+  student Student?
+  parent  Parent?
+
   @@map("users")
+}
+
+model Student {
+  userId             String    @id @map("user_id") @db.Uuid
+  grade              Int?
+  /// Academic track id for grades 10–12 (e.g. math-physics)
+  track              String?
+  subjects           String[]  @default([])
+  inviteCode         String?   @unique @map("invite_code")
+  schoolName         String?   @map("school_name")
+  birthYear          Int?      @map("birth_year")
+  profileCompletedAt DateTime? @map("profile_completed_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentLinks ParentStudentLink[]
+
+  @@map("students")
+}
+
+model Parent {
+  userId    String   @id @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user     User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  children ParentStudentLink[]
+
+  @@map("parents")
+}
+
+model ParentStudentLink {
+  id         String         @id @default(uuid()) @db.Uuid
+  parentId   String         @map("parent_id") @db.Uuid
+  studentId  String         @map("student_id") @db.Uuid
+  relation   FamilyRelation @default(parent)
+  verifiedAt DateTime?      @map("verified_at")
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
+
+  parent  Parent  @relation(fields: [parentId], references: [userId], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+
+  @@unique([parentId, studentId])
+  @@index([studentId])
+  @@map("parent_student_links")
 }

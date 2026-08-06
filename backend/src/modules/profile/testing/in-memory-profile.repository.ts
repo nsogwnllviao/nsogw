@@ -1,0 +1,221 @@
+import type {
+  LinkedChildRecord,
+  PersistBasicProfileInput,
+  PersistParentProfileInput,
+  PersistStudentProfileInput,
+  ProfileRepository,
+  ProfileUserRecord,
+} from '../infrastructure/persistence/profile.repository';
+
+type StoredLink = LinkedChildRecord & { parentId: string };
+
+/** In-memory ProfileRepository for unit tests. */
+export class InMemoryProfileRepository implements ProfileRepository {
+  private users = new Map<string, ProfileUserRecord>();
+  private inviteIndex = new Map<string, string>();
+  private links: StoredLink[] = [];
+
+  seed(user: ProfileUserRecord): void {
+    this.users.set(user.id, structuredClone(user));
+    if (user.student?.inviteCode) {
+      this.inviteIndex.set(user.student.inviteCode, user.id);
+    }
+  }
+
+  async findByUserId(userId: string): Promise<ProfileUserRecord | null> {
+    const user = this.users.get(userId);
+    return user ? structuredClone(user) : null;
+  }
+
+  async findStudentIdByInviteCode(inviteCode: string): Promise<string | null> {
+    return this.inviteIndex.get(inviteCode) ?? null;
+  }
+
+  async listChildren(parentId: string): Promise<LinkedChildRecord[]> {
+    return this.links
+      .filter((link) => link.parentId === parentId)
+      .map(({ parentId: _parentId, ...child }) => structuredClone(child));
+  }
+
+  async ensureRoleShell(userId: string, role: string): Promise<void> {
+    const user = this.users.get(userId);
+    if (!user) return;
+    if (role === 'student' && !user.student) {
+      user.student = {
+        grade: null,
+        track: null,
+        subjects: [],
+        inviteCode: null,
+        schoolName: null,
+        birthYear: null,
+        profileCompletedAt: null,
+      };
+    }
+    if (role === 'parent' && !user.parent) {
+      user.parent = { childrenCount: 0 };
+    }
+  }
+
+  async saveStudentProfile(
+    input: PersistStudentProfileInput,
+  ): Promise<ProfileUserRecord> {
+    const user = this.users.get(input.userId);
+    if (!user) throw new Error('missing user');
+
+    if (user.student?.inviteCode) {
+      this.inviteIndex.delete(user.student.inviteCode);
+    }
+
+    this.applyUserBasics(user, input);
+    user.status = 'active';
+    user.student = {
+      grade: input.grade,
+      track: input.track,
+      subjects: input.subjects,
+      inviteCode: input.inviteCode,
+      schoolName: input.schoolName,
+      birthYear: input.birthYear,
+      profileCompletedAt: input.markCompleted
+        ? new Date()
+        : (user.student?.profileCompletedAt ?? null),
+    };
+    this.inviteIndex.set(input.inviteCode, input.userId);
+    return structuredClone(user);
+  }
+
+  async saveParentProfile(
+    input: PersistParentProfileInput,
+  ): Promise<ProfileUserRecord> {
+    const user = this.users.get(input.userId);
+    const child = this.users.get(input.childStudentId);
+    if (!user || !child?.student) throw new Error('missing user/child');
+
+    this.applyUserBasics(user, input);
+    user.status = 'active';
+    if (!user.parent) user.parent = { childrenCount: 0 };
+
+    const existing = this.links.find(
+      (link) =>
+        link.parentId === input.userId &&
+        link.studentId === input.childStudentId,
+    );
+
+    if (!existing) {
+      this.links.push({
+        parentId: input.userId,
+        studentId: input.childStudentId,
+        fullName: child.fullName,
+        email: child.email,
+        grade: child.student.grade,
+        track: child.student.track,
+        subjects: [...child.student.subjects],
+        inviteCode: child.student.inviteCode,
+        relation: 'parent',
+        verifiedAt: new Date(),
+        linkedAt: new Date(),
+      });
+      user.parent.childrenCount += 1;
+    } else {
+      existing.verifiedAt = new Date();
+    }
+
+    return structuredClone(user);
+  }
+
+  async saveBasicProfile(
+    input: PersistBasicProfileInput,
+  ): Promise<ProfileUserRecord> {
+    const user = this.users.get(input.userId);
+    if (!user) throw new Error('missing user');
+    this.applyUserBasics(user, input);
+    return structuredClone(user);
+  }
+
+  async inviteCodeExists(
+    inviteCode: string,
+    excludeUserId?: string,
+  ): Promise<boolean> {
+    const owner = this.inviteIndex.get(inviteCode);
+    if (!owner) return false;
+    if (excludeUserId && owner === excludeUserId) return false;
+    return true;
+  }
+
+  private applyUserBasics(
+    user: ProfileUserRecord,
+    input: {
+      fullName: string;
+      phone: string | null;
+      locale?: string;
+      notifications?: { email?: boolean; sms?: boolean; push?: boolean };
+    },
+  ): void {
+    user.fullName = input.fullName;
+    user.phone = input.phone;
+    if (input.locale) user.locale = input.locale;
+    if (input.notifications?.email != null) {
+      user.notifyEmail = input.notifications.email;
+    }
+    if (input.notifications?.sms != null) {
+      user.notifySms = input.notifications.sms;
+    }
+    if (input.notifications?.push != null) {
+      user.notifyPush = input.notifications.push;
+    }
+    user.updatedAt = new Date();
+  }
+}
+
+export function makeStudentUser(
+  overrides: Partial<ProfileUserRecord> = {},
+): ProfileUserRecord {
+  const now = new Date('2026-08-01T10:00:00.000Z');
+  return {
+    id: '11111111-1111-1111-1111-111111111111',
+    email: 'student@novis.app',
+    phone: null,
+    fullName: 'آوا',
+    role: 'student',
+    locale: 'fa',
+    status: 'pending',
+    notifyEmail: true,
+    notifySms: true,
+    notifyPush: true,
+    createdAt: now,
+    updatedAt: now,
+    student: {
+      grade: null,
+      track: null,
+      subjects: [],
+      inviteCode: null,
+      schoolName: null,
+      birthYear: null,
+      profileCompletedAt: null,
+    },
+    parent: null,
+    ...overrides,
+  };
+}
+
+export function makeParentUser(
+  overrides: Partial<ProfileUserRecord> = {},
+): ProfileUserRecord {
+  const now = new Date('2026-08-01T10:00:00.000Z');
+  return {
+    id: '22222222-2222-2222-2222-222222222222',
+    email: 'parent@novis.app',
+    phone: null,
+    fullName: 'سارا',
+    role: 'parent',
+    locale: 'fa',
+    status: 'pending',
+    notifyEmail: true,
+    notifySms: true,
+    notifyPush: true,
+    createdAt: now,
+    updatedAt: now,
+    student: null,
+    parent: { childrenCount: 0 },
+    ...overrides,
+  };
+}

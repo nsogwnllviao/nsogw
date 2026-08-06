@@ -57,10 +57,20 @@ Useful endpoints:
 ```
 backend/
   src/
-    common/          # config, shared utilities
-    modules/         # bounded-context modules
+    common/          # config, shared utilities, auth primitives
+    modules/         # bounded-context modules (health, profile, …)
     prisma/          # Prisma Nest module
     generated/       # Prisma Client (generated, gitignored)
   prisma/            # schema & migrations
   docker-compose.yml
 ```
+
+## Profile module (`/api/v1/me`)
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/v1/me` | Current user profile |
+| `PATCH` | `/api/v1/me` | Update / complete profile (student grade+subjects, parent child invite) |
+| `GET` | `/api/v1/me/children` | Linked children (parent only) |
+
+Auth (temporary until Identity JWT): `Authorization: Bearer <user-uuid>`.
