@@ -69,7 +69,6 @@ export type PersistParentProfileInput = {
   locale?: string;
   notifications?: Partial<NotificationPreferences>;
   childStudentId: string;
-  markCompleted: boolean;
 };
 
 export type PersistBasicProfileInput = {
@@ -82,6 +81,7 @@ export type PersistBasicProfileInput = {
 
 export interface ProfileRepository {
   findByUserId(userId: string): Promise<ProfileUserRecord | null>;
+  findUserIdByPhone(phone: string): Promise<string | null>;
   findStudentIdByInviteCode(inviteCode: string): Promise<string | null>;
   listChildren(parentId: string): Promise<LinkedChildRecord[]>;
   ensureRoleShell(userId: string, role: string): Promise<void>;

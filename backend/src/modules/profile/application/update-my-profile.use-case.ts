@@ -44,6 +44,7 @@ export class UpdateMyProfileUseCase {
         ? normalizePhone(command.phone)
         : existing.phone;
     assertValidPhone(phone);
+    await this.assertPhoneAvailable(phone, authUser.id);
 
     await this.profiles.ensureRoleShell(authUser.id, authUser.role);
 
@@ -112,7 +113,7 @@ export class UpdateMyProfileUseCase {
           ? command.birthYear
           : (existing.student?.birthYear ?? null),
       inviteCode,
-      markCompleted: true,
+      markCompleted: existing.student?.profileCompletedAt == null,
     });
 
     return toProfileView(record);
@@ -167,7 +168,6 @@ export class UpdateMyProfileUseCase {
       locale: command.locale,
       notifications: command.notifications,
       childStudentId,
-      markCompleted: true,
     });
 
     return toProfileView(record);
@@ -183,5 +183,19 @@ export class UpdateMyProfileUseCase {
       'CONFLICT',
       'Could not allocate a unique invite code',
     );
+  }
+
+  private async assertPhoneAvailable(
+    phone: string | null,
+    userId: string,
+  ): Promise<void> {
+    if (!phone) return;
+    const ownerId = await this.profiles.findUserIdByPhone(phone);
+    if (ownerId && ownerId !== userId) {
+      throw new ProfileDomainError(
+        'CONFLICT',
+        'Phone number is already in use',
+      );
+    }
   }
 }

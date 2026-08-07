@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import type { NotificationPreferences } from '../../domain/profile.types';
+import { withProfileUniqueConflict } from './map-prisma-unique-error';
 import type {
   LinkedChildRecord,
   PersistBasicProfileInput,
@@ -32,8 +34,16 @@ type UserWithRelations = {
     profileCompletedAt: Date | null;
   } | null;
   parent: {
-    children: { id: string }[];
+    _count: { children: number };
   } | null;
+};
+
+type UserBasicsInput = {
+  fullName: string;
+  phone: string | null;
+  locale?: string;
+  notifications?: Partial<NotificationPreferences>;
+  status?: 'active';
 };
 
 @Injectable()
@@ -45,10 +55,18 @@ export class PrismaProfileRepository implements ProfileRepository {
       where: { id: userId },
       include: {
         student: true,
-        parent: { include: { children: { select: { id: true } } } },
+        parent: { include: { _count: { select: { children: true } } } },
       },
     });
     return user ? this.mapUser(user as UserWithRelations) : null;
+  }
+
+  async findUserIdByPhone(phone: string): Promise<string | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { phone },
+      select: { id: true },
+    });
+    return user?.id ?? null;
   }
 
   async findStudentIdByInviteCode(inviteCode: string): Promise<string | null> {
@@ -107,49 +125,43 @@ export class PrismaProfileRepository implements ProfileRepository {
   async saveStudentProfile(
     input: PersistStudentProfileInput,
   ): Promise<ProfileUserRecord> {
-    await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: input.userId },
-        data: {
-          fullName: input.fullName,
-          phone: input.phone,
-          ...(input.locale != null ? { locale: input.locale } : {}),
-          ...(input.notifications?.email != null
-            ? { notifyEmail: input.notifications.email }
-            : {}),
-          ...(input.notifications?.sms != null
-            ? { notifySms: input.notifications.sms }
-            : {}),
-          ...(input.notifications?.push != null
-            ? { notifyPush: input.notifications.push }
-            : {}),
-          status: 'active',
-        },
-      });
+    await withProfileUniqueConflict(async () => {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id: input.userId },
+          data: this.userUpdateData({
+            fullName: input.fullName,
+            phone: input.phone,
+            locale: input.locale,
+            notifications: input.notifications,
+            status: 'active',
+          }),
+        });
 
-      await tx.student.upsert({
-        where: { userId: input.userId },
-        create: {
-          userId: input.userId,
-          grade: input.grade,
-          track: input.track,
-          subjects: input.subjects,
-          schoolName: input.schoolName,
-          birthYear: input.birthYear,
-          inviteCode: input.inviteCode,
-          profileCompletedAt: input.markCompleted ? new Date() : null,
-        },
-        update: {
-          grade: input.grade,
-          track: input.track,
-          subjects: input.subjects,
-          schoolName: input.schoolName,
-          birthYear: input.birthYear,
-          inviteCode: input.inviteCode,
-          ...(input.markCompleted
-            ? { profileCompletedAt: new Date() }
-            : {}),
-        },
+        await tx.student.upsert({
+          where: { userId: input.userId },
+          create: {
+            userId: input.userId,
+            grade: input.grade,
+            track: input.track,
+            subjects: input.subjects,
+            schoolName: input.schoolName,
+            birthYear: input.birthYear,
+            inviteCode: input.inviteCode,
+            profileCompletedAt: input.markCompleted ? new Date() : null,
+          },
+          update: {
+            grade: input.grade,
+            track: input.track,
+            subjects: input.subjects,
+            schoolName: input.schoolName,
+            birthYear: input.birthYear,
+            inviteCode: input.inviteCode,
+            ...(input.markCompleted
+              ? { profileCompletedAt: new Date() }
+              : {}),
+          },
+        });
       });
     });
 
@@ -163,48 +175,42 @@ export class PrismaProfileRepository implements ProfileRepository {
   async saveParentProfile(
     input: PersistParentProfileInput,
   ): Promise<ProfileUserRecord> {
-    await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: input.userId },
-        data: {
-          fullName: input.fullName,
-          phone: input.phone,
-          ...(input.locale != null ? { locale: input.locale } : {}),
-          ...(input.notifications?.email != null
-            ? { notifyEmail: input.notifications.email }
-            : {}),
-          ...(input.notifications?.sms != null
-            ? { notifySms: input.notifications.sms }
-            : {}),
-          ...(input.notifications?.push != null
-            ? { notifyPush: input.notifications.push }
-            : {}),
-          status: 'active',
-        },
-      });
+    await withProfileUniqueConflict(async () => {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id: input.userId },
+          data: this.userUpdateData({
+            fullName: input.fullName,
+            phone: input.phone,
+            locale: input.locale,
+            notifications: input.notifications,
+            status: 'active',
+          }),
+        });
 
-      await tx.parent.upsert({
-        where: { userId: input.userId },
-        create: { userId: input.userId },
-        update: {},
-      });
+        await tx.parent.upsert({
+          where: { userId: input.userId },
+          create: { userId: input.userId },
+          update: {},
+        });
 
-      await tx.parentStudentLink.upsert({
-        where: {
-          parentId_studentId: {
+        await tx.parentStudentLink.upsert({
+          where: {
+            parentId_studentId: {
+              parentId: input.userId,
+              studentId: input.childStudentId,
+            },
+          },
+          create: {
             parentId: input.userId,
             studentId: input.childStudentId,
+            relation: 'parent',
+            verifiedAt: new Date(),
           },
-        },
-        create: {
-          parentId: input.userId,
-          studentId: input.childStudentId,
-          relation: 'parent',
-          verifiedAt: new Date(),
-        },
-        update: {
-          verifiedAt: new Date(),
-        },
+          update: {
+            verifiedAt: new Date(),
+          },
+        });
       });
     });
 
@@ -218,22 +224,16 @@ export class PrismaProfileRepository implements ProfileRepository {
   async saveBasicProfile(
     input: PersistBasicProfileInput,
   ): Promise<ProfileUserRecord> {
-    await this.prisma.user.update({
-      where: { id: input.userId },
-      data: {
-        fullName: input.fullName,
-        phone: input.phone,
-        ...(input.locale != null ? { locale: input.locale } : {}),
-        ...(input.notifications?.email != null
-          ? { notifyEmail: input.notifications.email }
-          : {}),
-        ...(input.notifications?.sms != null
-          ? { notifySms: input.notifications.sms }
-          : {}),
-        ...(input.notifications?.push != null
-          ? { notifyPush: input.notifications.push }
-          : {}),
-      },
+    await withProfileUniqueConflict(async () => {
+      await this.prisma.user.update({
+        where: { id: input.userId },
+        data: this.userUpdateData({
+          fullName: input.fullName,
+          phone: input.phone,
+          locale: input.locale,
+          notifications: input.notifications,
+        }),
+      });
     });
 
     const refreshed = await this.findByUserId(input.userId);
@@ -254,6 +254,24 @@ export class PrismaProfileRepository implements ProfileRepository {
     if (!existing) return false;
     if (excludeUserId && existing.userId === excludeUserId) return false;
     return true;
+  }
+
+  private userUpdateData(input: UserBasicsInput) {
+    return {
+      fullName: input.fullName,
+      phone: input.phone,
+      ...(input.locale != null ? { locale: input.locale } : {}),
+      ...(input.notifications?.email != null
+        ? { notifyEmail: input.notifications.email }
+        : {}),
+      ...(input.notifications?.sms != null
+        ? { notifySms: input.notifications.sms }
+        : {}),
+      ...(input.notifications?.push != null
+        ? { notifyPush: input.notifications.push }
+        : {}),
+      ...(input.status ? { status: input.status } : {}),
+    };
   }
 
   private mapUser(user: UserWithRelations): ProfileUserRecord {
@@ -282,7 +300,7 @@ export class PrismaProfileRepository implements ProfileRepository {
           }
         : null,
       parent: user.parent
-        ? { childrenCount: user.parent.children.length }
+        ? { childrenCount: user.parent._count.children }
         : null,
     };
   }

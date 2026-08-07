@@ -27,6 +27,13 @@ export class InMemoryProfileRepository implements ProfileRepository {
     return user ? structuredClone(user) : null;
   }
 
+  async findUserIdByPhone(phone: string): Promise<string | null> {
+    for (const user of this.users.values()) {
+      if (user.phone === phone) return user.id;
+    }
+    return null;
+  }
+
   async findStudentIdByInviteCode(inviteCode: string): Promise<string | null> {
     return this.inviteIndex.get(inviteCode) ?? null;
   }

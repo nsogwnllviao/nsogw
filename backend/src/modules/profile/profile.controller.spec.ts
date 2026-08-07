@@ -185,4 +185,54 @@ describe('ProfileController (http)', () => {
     });
     expect(response.statusCode).toBe(403);
   });
+
+  it('PATCH /me returns 400 for invalid phone', async () => {
+    const response = await app.inject({
+      method: 'PATCH',
+      url: '/me',
+      headers: {
+        authorization: 'Bearer 11111111-1111-1111-1111-111111111111:student',
+      },
+      payload: {
+        fullName: 'آوا محمدی',
+        phone: '9120000001',
+        grade: 9,
+        subjects: ['math'],
+      },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(JSON.parse(response.payload)).toMatchObject({
+      code: 'VALIDATION',
+    });
+  });
+
+  it('PATCH /me returns 409 when phone is already taken', async () => {
+    repo.seed(
+      makeStudentUser({
+        id: '55555555-5555-5555-5555-555555555555',
+        email: 'taken@novis.app',
+        phone: '09123334444',
+      }),
+    );
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: '/me',
+      headers: {
+        authorization: 'Bearer 11111111-1111-1111-1111-111111111111:student',
+      },
+      payload: {
+        fullName: 'آوا محمدی',
+        phone: '09123334444',
+        grade: 9,
+        subjects: ['math'],
+      },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(JSON.parse(response.payload)).toMatchObject({
+      code: 'CONFLICT',
+    });
+  });
 });

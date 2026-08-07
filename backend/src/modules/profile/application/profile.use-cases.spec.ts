@@ -99,7 +99,8 @@ describe('Profile use cases', () => {
       ).rejects.toBeInstanceOf(ProfileDomainError);
     });
 
-    it('preserves existing invite code on subsequent edits', async () => {
+    it('preserves existing invite code and profileCompletedAt on subsequent edits', async () => {
+      const completedAt = new Date('2026-07-01T00:00:00.000Z');
       repo.seed(
         makeStudentUser({
           student: {
@@ -109,7 +110,7 @@ describe('Profile use cases', () => {
             inviteCode: 'NOVIS-9A2K',
             schoolName: null,
             birthYear: null,
-            profileCompletedAt: new Date(),
+            profileCompletedAt: completedAt,
           },
         }),
       );
@@ -130,6 +131,75 @@ describe('Profile use cases', () => {
 
       expect(view.student?.inviteCode).toBe('NOVIS-9A2K');
       expect(view.student?.subjects).toEqual(['math', 'persian']);
+      expect(view.student?.completed).toBe(true);
+
+      const stored = await repo.findByUserId(
+        '11111111-1111-1111-1111-111111111111',
+      );
+      expect(stored?.student?.profileCompletedAt?.toISOString()).toBe(
+        completedAt.toISOString(),
+      );
+    });
+
+    it('rejects a phone number already used by another user', async () => {
+      repo.seed(makeStudentUser());
+      repo.seed(
+        makeStudentUser({
+          id: '44444444-4444-4444-4444-444444444444',
+          email: 'other@novis.app',
+          phone: '09120000099',
+        }),
+      );
+
+      await expect(
+        updateMyProfile.execute(
+          {
+            id: '11111111-1111-1111-1111-111111111111',
+            role: 'student',
+            email: 'student@novis.app',
+            status: 'pending',
+          },
+          {
+            fullName: 'آوا محمدی',
+            phone: '09120000099',
+            grade: 9,
+            subjects: ['math'],
+          },
+        ),
+      ).rejects.toMatchObject({ code: 'CONFLICT' });
+    });
+
+    it('clears academic track when moving below grade 10', async () => {
+      repo.seed(
+        makeStudentUser({
+          student: {
+            grade: 11,
+            track: 'math-physics',
+            subjects: ['math'],
+            inviteCode: 'NOVIS-9A2K',
+            schoolName: null,
+            birthYear: null,
+            profileCompletedAt: new Date(),
+          },
+        }),
+      );
+
+      const view = await updateMyProfile.execute(
+        {
+          id: '11111111-1111-1111-1111-111111111111',
+          role: 'student',
+          email: 'student@novis.app',
+          status: 'active',
+        },
+        {
+          fullName: 'آوا محمدی',
+          grade: 9,
+          subjects: ['math'],
+        },
+      );
+
+      expect(view.student?.grade).toBe(9);
+      expect(view.student?.track).toBeNull();
     });
   });
 

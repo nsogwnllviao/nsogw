@@ -73,4 +73,6 @@ backend/
 | `PATCH` | `/api/v1/me` | Update / complete profile (student grade+subjects, parent child invite) |
 | `GET` | `/api/v1/me/children` | Linked children (parent only) |
 
-Auth (temporary until Identity JWT): `Authorization: Bearer <user-uuid>`.
+Auth (temporary until Identity JWT): allowed **only** when `NODE_ENV` is `development` or `test`, via `Authorization: Bearer <user-uuid>`.
+
+Any other environment (including `production`, `staging`, or unset) **always rejects** UUID-bearer auth. There is no escape hatch — use Identity JWT before deploying.
