@@ -10,7 +10,6 @@
     "sourceMap": true,
     "outDir": "./dist",
     "tsBuildInfoFile": "./dist/tsconfig.build.tsbuildinfo",
-    "baseUrl": "./",
     "incremental": true,
     "types": ["node", "jest"],
     "skipLibCheck": true,
