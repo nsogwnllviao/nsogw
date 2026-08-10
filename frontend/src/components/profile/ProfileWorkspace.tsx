@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
@@ -10,7 +10,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
-import { findStudentByInviteCode } from "@/lib/auth/mock-auth";
+import { fetchMyChildren } from "@/lib/api/profile";
 import {
   ACADEMIC_TRACKS,
   AuthError,
@@ -448,6 +448,27 @@ function ProfileEditForm({ user }: { user: User }) {
 
 export function ProfileWorkspace() {
   const { user } = useAuth();
+  const [linkedChild, setLinkedChild] = useState<User | null>(null);
+
+  useEffect(() => {
+    if (!user || user.role !== "parent" || !user.profile.completed) {
+      setLinkedChild(null);
+      return;
+    }
+
+    let cancelled = false;
+    void fetchMyChildren()
+      .then((children) => {
+        if (!cancelled) setLinkedChild(children[0] ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setLinkedChild(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   if (!user) return null;
 
@@ -455,10 +476,6 @@ export function ProfileWorkspace() {
   const gradeLabel = GRADES.find((g) => g.value === user.profile.grade)?.label;
   const trackLabel = ACADEMIC_TRACKS.find((t) => t.id === user.profile.track)?.label;
   const inviteCode = user.profile.inviteCode;
-  const linkedChild =
-    !isStudent && user.profile.childInviteCode
-      ? findStudentByInviteCode(user.profile.childInviteCode)
-      : null;
 
   return (
     <main className="mx-auto w-full max-w-2xl min-w-0 flex-1 px-3 py-8 sm:px-4 sm:py-10">
@@ -491,7 +508,7 @@ export function ProfileWorkspace() {
               {trackLabel ? ` · ${trackLabel}` : ""}
               {!user.profile.completed
                 ? " — قبل از ورود به خانه، پروفایل را کامل کنید."
-                : " — داده آزمایشی فقط در فرانت‌اند ذخیره می‌شود."}
+                : " — اطلاعات شما با سرور همگام است."}
             </p>
           </div>
         </div>
@@ -499,7 +516,7 @@ export function ProfileWorkspace() {
 
       <div className="mt-6 space-y-6">
         {isStudent && inviteCode ? <InviteCodeCard code={inviteCode} /> : null}
-        {!isStudent && user.profile.childInviteCode ? (
+        {!isStudent && user.profile.completed ? (
           <LinkedChildCard child={linkedChild} />
         ) : null}
         <ProfileEditForm key={user.id} user={user} />

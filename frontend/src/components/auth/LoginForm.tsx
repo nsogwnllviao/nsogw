@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { AuthError } from "@/lib/auth/types";
-import { DEMO_CREDENTIALS } from "@/lib/auth/mock-auth";
 import {
   Field,
   FormError,
@@ -42,13 +41,6 @@ export function LoginForm() {
     } finally {
       setLoading(false);
     }
-  }
-
-  function fillDemo(role: "student" | "parent") {
-    const creds = DEMO_CREDENTIALS[role];
-    setEmail(creds.email);
-    setPassword(creds.password);
-    setError(null);
   }
 
   return (
@@ -93,26 +85,6 @@ export function LoginForm() {
       </div>
 
       <SubmitButton loading={loading}>ورود</SubmitButton>
-
-      <div className="rounded-xl border border-dashed border-border bg-soft/40 p-3">
-        <p className="text-xs font-medium text-muted-fg">حساب‌های نمایشی (داده ماک)</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => fillDemo("student")}
-            className="cursor-pointer rounded-lg border border-border bg-surface px-3 py-2 text-xs font-bold text-foreground transition hover:border-primary/40"
-          >
-            دانش‌آموز نمونه
-          </button>
-          <button
-            type="button"
-            onClick={() => fillDemo("parent")}
-            className="cursor-pointer rounded-lg border border-border bg-surface px-3 py-2 text-xs font-bold text-foreground transition hover:border-primary/40"
-          >
-            ولی نمونه
-          </button>
-        </div>
-      </div>
     </form>
   );
 }

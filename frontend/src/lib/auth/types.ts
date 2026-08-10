@@ -76,7 +76,8 @@ export type AuthErrorCode =
   | "WEAK_PASSWORD"
   | "NOT_FOUND"
   | "UNAUTHORIZED"
-  | "VALIDATION";
+  | "VALIDATION"
+  | "INACTIVE_ACCOUNT";
 
 export class AuthError extends Error {
   code: AuthErrorCode;

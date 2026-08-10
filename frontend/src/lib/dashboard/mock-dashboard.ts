@@ -1,5 +1,5 @@
+import { fetchMyChildren } from "@/lib/api/profile";
 import { readSession } from "@/lib/auth/storage";
-import { findStudentByInviteCode } from "@/lib/auth/mock-auth";
 import { SUBJECTS, type SubjectId, type User } from "@/lib/auth/types";
 import { listConversations } from "@/lib/chat/mock-chat";
 import {
@@ -42,30 +42,16 @@ function requireParent(): User {
   return session.user;
 }
 
-/** Resolve linked child from invite code — frontend mock only. */
-function resolveLinkedChild(parent: User): User {
-  const code = parent.profile.childInviteCode?.trim().toUpperCase() || "NOVIS-DEMO";
-
-  const fromDirectory = findStudentByInviteCode(code);
-  if (fromDirectory) return fromDirectory;
-
-  if (parent.id === "demo-parent" || code === "NOVIS-9A2K") {
-    return {
-      id: "demo-student",
-      email: "student@novis.app",
-      role: "student",
-      createdAt: "2026-07-01T08:00:00.000Z",
-      profile: {
-        fullName: "آوا محمدی",
-        phone: "09120000001",
-        grade: 9,
-        subjects: ["math", "science", "persian"],
-        inviteCode: "NOVIS-9A2K",
-        completed: true,
-      },
-    };
+/** Resolve linked child from Profile API, with a local mock fallback. */
+async function resolveLinkedChild(parent: User): Promise<User> {
+  try {
+    const children = await fetchMyChildren();
+    if (children[0]) return children[0];
+  } catch {
+    // Fall through to synthetic mock child for unfinished onboarding.
   }
 
+  const code = parent.profile.childInviteCode?.trim().toUpperCase() || "NOVIS-DEMO";
   const seed = hashSeed(code);
   const grades = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
   const grade = grades[seeded(seed, 0, grades.length - 1, 1)];
@@ -515,7 +501,7 @@ export async function getStudentDashboard(): Promise<StudentDashboardData> {
 export async function getParentDashboard(): Promise<ParentDashboardData> {
   await delay();
   const parent = requireParent();
-  const child = resolveLinkedChild(parent);
+  const child = await resolveLinkedChild(parent);
   const core = buildProgressCore(child);
   const childName = child.profile.fullName.split(" ")[0] ?? child.profile.fullName;
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { requestPasswordReset } from "@/lib/auth/mock-auth";
+import { useAuth } from "@/contexts/auth-context";
 import { AuthError } from "@/lib/auth/types";
 import {
   Field,
@@ -13,6 +13,7 @@ import {
 } from "./FormFields";
 
 export function ForgotPasswordForm() {
+  const { requestPasswordReset } = useAuth();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +27,7 @@ export function ForgotPasswordForm() {
     try {
       await requestPasswordReset(email);
       setSuccess(
-        "لینک بازیابی رمز (ماک) آماده شد. در نسخه واقعی به ایمیل شما ارسال می‌شود.",
+        "اگر حسابی با این ایمیل وجود داشته باشد، لینک بازیابی ارسال می‌شود.",
       );
     } catch (err) {
       setError(err instanceof AuthError ? err.message : "درخواست ناموفق بود.");

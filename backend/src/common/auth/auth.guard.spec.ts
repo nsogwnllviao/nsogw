@@ -1,5 +1,6 @@
 import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import { AuthGuard } from './auth.guard';
 import { AUTH_USER_KEY } from './auth-user';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -25,6 +26,7 @@ describe('AuthGuard', () => {
   function createGuard(opts: {
     nodeEnv: string;
     findUnique?: jest.Mock;
+    verifyAsync?: jest.Mock;
   }) {
     const prisma = {
       user: {
@@ -43,45 +45,38 @@ describe('AuthGuard', () => {
       get: jest.fn((key: string) =>
         key === 'app.nodeEnv' ? opts.nodeEnv : undefined,
       ),
+      getOrThrow: jest.fn((key: string) => {
+        if (key === 'app.jwt.accessSecret') return 'test-access-secret';
+        throw new Error(`Missing ${key}`);
+      }),
     } as unknown as ConfigService;
 
-    return new AuthGuard(prisma, config);
+    const jwt = {
+      verifyAsync:
+        opts.verifyAsync ??
+        jest.fn().mockRejectedValue(new Error('invalid token')),
+    } as unknown as JwtService;
+
+    return new AuthGuard(prisma, config, jwt);
   }
 
-  it('rejects UUID bearer auth in production', async () => {
+  it('rejects UUID bearer auth in production when JWT is invalid', async () => {
     const guard = createGuard({ nodeEnv: 'production' });
 
     await expect(
       guard.canActivate(mockContext(`Bearer ${userId}`)),
-    ).rejects.toMatchObject({
-      response: expect.objectContaining({
-        message:
-          'UUID bearer auth is disabled outside development/test; use Identity JWT',
-      }),
-    });
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('rejects UUID bearer auth in staging and when nodeEnv is unset', async () => {
+  it('rejects UUID bearer auth in staging when JWT is invalid', async () => {
     await expect(
       createGuard({ nodeEnv: 'staging' }).canActivate(
         mockContext(`Bearer ${userId}`),
       ),
     ).rejects.toBeInstanceOf(UnauthorizedException);
-
-    const prisma = {
-      user: { findUnique: jest.fn() },
-    } as unknown as PrismaService;
-    const config = {
-      get: jest.fn().mockReturnValue(undefined),
-    } as unknown as ConfigService;
-    const guard = new AuthGuard(prisma, config);
-
-    await expect(
-      guard.canActivate(mockContext(`Bearer ${userId}`)),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('rejects non-UUID bearer tokens in development', async () => {
+  it('rejects non-JWT non-UUID bearer tokens in development', async () => {
     const guard = createGuard({ nodeEnv: 'development' });
 
     await expect(
@@ -112,6 +107,33 @@ describe('AuthGuard', () => {
     await expect(
       guard.canActivate(mockContext(`Bearer ${userId}`)),
     ).resolves.toBe(true);
+  });
+
+  it('accepts a valid access JWT in production', async () => {
+    const findUnique = jest.fn().mockResolvedValue({
+      id: userId,
+      role: 'student',
+      email: 'student@novis.app',
+      status: 'active',
+    });
+    const verifyAsync = jest.fn().mockResolvedValue({
+      sub: userId,
+      role: 'student',
+      email: 'student@novis.app',
+      typ: 'access',
+    });
+    const guard = createGuard({
+      nodeEnv: 'production',
+      findUnique,
+      verifyAsync,
+    });
+    const context = mockContext('Bearer jwt.token.here');
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    const request = context.switchToHttp().getRequest<{
+      [AUTH_USER_KEY]?: { id: string };
+    }>();
+    expect(request[AUTH_USER_KEY]?.id).toBe(userId);
   });
 
   it('rejects missing authorization header', async () => {

@@ -73,6 +73,16 @@ backend/
 | `PATCH` | `/api/v1/me` | Update / complete profile (student grade+subjects, parent child invite) |
 | `GET` | `/api/v1/me/children` | Linked children (parent only) |
 
-Auth (temporary until Identity JWT): allowed **only** when `NODE_ENV` is `development` or `test`, via `Authorization: Bearer <user-uuid>`.
+## Auth module (`/api/v1/auth`)
 
-Any other environment (including `production`, `staging`, or unset) **always rejects** UUID-bearer auth. There is no escape hatch — use Identity JWT before deploying.
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/api/v1/auth/register` | Register student/parent |
+| `POST` | `/api/v1/auth/login` | Email + password login |
+| `POST` | `/api/v1/auth/refresh` | Rotate refresh token |
+| `POST` | `/api/v1/auth/logout` | Revoke refresh session |
+| `POST` | `/api/v1/auth/password/reset` | Request reset (MVP: no email yet) |
+
+Protected routes expect `Authorization: Bearer <access-jwt>`.
+
+In `development` / `test` only, `Authorization: Bearer <user-uuid>` is still accepted for local tooling.

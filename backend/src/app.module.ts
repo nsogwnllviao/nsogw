@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import configuration from './common/config/configuration';
 import { validateEnv } from './common/config/env.validation';
 import { HealthModule } from './modules/health/health.module';
+import { IdentityModule } from './modules/identity/identity.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -15,6 +17,13 @@ import { PrismaModule } from './prisma/prisma.module';
       cache: true,
       load: [configuration],
       validate: validateEnv,
+    }),
+    JwtModule.registerAsync({
+      global: true,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        secret: config.getOrThrow<string>('app.jwt.accessSecret'),
+      }),
     }),
     LoggerModule.forRoot({
       pinoHttp: {
@@ -35,6 +44,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ]),
     PrismaModule,
     HealthModule,
+    IdentityModule,
     ProfileModule,
   ],
 })
