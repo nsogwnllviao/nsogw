@@ -16,13 +16,13 @@ NestJS modular monolith for the Edu Smart / Novis platform (Scope 1).
 - Node.js 20+
 - Docker Desktop (for Postgres, Redis, MinIO)
 
-## Quick start
+## Quick start (API + local Node)
 
 ```bash
-# 1. Copy env (already present as .env.example)
+# 1. Copy env
 cp .env.example .env
 
-# 2. Start infrastructure
+# 2. Start infrastructure only
 docker compose up -d
 
 # 3. Generate Prisma client & apply schema
@@ -32,6 +32,8 @@ npm run prisma:migrate
 # 4. Run API (default http://localhost:3001)
 npm run start:dev
 ```
+
+For the full stack (web + API + infra) in containers, use the root `docker-compose.yml` instead.
 
 Useful endpoints:
 
