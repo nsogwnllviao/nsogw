@@ -12,6 +12,7 @@
     "tsBuildInfoFile": "./dist/tsconfig.build.tsbuildinfo",
     "baseUrl": "./",
     "incremental": true,
+    "types": ["node", "jest"],
     "skipLibCheck": true,
     "strictNullChecks": true,
     "forceConsistentCasingInFileNames": true,
