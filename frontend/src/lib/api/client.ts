@@ -10,8 +10,7 @@ import {
   type AuthTokensResponse,
 } from "@/lib/api/types";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api/v1";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
 
 type RetryConfig = InternalAxiosRequestConfig & { _retry?: boolean };
 
@@ -19,7 +18,6 @@ let refreshPromise: Promise<Session | null> | null = null;
 
 export const api: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
-  headers: { "Content-Type": "application/json" },
   timeout: 20_000,
 });
 

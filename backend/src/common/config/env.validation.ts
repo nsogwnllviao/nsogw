@@ -6,7 +6,9 @@ export const envSchema = z.object({
     .default('development'),
   PORT: z.coerce.number().int().positive().default(3001),
   API_PREFIX: z.string().default('api/v1'),
-  CORS_ORIGIN: z.string().default('http://localhost:3000'),
+  CORS_ORIGIN: z
+    .string()
+    .default('http://localhost:3000,http://127.0.0.1:3000'),
 
   DATABASE_URL: z.string().min(1),
 

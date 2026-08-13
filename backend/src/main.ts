@@ -25,13 +25,24 @@ async function bootstrap() {
   const port = configService.getOrThrow<number>('app.port');
   const nodeEnv = configService.getOrThrow<string>('app.nodeEnv');
 
-  app.setGlobalPrefix(apiPrefix, {
-    exclude: ['health', 'ready'],
+  app.enableCors({
+    origin: corsOrigin
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+    credentials: true,
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'Accept',
+      'Origin',
+      'X-Requested-With',
+    ],
   });
 
-  app.enableCors({
-    origin: corsOrigin.split(',').map((origin) => origin.trim()),
-    credentials: true,
+  app.setGlobalPrefix(apiPrefix, {
+    exclude: ['health', 'ready'],
   });
 
   app.useGlobalPipes(
