@@ -1,7 +1,7 @@
 import { fetchMyChildren } from "@/lib/api/profile";
 import { readSession } from "@/lib/auth/storage";
 import { SUBJECTS, type SubjectId, type User } from "@/lib/auth/types";
-import { listConversations } from "@/lib/chat/mock-chat";
+import { listConversations } from "@/lib/api/chat";
 import {
   DashboardError,
   type ActivityItem,

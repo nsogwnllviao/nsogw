@@ -8,6 +8,7 @@ import { validateEnv } from './common/config/env.validation';
 import { HealthModule } from './modules/health/health.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { ProfileModule } from './modules/profile/profile.module';
+import { AiTutorModule } from './modules/ai-tutor/ai-tutor.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
@@ -46,6 +47,7 @@ import { PrismaModule } from './prisma/prisma.module';
     HealthModule,
     IdentityModule,
     ProfileModule,
+    AiTutorModule,
   ],
 })
 export class AppModule {}

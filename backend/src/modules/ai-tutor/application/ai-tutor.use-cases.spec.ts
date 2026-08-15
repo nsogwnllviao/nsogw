@@ -1,0 +1,223 @@
+import { GetMyChildrenUseCase } from '../../profile/application/get-my-children.use-case';
+import { GetMyProfileUseCase } from '../../profile/application/get-my-profile.use-case';
+import { ProfileFacade } from '../../profile/application/profile.facade';
+import { UpdateMyProfileUseCase } from '../../profile/application/update-my-profile.use-case';
+import {
+  InMemoryProfileRepository,
+  makeParentUser,
+  makeStudentUser,
+} from '../../profile/testing/in-memory-profile.repository';
+import type { AuthUser } from '../../../common/auth';
+import { CreateConversationUseCase } from './create-conversation.use-case';
+import { DeleteConversationUseCase } from './delete-conversation.use-case';
+import { GetConversationUseCase } from './get-conversation.use-case';
+import { GetDailyUsageUseCase } from './get-daily-usage.use-case';
+import { ListConversationsUseCase } from './list-conversations.use-case';
+import { SendMessageUseCase } from './send-message.use-case';
+import { tehranDayKey } from '../domain/quota-day';
+import { InMemoryConversationRepository } from '../testing/in-memory-conversation.repository';
+import {
+  FakeLlmProvider,
+  unavailableLlmError,
+} from '../testing/fake-llm.provider';
+import { FREE_DAILY_QUESTION_LIMIT } from '../infrastructure/persistence/conversation.repository';
+
+const STUDENT_ID = '11111111-1111-1111-1111-111111111111';
+const OTHER_ID = '44444444-4444-4444-4444-444444444444';
+
+function studentAuth(id = STUDENT_ID): AuthUser {
+  return {
+    id,
+    role: 'student',
+    email: 'student@novis.app',
+    status: 'active',
+  };
+}
+
+function parentAuth(): AuthUser {
+  return {
+    id: '22222222-2222-2222-2222-222222222222',
+    role: 'parent',
+    email: 'parent@novis.app',
+    status: 'active',
+  };
+}
+
+describe('AI Tutor use cases', () => {
+  let profiles: InMemoryProfileRepository;
+  let conversations: InMemoryConversationRepository;
+  let llm: FakeLlmProvider;
+  let createConversation: CreateConversationUseCase;
+  let sendMessage: SendMessageUseCase;
+  let listConversations: ListConversationsUseCase;
+  let getConversation: GetConversationUseCase;
+  let getDailyUsage: GetDailyUsageUseCase;
+  let deleteConversation: DeleteConversationUseCase;
+
+  beforeEach(() => {
+    profiles = new InMemoryProfileRepository();
+    profiles.seed(
+      makeStudentUser({
+        status: 'active',
+        student: {
+          grade: 9,
+          track: null,
+          subjects: ['math'],
+          inviteCode: 'NOVIS-9A2K',
+          schoolName: null,
+          birthYear: null,
+          profileCompletedAt: new Date(),
+        },
+      }),
+    );
+    profiles.seed(makeParentUser({ status: 'active' }));
+    profiles.seed(
+      makeStudentUser({
+        id: OTHER_ID,
+        email: 'other@novis.app',
+        status: 'active',
+      }),
+    );
+
+    conversations = new InMemoryConversationRepository();
+    llm = new FakeLlmProvider();
+    const profileFacade = new ProfileFacade(
+      new GetMyProfileUseCase(profiles),
+      new UpdateMyProfileUseCase(profiles),
+      new GetMyChildrenUseCase(profiles),
+    );
+
+    createConversation = new CreateConversationUseCase(
+      conversations,
+      llm,
+      profileFacade,
+    );
+    sendMessage = new SendMessageUseCase(conversations, llm, profileFacade);
+    listConversations = new ListConversationsUseCase(conversations);
+    getConversation = new GetConversationUseCase(conversations);
+    getDailyUsage = new GetDailyUsageUseCase(conversations);
+    deleteConversation = new DeleteConversationUseCase(conversations);
+  });
+
+  it('creates a conversation with a welcome message and no LLM call', async () => {
+    const created = await createConversation.execute(studentAuth(), {
+      subject: 'math',
+    });
+
+    expect(created.subject).toBe('math');
+    expect(created.messages).toHaveLength(1);
+    expect(created.messages[0].role).toBe('assistant');
+    expect(created.messages[0].content).toContain('معلم هوشمند');
+    expect(llm.calls).toHaveLength(0);
+  });
+
+  it('creates a conversation with the first question via the LLM', async () => {
+    llm.replies = ['اول مجهول را مشخص کن.'];
+    const created = await createConversation.execute(studentAuth(), {
+      subject: 'math',
+      firstMessage: 'معادله درجه دو رو چطور حل کنم؟',
+    });
+
+    expect(created.messages).toHaveLength(3);
+    expect(created.messages[1].role).toBe('user');
+    expect(created.messages[2].content).toBe('اول مجهول را مشخص کن.');
+    expect(created.title).toContain('معادله');
+    expect(llm.calls[0].messages[0].role).toBe('system');
+    expect(llm.calls[0].messages[0].content).toContain('سقراطی');
+
+    const usage = await getDailyUsage.execute(studentAuth());
+    expect(usage.used).toBe(1);
+    expect(usage.limit).toBe(FREE_DAILY_QUESTION_LIMIT);
+    expect(usage.date).toBe(tehranDayKey());
+  });
+
+  it('rejects an empty send and does not call the LLM', async () => {
+    const created = await createConversation.execute(studentAuth(), {
+      subject: 'science',
+    });
+
+    await expect(
+      sendMessage.execute(studentAuth(), {
+        conversationId: created.id,
+        content: '   ',
+      }),
+    ).rejects.toMatchObject({ code: 'EMPTY' });
+    expect(llm.calls).toHaveLength(0);
+  });
+
+  it('rejects a missing conversation', async () => {
+    await expect(
+      getConversation.execute(
+        studentAuth(),
+        'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      ),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('hides another student conversation', async () => {
+    const created = await createConversation.execute(studentAuth(), {
+      subject: 'math',
+    });
+
+    await expect(
+      getConversation.execute(studentAuth(OTHER_ID), created.id),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+    await expect(
+      sendMessage.execute(studentAuth(OTHER_ID), {
+        conversationId: created.id,
+        content: 'سلام',
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('enforces the daily quota before calling the LLM', async () => {
+    const created = await createConversation.execute(studentAuth(), {
+      subject: 'math',
+    });
+    conversations.seedUsage(STUDENT_ID, {
+      date: tehranDayKey(),
+      used: FREE_DAILY_QUESTION_LIMIT,
+      limit: FREE_DAILY_QUESTION_LIMIT,
+    });
+
+    await expect(
+      sendMessage.execute(studentAuth(), {
+        conversationId: created.id,
+        content: 'یک سوال دیگر',
+      }),
+    ).rejects.toMatchObject({ code: 'DAILY_LIMIT' });
+    expect(llm.calls).toHaveLength(0);
+  });
+
+  it('surfaces LLM unavailability without consuming quota', async () => {
+    llm.failWith = unavailableLlmError();
+
+    await expect(
+      createConversation.execute(studentAuth(), {
+        subject: 'math',
+        firstMessage: 'یک سوال',
+      }),
+    ).rejects.toMatchObject({ code: 'LLM_UNAVAILABLE' });
+
+    const usage = await getDailyUsage.execute(studentAuth());
+    expect(usage.used).toBe(0);
+    expect(await listConversations.execute(studentAuth())).toHaveLength(0);
+  });
+
+  it('forbids parents', async () => {
+    await expect(listConversations.execute(parentAuth())).rejects.toMatchObject(
+      { code: 'FORBIDDEN' },
+    );
+  });
+
+  it('deletes only the owner conversation', async () => {
+    const created = await createConversation.execute(studentAuth(), {
+      subject: 'physics',
+    });
+    await deleteConversation.execute(studentAuth(), created.id);
+    await expect(
+      getConversation.execute(studentAuth(), created.id),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});

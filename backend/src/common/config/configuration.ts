@@ -5,8 +5,7 @@ export default registerAs('app', () => ({
   port: Number(process.env.PORT ?? 3001),
   apiPrefix: process.env.API_PREFIX ?? 'api/v1',
   corsOrigin:
-    process.env.CORS_ORIGIN ??
-    'http://localhost:3000,http://127.0.0.1:3000',
+    process.env.CORS_ORIGIN ?? 'http://localhost:3000,http://127.0.0.1:3000',
   databaseUrl: process.env.DATABASE_URL,
   redis: {
     host: process.env.REDIS_HOST ?? 'localhost',
@@ -26,6 +25,12 @@ export default registerAs('app', () => ({
     refreshSecret: process.env.JWT_REFRESH_SECRET,
     accessTtl: process.env.JWT_ACCESS_TTL ?? '15m',
     refreshTtl: process.env.JWT_REFRESH_TTL ?? '7d',
+  },
+  llm: {
+    apiKey: process.env.LLM_API_KEY ?? '',
+    baseUrl: process.env.LLM_BASE_URL ?? 'https://api.openai.com/v1',
+    model: process.env.LLM_MODEL ?? 'gpt-4o-mini',
+    timeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 60_000),
   },
   logLevel: process.env.LOG_LEVEL ?? 'info',
 }));

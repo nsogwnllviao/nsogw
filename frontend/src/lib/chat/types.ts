@@ -46,10 +46,12 @@ export type SendMessageInput = {
 
 export type ChatErrorCode =
   | "UNAUTHORIZED"
+  | "FORBIDDEN"
   | "NOT_FOUND"
   | "VALIDATION"
   | "DAILY_LIMIT"
-  | "EMPTY";
+  | "EMPTY"
+  | "LLM_UNAVAILABLE";
 
 export class ChatError extends Error {
   code: ChatErrorCode;

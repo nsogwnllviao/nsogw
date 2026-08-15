@@ -12,7 +12,7 @@ import {
   getDailyUsage,
   listConversations,
   sendMessage,
-} from "@/lib/chat/mock-chat";
+} from "@/lib/api/chat";
 import {
   ChatError,
   type Conversation,
