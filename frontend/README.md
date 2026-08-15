@@ -5,7 +5,7 @@ Next.js app for **Novis** — AI tutoring aligned with Iranian Ministry textbook
 ## Getting Started
 
 ```bash
-cp .env.local.example .env.local
+cp .env.example .env.local
 npm install
 npm run dev
 ```
