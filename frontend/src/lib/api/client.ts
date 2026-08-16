@@ -11,6 +11,9 @@ import {
 } from "@/lib/api/types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
+const REFRESH_LOCK_KEY = "novis.auth.refresh.lock";
+const REFRESH_LOCK_TTL_MS = 10_000;
+const REFRESH_LOCK_POLL_MS = 50;
 
 type RetryConfig = InternalAxiosRequestConfig & { _retry?: boolean };
 
@@ -43,6 +46,7 @@ api.interceptors.response.use(
       url.includes("/auth/login") ||
       url.includes("/auth/register") ||
       url.includes("/auth/refresh") ||
+      url.includes("/auth/logout") ||
       url.includes("/auth/password");
 
     if (skipRefresh) {
@@ -50,16 +54,27 @@ api.interceptors.response.use(
     }
 
     config._retry = true;
+    const previousToken = readSession()?.token;
 
     try {
       const next = await refreshAccessToken();
       if (!next) {
+        const latest = readSession();
+        if (latest?.token && latest.token !== previousToken) {
+          config.headers.Authorization = `Bearer ${latest.token}`;
+          return api.request(config);
+        }
         clearSession();
         return Promise.reject(error);
       }
       config.headers.Authorization = `Bearer ${next.token}`;
       return api.request(config);
     } catch (refreshError) {
+      const latest = readSession();
+      if (latest?.token && latest.token !== previousToken) {
+        config.headers.Authorization = `Bearer ${latest.token}`;
+        return api.request(config);
+      }
       clearSession();
       return Promise.reject(refreshError);
     }
@@ -78,26 +93,91 @@ export function tokensToSession(payload: AuthTokensResponse): Session {
 export async function refreshAccessToken(): Promise<Session | null> {
   if (refreshPromise) return refreshPromise;
 
-  refreshPromise = (async () => {
-    const current = readSession();
-    if (!current?.refreshToken) return null;
+  refreshPromise = runRefresh().finally(() => {
+    refreshPromise = null;
+  });
+
+  return refreshPromise;
+}
+
+async function runRefresh(): Promise<Session | null> {
+  const current = readSession();
+  if (!current?.refreshToken) return null;
+
+  if (!acquireRefreshLock()) {
+    const peer = await waitForPeerRefresh(current.refreshToken);
+    if (peer) return peer;
+    if (!acquireRefreshLock()) {
+      const latest = readSession();
+      if (latest?.refreshToken && latest.refreshToken !== current.refreshToken) {
+        return latest;
+      }
+      return null;
+    }
+  }
+
+  try {
+    const latest = readSession();
+    if (!latest?.refreshToken) return null;
+    if (latest.refreshToken !== current.refreshToken) return latest;
 
     const { data } = await axios.post<AuthTokensResponse>(
       `${API_BASE_URL}/auth/refresh`,
-      { refreshToken: current.refreshToken },
+      { refreshToken: latest.refreshToken },
       { headers: { "Content-Type": "application/json" }, timeout: 20_000 },
     );
 
     const session = tokensToSession(data);
     writeSession(session);
     return session;
-  })()
-    .catch(() => null)
-    .finally(() => {
-      refreshPromise = null;
-    });
+  } catch {
+    const latest = readSession();
+    if (latest?.refreshToken && latest.refreshToken !== current.refreshToken) {
+      return latest;
+    }
+    return null;
+  } finally {
+    releaseRefreshLock();
+  }
+}
 
-  return refreshPromise;
+function readLockExpiry(): number {
+  if (typeof window === "undefined") return 0;
+  const raw = localStorage.getItem(REFRESH_LOCK_KEY);
+  const until = raw ? Number(raw) : 0;
+  return Number.isFinite(until) ? until : 0;
+}
+
+function acquireRefreshLock(): boolean {
+  if (typeof window === "undefined") return true;
+  const now = Date.now();
+  if (readLockExpiry() > now) return false;
+  localStorage.setItem(REFRESH_LOCK_KEY, String(now + REFRESH_LOCK_TTL_MS));
+  return true;
+}
+
+function releaseRefreshLock() {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(REFRESH_LOCK_KEY);
+}
+
+async function waitForPeerRefresh(
+  previousRefreshToken: string,
+): Promise<Session | null> {
+  const deadline = Date.now() + REFRESH_LOCK_TTL_MS;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, REFRESH_LOCK_POLL_MS));
+    const session = readSession();
+    if (session?.refreshToken && session.refreshToken !== previousRefreshToken) {
+      return session;
+    }
+    if (readLockExpiry() <= Date.now()) break;
+  }
+  const session = readSession();
+  if (session?.refreshToken && session.refreshToken !== previousRefreshToken) {
+    return session;
+  }
+  return null;
 }
 
 export function getApiErrorCode(error: unknown): string | undefined {

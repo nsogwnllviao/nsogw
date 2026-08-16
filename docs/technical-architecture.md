@@ -107,7 +107,7 @@ flowchart TB
 | Redis ۷ | کانتینر و env آماده؛ **کد اپ هنوز به Redis وصل نیست** |
 | MinIO | باکت `novis` ساخته می‌شود؛ **ماژول Media وجود ندارد** |
 | BullMQ / ioredis | در `package.json` هستند؛ **worker / صف در src نیست** |
-| Refresh session | **Map درون‌پردازشی** (`RefreshTokenStore`) — برای چند اینستنس باید به Redis برود |
+| Refresh session | **PostgreSQL** `refresh_sessions` — چرخش jti، خانواده نشست، grace ۱۰ ثانیه؛ Redis هنوز به اپ وصل نیست |
 
 ### ۳.۳ هوش مصنوعی
 
@@ -283,7 +283,8 @@ flowchart TB
   N -->|imports AiTutorFacade| A
 
   I --> TOK[TokenService]
-  TOK --> RTS[RefreshTokenStore in-memory]
+  TOK --> RTS[PrismaRefreshTokenStore]
+  RTS --> PG[(PostgreSQL refresh_sessions)]
   A --> LLM[OpenAiCompatibleLlmProvider]
 ```
 
@@ -302,8 +303,8 @@ flowchart TB
 |---|---|
 | `POST /api/v1/auth/register` | ایمیل یکتا، رمز ≥ ۸، نقش `student` یا `parent`، وضعیت `active`، ساخت پوسته `students` یا `parents` |
 | `POST /api/v1/auth/login` | bcrypt؛ حساب `suspended`/`inactive` ممنوع |
-| `POST /api/v1/auth/refresh` | verify refresh JWT → مصرف jti → صدور جفت جدید |
-| `POST /api/v1/auth/logout` | ابطال jti در حافظه |
+| `POST /api/v1/auth/refresh` | verify refresh JWT → بارگذاری کاربر → چرخش jti (یا grace) → صدور جفت جدید |
+| `POST /api/v1/auth/logout` | verify refresh JWT و ابطال کل خانواده در `refresh_sessions` |
 | `POST /api/v1/auth/password/reset` | اگر ایمیل وجود داشته باشد `{ ok: true }`؛ ایمیلی ارسال نمی‌شود |
 
 توکن‌ها:
@@ -311,9 +312,9 @@ flowchart TB
 | توکن | ادعاها | عمر پیش‌فرض |
 |---|---|---|
 | Access | `sub`, `role`, `email`, `typ: "access"` | ۱۵ دقیقه |
-| Refresh | `sub`, `jti`, `typ: "refresh"` | ۷ روز |
+| Refresh | `sub`, `jti`, `fam`, `typ: "refresh"` | ۷ روز |
 
-رمز عبور با bcrypt (۱۰ round) در `users.password_hash`. نشست refresh تا قبل از Redis فقط روی همان فرآیند API معتبر است.
+رمز عبور با bcrypt (۱۰ round) در `users.password_hash`. نشست refresh در Postgres (`refresh_sessions`) است: چرخش jti در همان `fam`، پذیرش مجدد تا ۱۰ ثانیه پس از چرخش (تب‌های هم‌زمان)، و ابطال کل خانواده در صورت reuse بعد از grace.
 
 کدهای خطا: `INVALID_CREDENTIALS` ۴۰۱، `EMAIL_TAKEN` ۴۰۹، `WEAK_PASSWORD`/`VALIDATION` ۴۰۰، `NOT_FOUND` ۴۰۴، `INACTIVE_ACCOUNT` ۴۰۳، `UNAUTHORIZED` ۴۰۱.
 
@@ -446,7 +447,7 @@ sequenceDiagram
 
 نشست کلاینت: `localStorage` کلید `novis.auth.session` شامل access، refresh، `expiresAt` و user. کوکی `novis_session=1` فقط پرچم UX است، نه محل توکن.
 
-Axios روی ۴۰۱ (غیر از login/register/refresh/password) یک‌بار `POST /auth/refresh` می‌زند و درخواست اصلی را تکرار می‌کند. اگر شکست بخورد نشست پاک می‌شود.
+Axios روی ۴۰۱ (غیر از login/register/refresh/logout/password) یک‌بار `POST /auth/refresh` می‌زند (قفل بین‌تب + coalescing داخل تب) و درخواست اصلی را تکرار می‌کند. پس از پاسخ، `patchSessionUser` از `localStorage` تازه می‌خواند تا توکن چرخیده‌شده بازنویسی نشود. اگر refresh شکست بخورد ولی تب دیگر توکن را عوض کرده باشد، همان نشست استفاده می‌شود؛ وگرنه نشست پاک می‌شود.
 
 `AuthGuard` سمت سرور: `Authorization: Bearer <access JWT>`. در development/test اگر توکن UUID معتبر کاربر فعال باشد هم پذیرفته می‌شود (ابزار محلی).
 
@@ -508,6 +509,7 @@ Timeout کلاینت چت ۹۰ ثانیه است (بیش از ۲۰ ثانیه پ
 | `20260806190000_init` | `users` + enum نقش و وضعیت |
 | `20260806194900_profile_family` | نام، اعلان‌ها، `students`, `parents`, `parent_student_links` |
 | `20260815080000_ai_tutor` | `conversations`, `messages`, `usage_quotas` |
+| `20260816120000_refresh_sessions` | `refresh_sessions` (jti، family، انقضا، consume) |
 
 Analytics از همین جداول مشتق می‌شود؛ جدول `learning_events` / `weakness_stats` پیشنهادی معماری هنوز ساخته نشده.
 
@@ -518,6 +520,7 @@ erDiagram
   users ||--o| students : "1:1 role=student"
   users ||--o| parents : "1:1 role=parent"
   users ||--o{ usage_quotas : "quota per day"
+  users ||--o{ refresh_sessions : "refresh family"
   parents ||--o{ parent_student_links : "children"
   students ||--o{ parent_student_links : "parents"
   students ||--o{ conversations : "owns"
@@ -585,6 +588,15 @@ erDiagram
     int ai_questions_used
     int ai_questions_limit
   }
+
+  refresh_sessions {
+    uuid jti PK
+    uuid family_id
+    uuid user_id FK
+    timestamp expires_at
+    timestamp consumed_at
+    text replaced_by_jti
+  }
 ```
 
 ### ۱۰.۳ ایندکس‌ها و قیود
@@ -597,8 +609,9 @@ erDiagram
 | `conversations` | ایندکس `(student_id, last_message_at)` |
 | `messages` | ایندکس `(conversation_id, created_at)` |
 | `usage_quotas` | PK مرکب `(user_id, day)` |
+| `refresh_sessions` | PK `jti`، ایندکس `user_id` / `family_id` / `expires_at`، FK cascade از `users` |
 
-حذف کاربر به‌صورت cascade همه پوسته نقش، لینک خانواده، گفتگوها و سهمیه را پاک می‌کند.
+حذف کاربر به‌صورت cascade همه پوسته نقش، لینک خانواده، گفتگوها، سهمیه و نشست‌های refresh را پاک می‌کند.
 
 ### ۱۰.۴ Enumها
 
@@ -615,7 +628,7 @@ MessageRole:     user | assistant | system
 
 | ماژول | جداول |
 |---|---|
-| Identity | می‌نویسد `users` (+ ایجاد پوسته student/parent هنگام register) |
+| Identity | می‌نویسد `users` و `refresh_sessions` (+ ایجاد پوسته student/parent هنگام register) |
 | Profile | `users` (نام/تلفن/اعلان)، `students`, `parents`, `parent_student_links` |
 | AI Tutor | `conversations`, `messages`, `usage_quotas` |
 | Analytics | هیچ — فقط خواندن از طریق Facade |
@@ -625,7 +638,7 @@ MessageRole:     user | assistant | system
 
 کلیدهای پیشنهادی سند معماری بک‌اند هنوز پیاده نشده‌اند. امروز:
 
-- Redis: AOF روشن در Compose؛ مناسب آینده برای `session:refresh:{jti}` و rate limit
+- Redis: AOF روشن در Compose؛ مناسب آینده برای rate limit / کش. نشست refresh دیگر در Postgres است، نه Redis.
 - MinIO: باکت `novis`؛ مناسب آپلود تکلیف / OCR که در اسکوپ ۱ محصول هنوز API ندارد
 
 ---
@@ -740,8 +753,8 @@ Swagger: `http://localhost:3001/docs` با `addBearerAuth()`.
 | کنترل | وضعیت |
 |---|---|
 | TLS | در Compose محلی خیر؛ الزام تولید طبق PRD |
-| Access JWT | امضای جدا از refresh؛ `typ` باید `access` باشد |
-| Refresh rotation | هر refresh، jti قبلی revoke می‌شود |
+| Access JWT | امضای جدا از refresh؛ `typ` باید `access` باشد؛ الگوریتم `HS256` |
+| Refresh rotation | چرخش jti در خانواده؛ grace ۱۰ ثانیه؛ reuse بعد از grace کل `fam` را باطل می‌کند |
 | بارگذاری کاربر در گارد | وضعیت `suspended`/`inactive` رد می‌شود |
 | RBAC محصولی | دانش‌آموز فقط داده خودش؛ ولی فقط فرزند لینک‌شده |
 | CORS | لیست origin از env، `credentials: true` |
@@ -794,7 +807,7 @@ Jest روی `backend/src/**/*.spec.ts` و e2e با `test/app.e2e-spec.ts`.
 
 | حوزه | نمونه |
 |---|---|
-| Identity/Auth | `auth.guard.spec.ts` |
+| Identity/Auth | `auth.guard.spec.ts`، TokenService، refresh store، IdentityFacade.refresh |
 | Profile | policies، invite-code، use-cases، controller، unique error mapper |
 | AI Tutor | prompt-policy، use-cases، controller |
 | Analytics | progress-score، build-progress، use-cases، dashboard controller |
@@ -810,7 +823,7 @@ Jest روی `backend/src/**/*.spec.ts` و e2e با `test/app.e2e-spec.ts`.
 |---|---|
 | Modular Monolith + Facade | پیاده شده |
 | PostgreSQL + Prisma | پیاده شده |
-| JWT + refresh | پیاده شده؛ store هنوز حافظه است |
+| JWT + refresh | پیاده شده؛ store در Postgres (`refresh_sessions`) |
 | AI Tutor + سهمیه ۱۰/روز | پیاده شده؛ بدون استریم |
 | داشبورد + PDF | پیاده شده از سیگنال چت |
 | Redis session / quota cache | فقط کانتینر |
@@ -865,6 +878,7 @@ Jest روی `backend/src/**/*.spec.ts` و e2e با `test/app.e2e-spec.ts`.
 | اسکیما DB | `backend/prisma/schema.prisma` |
 | گارد JWT | `backend/src/common/auth/auth.guard.ts` |
 | هویت | `backend/src/modules/identity/application/identity.facade.ts` |
+| توکن و refresh | `backend/src/modules/identity/infrastructure/token.service.ts` |
 | پروفایل عمومی | `backend/src/modules/profile/application/profile.facade.ts` |
 | چت | `backend/src/modules/ai-tutor/application/send-message.use-case.ts` |
 | مونتاژ پیشرفت | `backend/src/modules/analytics/application/assemble-progress.use-case.ts` |

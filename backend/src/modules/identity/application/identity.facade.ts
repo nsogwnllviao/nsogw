@@ -106,21 +106,32 @@ export class IdentityFacade {
   }
 
   async refresh(refreshToken: string): Promise<AuthResult> {
-    const userId = await this.tokens.consumeRefreshToken(refreshToken);
+    const payload = await this.tokens.verifyRefreshToken(refreshToken);
     const user = await this.prisma.user.findUnique({
-      where: { id: userId },
+      where: { id: payload.sub },
       select: { id: true, role: true, email: true, status: true },
     });
 
     if (!user || user.status === 'suspended' || user.status === 'inactive') {
-      throw new IdentityDomainError('UNAUTHORIZED', 'Invalid or inactive session');
+      await this.tokens.revokeFamily(payload.fam);
+      throw new IdentityDomainError(
+        'UNAUTHORIZED',
+        'Invalid or inactive session',
+      );
     }
 
-    return this.issueForUser(user);
+    const tokens = await this.tokens.rotateRefreshToken(refreshToken, user);
+    const profile = await this.profiles.getProfile({
+      id: user.id,
+      role: user.role as AuthUser['role'],
+      email: user.email,
+      status: 'active',
+    });
+    return { ...tokens, user: profile };
   }
 
   async logout(refreshToken?: string): Promise<{ ok: true }> {
-    if (refreshToken) this.tokens.revokeRefreshToken(refreshToken);
+    if (refreshToken) await this.tokens.revokeRefreshToken(refreshToken);
     return { ok: true };
   }
 

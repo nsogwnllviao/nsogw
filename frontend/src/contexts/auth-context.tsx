@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { subscribeSession } from "@/lib/auth/storage";
 import { useAuthStore } from "@/stores/auth-store";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -9,6 +10,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void bootstrap();
+    return subscribeSession((session) => {
+      useAuthStore.setState({
+        session,
+        user: session?.user ?? null,
+        status: session ? "authenticated" : "unauthenticated",
+      });
+    });
   }, [bootstrap]);
 
   return <>{children}</>;

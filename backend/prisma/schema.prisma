@@ -53,9 +53,10 @@ model User {
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
-  student     Student?
-  parent      Parent?
-  usageQuotas UsageQuota[]
+  student          Student?
+  parent           Parent?
+  usageQuotas      UsageQuota[]
+  refreshSessions  RefreshSession[]
 
   @@map("users")
 }
@@ -149,4 +150,21 @@ model UsageQuota {
 
   @@id([userId, day])
   @@map("usage_quotas")
+}
+
+model RefreshSession {
+  jti           String    @id @db.Uuid
+  familyId      String    @map("family_id") @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  expiresAt     DateTime  @map("expires_at")
+  consumedAt    DateTime? @map("consumed_at")
+  replacedByJti String?   @map("replaced_by_jti")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_sessions")
 }

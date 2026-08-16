@@ -9,7 +9,7 @@ import {
   type ApiChildSummary,
   type ApiProfile,
 } from "@/lib/api/types";
-import { readSession, writeSession } from "@/lib/auth/storage";
+import { readSession, patchSessionUser } from "@/lib/auth/storage";
 import {
   AuthError,
   type AuthErrorCode,
@@ -57,8 +57,10 @@ export async function updateMyProfile(
   try {
     const { data } = await api.patch<ApiProfile>("/me", body);
     const user = mapApiProfileToUser(data);
-    const next: Session = { ...session, user };
-    writeSession(next);
+    const next = patchSessionUser(user);
+    if (!next) {
+      throw new AuthError("UNAUTHORIZED", "لطفاً دوباره وارد شوید.");
+    }
     return next;
   } catch (error) {
     throw toAuthError(error, "ذخیره پروفایل ناموفق بود.");

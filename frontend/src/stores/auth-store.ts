@@ -9,7 +9,11 @@ import {
 } from "@/lib/api/auth";
 import { refreshAccessToken } from "@/lib/api/client";
 import { fetchMyProfile, updateMyProfile } from "@/lib/api/profile";
-import { clearSession, readSession, writeSession } from "@/lib/auth/storage";
+import {
+  clearSession,
+  patchSessionUser,
+  readSession,
+} from "@/lib/auth/storage";
 import type {
   AuthCredentials,
   RegisterInput,
@@ -60,20 +64,27 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
     try {
       const user = await fetchMyProfile();
-      const next: Session = { ...stored, user };
-      writeSession(next);
+      const next = patchSessionUser(user);
+      if (!next) {
+        setSessionState(set, null);
+        return;
+      }
       setSessionState(set, next);
     } catch {
       const refreshed = await refreshAccessToken();
-      if (!refreshed) {
+      if (!refreshed && !readSession()) {
         clearSession();
         setSessionState(set, null);
         return;
       }
       try {
         const user = await fetchMyProfile();
-        const next: Session = { ...refreshed, user };
-        writeSession(next);
+        const next = patchSessionUser(user) ?? readSession();
+        if (!next) {
+          clearSession();
+          setSessionState(set, null);
+          return;
+        }
         setSessionState(set, next);
       } catch {
         clearSession();

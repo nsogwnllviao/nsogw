@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+const jwtTtlSchema = z
+  .string()
+  .regex(/^\d+[smhd]$/i, 'Must be a duration like 15m or 7d');
+
 export const envSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
@@ -28,8 +32,8 @@ export const envSchema = z.object({
 
   JWT_ACCESS_SECRET: z.string().min(16),
   JWT_REFRESH_SECRET: z.string().min(16),
-  JWT_ACCESS_TTL: z.string().default('15m'),
-  JWT_REFRESH_TTL: z.string().default('7d'),
+  JWT_ACCESS_TTL: jwtTtlSchema.default('15m'),
+  JWT_REFRESH_TTL: jwtTtlSchema.default('7d'),
 
   LLM_API_KEY: z.string().optional().default(''),
   LLM_BASE_URL: z.string().default('https://api.openai.com/v1'),
@@ -39,7 +43,11 @@ export const envSchema = z.object({
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),
-});
+})
+  .refine((env) => env.JWT_ACCESS_SECRET !== env.JWT_REFRESH_SECRET, {
+    message: 'JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be different',
+    path: ['JWT_REFRESH_SECRET'],
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

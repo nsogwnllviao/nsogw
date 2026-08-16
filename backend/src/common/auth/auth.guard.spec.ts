@@ -130,6 +130,13 @@ describe('AuthGuard', () => {
     const context = mockContext('Bearer jwt.token.here');
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(verifyAsync).toHaveBeenCalledWith(
+      'jwt.token.here',
+      expect.objectContaining({
+        secret: 'test-access-secret',
+        algorithms: ['HS256'],
+      }),
+    );
     const request = context.switchToHttp().getRequest<{
       [AUTH_USER_KEY]?: { id: string };
     }>();
