@@ -15,7 +15,7 @@ export default function LoginPage() {
     <AuthGuard guestOnly>
       <AuthShell
         title="ورود به Novis"
-        subtitle="با ایمیل و رمز عبور وارد شوید. داده‌ها فعلاً در فرانت ماک شده‌اند."
+        subtitle="با ایمیل و رمز عبور وارد شوید."
         footer={
           <>
             حساب ندارید؟{" "}

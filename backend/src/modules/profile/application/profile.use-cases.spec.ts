@@ -1,6 +1,9 @@
 import { ProfileDomainError } from '../domain/profile.errors';
 import { GetMyChildrenUseCase } from './get-my-children.use-case';
 import { GetMyProfileUseCase } from './get-my-profile.use-case';
+import { GetStudentSnapshotUseCase } from './get-student-snapshot.use-case';
+import { ListCohortStudentIdsUseCase } from './list-cohort-student-ids.use-case';
+import { RequireLinkedChildUseCase } from './require-linked-child.use-case';
 import { UpdateMyProfileUseCase } from './update-my-profile.use-case';
 import {
   InMemoryProfileRepository,
@@ -13,12 +16,18 @@ describe('Profile use cases', () => {
   let getMyProfile: GetMyProfileUseCase;
   let updateMyProfile: UpdateMyProfileUseCase;
   let getMyChildren: GetMyChildrenUseCase;
+  let getStudentSnapshot: GetStudentSnapshotUseCase;
+  let listCohortIds: ListCohortStudentIdsUseCase;
+  let requireLinkedChild: RequireLinkedChildUseCase;
 
   beforeEach(() => {
     repo = new InMemoryProfileRepository();
     getMyProfile = new GetMyProfileUseCase(repo);
     updateMyProfile = new UpdateMyProfileUseCase(repo);
     getMyChildren = new GetMyChildrenUseCase(repo);
+    getStudentSnapshot = new GetStudentSnapshotUseCase(repo);
+    listCohortIds = new ListCohortStudentIdsUseCase(repo);
+    requireLinkedChild = new RequireLinkedChildUseCase(repo);
   });
 
   describe('GetMyProfileUseCase', () => {
@@ -277,6 +286,160 @@ describe('Profile use cases', () => {
           status: 'active',
         }),
       ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    });
+  });
+
+  describe('GetStudentSnapshotUseCase', () => {
+    it('returns the student snapshot', async () => {
+      repo.seed(
+        makeStudentUser({
+          fullName: 'آوا محمدی',
+          student: {
+            grade: 9,
+            track: null,
+            subjects: ['math'],
+            inviteCode: 'NOVIS-9A2K',
+            schoolName: null,
+            birthYear: null,
+            profileCompletedAt: new Date(),
+          },
+        }),
+      );
+
+      await expect(
+        getStudentSnapshot.execute('11111111-1111-1111-1111-111111111111'),
+      ).resolves.toMatchObject({
+        id: '11111111-1111-1111-1111-111111111111',
+        fullName: 'آوا محمدی',
+        grade: 9,
+        subjects: ['math'],
+        inviteCode: 'NOVIS-9A2K',
+      });
+    });
+
+    it('throws when the user is not a student', async () => {
+      repo.seed(makeParentUser());
+      await expect(
+        getStudentSnapshot.execute('22222222-2222-2222-2222-222222222222'),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    });
+  });
+
+  describe('ListCohortStudentIdsUseCase', () => {
+    it('returns completed classmates and excludes the student', async () => {
+      repo.seed(
+        makeStudentUser({
+          student: {
+            grade: 9,
+            track: null,
+            subjects: ['math'],
+            inviteCode: 'NOVIS-9A2K',
+            schoolName: null,
+            birthYear: null,
+            profileCompletedAt: new Date(),
+          },
+        }),
+      );
+      repo.seed(
+        makeStudentUser({
+          id: '33333333-3333-3333-3333-333333333333',
+          email: 'peer@novis.app',
+          student: {
+            grade: 9,
+            track: null,
+            subjects: ['math'],
+            inviteCode: 'NOVIS-PEER',
+            schoolName: null,
+            birthYear: null,
+            profileCompletedAt: new Date(),
+          },
+        }),
+      );
+      repo.seed(
+        makeStudentUser({
+          id: '44444444-4444-4444-4444-444444444444',
+          email: 'other-grade@novis.app',
+          student: {
+            grade: 8,
+            track: null,
+            subjects: ['math'],
+            inviteCode: 'NOVIS-G8',
+            schoolName: null,
+            birthYear: null,
+            profileCompletedAt: new Date(),
+          },
+        }),
+      );
+
+      await expect(
+        listCohortIds.execute(9, null, '11111111-1111-1111-1111-111111111111'),
+      ).resolves.toEqual(['33333333-3333-3333-3333-333333333333']);
+    });
+  });
+
+  describe('RequireLinkedChildUseCase', () => {
+    it('returns the linked child for a parent', async () => {
+      const student = makeStudentUser({
+        student: {
+          grade: 9,
+          track: null,
+          subjects: ['math'],
+          inviteCode: 'NOVIS-9A2K',
+          schoolName: null,
+          birthYear: null,
+          profileCompletedAt: new Date(),
+        },
+      });
+      const parent = makeParentUser();
+      repo.seed(student);
+      repo.seed(parent);
+      await updateMyProfile.execute(
+        {
+          id: parent.id,
+          role: 'parent',
+          email: parent.email,
+          status: parent.status,
+        },
+        { fullName: 'سارا محمدی', childInviteCode: 'NOVIS-9A2K' },
+      );
+
+      const child = await requireLinkedChild.execute(
+        {
+          id: parent.id,
+          role: 'parent',
+          email: parent.email,
+          status: 'active',
+        },
+        student.id,
+      );
+      expect(child.id).toBe(student.id);
+    });
+
+    it('forbids non-parents and unknown links', async () => {
+      await expect(
+        requireLinkedChild.execute(
+          {
+            id: '11111111-1111-1111-1111-111111111111',
+            role: 'student',
+            email: 'student@novis.app',
+            status: 'active',
+          },
+          '11111111-1111-1111-1111-111111111111',
+        ),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+
+      repo.seed(makeParentUser({ status: 'active' }));
+      await expect(
+        requireLinkedChild.execute(
+          {
+            id: '22222222-2222-2222-2222-222222222222',
+            role: 'parent',
+            email: 'parent@novis.app',
+            status: 'active',
+          },
+          '11111111-1111-1111-1111-111111111111',
+        ),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     });
   });
 });

@@ -6,6 +6,7 @@ import { CreateConversationUseCase } from './application/create-conversation.use
 import { DeleteConversationUseCase } from './application/delete-conversation.use-case';
 import { GetConversationUseCase } from './application/get-conversation.use-case';
 import { GetDailyUsageUseCase } from './application/get-daily-usage.use-case';
+import { GetProgressSignalsUseCase } from './application/get-progress-signals.use-case';
 import { ListConversationsUseCase } from './application/list-conversations.use-case';
 import { SendMessageUseCase } from './application/send-message.use-case';
 import { LLM_PROVIDER } from './infrastructure/llm/llm.provider';
@@ -30,6 +31,7 @@ import { AiTutorController } from './ai-tutor.controller';
     ListConversationsUseCase,
     GetConversationUseCase,
     GetDailyUsageUseCase,
+    GetProgressSignalsUseCase,
     CreateConversationUseCase,
     SendMessageUseCase,
     DeleteConversationUseCase,

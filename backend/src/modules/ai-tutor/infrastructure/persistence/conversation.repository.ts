@@ -65,6 +65,23 @@ export type AppendTurnRecord = {
   quota: { userId: string; day: Date; limit: number };
 };
 
+export type ProgressConversationRecord = {
+  id: string;
+  studentId: string;
+  subject: string;
+  title: string;
+  lastMessageAt: Date;
+  userMessageCount: number;
+  assistantMessageCount: number;
+};
+
+export type QuestionEventRecord = {
+  studentId: string;
+  conversationId: string;
+  subject: string;
+  createdAt: Date;
+};
+
 export const CONVERSATION_REPOSITORY = Symbol('CONVERSATION_REPOSITORY');
 
 export interface ConversationRepository {
@@ -77,6 +94,13 @@ export interface ConversationRepository {
   appendTurn(input: AppendTurnRecord): Promise<ConversationRecord>;
   deleteForStudent(id: string, studentId: string): Promise<boolean>;
   getUsage(userId: string, day: Date): Promise<DailyUsageRecord>;
+  listProgressConversations(
+    studentId: string,
+  ): Promise<ProgressConversationRecord[]>;
+  listQuestionEvents(
+    studentIds: string[],
+    since: Date,
+  ): Promise<QuestionEventRecord[]>;
 }
 
 export function emptyUsage(

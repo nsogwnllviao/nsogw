@@ -5,6 +5,7 @@ import type {
   PersistStudentProfileInput,
   ProfileRepository,
   ProfileUserRecord,
+  StudentSnapshotRecord,
 } from '../infrastructure/persistence/profile.repository';
 
 type StoredLink = LinkedChildRecord & { parentId: string };
@@ -42,6 +43,49 @@ export class InMemoryProfileRepository implements ProfileRepository {
     return this.links
       .filter((link) => link.parentId === parentId)
       .map(({ parentId: _parentId, ...child }) => structuredClone(child));
+  }
+
+  async findLinkedChild(
+    parentId: string,
+    studentId: string,
+  ): Promise<LinkedChildRecord | null> {
+    const link = this.links.find(
+      (item) => item.parentId === parentId && item.studentId === studentId,
+    );
+    if (!link) return null;
+    const { parentId: _parentId, ...child } = link;
+    return structuredClone(child);
+  }
+
+  async findStudentSnapshot(
+    studentId: string,
+  ): Promise<StudentSnapshotRecord | null> {
+    const user = this.users.get(studentId);
+    if (!user?.student) return null;
+    return {
+      id: user.id,
+      fullName: user.fullName,
+      grade: user.student.grade,
+      track: user.student.track,
+      subjects: [...user.student.subjects],
+      inviteCode: user.student.inviteCode,
+    };
+  }
+
+  async listCohortStudentIds(
+    grade: number,
+    track: string | null,
+    excludeStudentId: string,
+  ): Promise<string[]> {
+    const ids: string[] = [];
+    for (const user of this.users.values()) {
+      if (user.id === excludeStudentId || !user.student) continue;
+      if (user.student.profileCompletedAt == null) continue;
+      if (user.student.grade !== grade) continue;
+      if (track && user.student.track !== track) continue;
+      ids.push(user.id);
+    }
+    return ids;
   }
 
   async ensureRoleShell(userId: string, role: string): Promise<void> {

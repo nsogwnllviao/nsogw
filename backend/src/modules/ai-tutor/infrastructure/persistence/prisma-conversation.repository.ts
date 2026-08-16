@@ -13,6 +13,8 @@ import {
   type CreateConversationRecord,
   type DailyUsageRecord,
   type MessageRole,
+  type ProgressConversationRecord,
+  type QuestionEventRecord,
 } from './conversation.repository';
 
 type MessageRow = {
@@ -148,6 +150,59 @@ export class PrismaConversationRepository implements ConversationRepository {
       where: { id, studentId },
     });
     return result.count > 0;
+  }
+
+  async listProgressConversations(
+    studentId: string,
+  ): Promise<ProgressConversationRecord[]> {
+    const rows = await this.prisma.conversation.findMany({
+      where: { studentId },
+      orderBy: { lastMessageAt: 'desc' },
+      include: {
+        messages: { select: { role: true } },
+      },
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      studentId: row.studentId,
+      subject: row.subject,
+      title: row.title,
+      lastMessageAt: row.lastMessageAt,
+      userMessageCount: row.messages.filter((item) => item.role === 'user')
+        .length,
+      assistantMessageCount: row.messages.filter(
+        (item) => item.role === 'assistant',
+      ).length,
+    }));
+  }
+
+  async listQuestionEvents(
+    studentIds: string[],
+    since: Date,
+  ): Promise<QuestionEventRecord[]> {
+    if (studentIds.length === 0) return [];
+
+    const rows = await this.prisma.message.findMany({
+      where: {
+        role: 'user',
+        createdAt: { gte: since },
+        conversation: { studentId: { in: studentIds } },
+      },
+      select: {
+        createdAt: true,
+        conversationId: true,
+        conversation: { select: { studentId: true, subject: true } },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    return rows.map((row) => ({
+      studentId: row.conversation.studentId,
+      conversationId: row.conversationId,
+      subject: row.conversation.subject,
+      createdAt: row.createdAt,
+    }));
   }
 
   async getUsage(userId: string, day: Date): Promise<DailyUsageRecord> {

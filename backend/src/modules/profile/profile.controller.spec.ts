@@ -13,6 +13,9 @@ import { AuthGuard, AUTH_USER_KEY, type AuthUser } from '../../common/auth';
 import { ProfileFacade } from './application/profile.facade';
 import { GetMyChildrenUseCase } from './application/get-my-children.use-case';
 import { GetMyProfileUseCase } from './application/get-my-profile.use-case';
+import { GetStudentSnapshotUseCase } from './application/get-student-snapshot.use-case';
+import { ListCohortStudentIdsUseCase } from './application/list-cohort-student-ids.use-case';
+import { RequireLinkedChildUseCase } from './application/require-linked-child.use-case';
 import { UpdateMyProfileUseCase } from './application/update-my-profile.use-case';
 import { PROFILE_REPOSITORY } from './infrastructure/persistence/profile.repository';
 import { ProfileController } from './profile.controller';
@@ -78,6 +81,9 @@ describe('ProfileController (http)', () => {
         GetMyProfileUseCase,
         UpdateMyProfileUseCase,
         GetMyChildrenUseCase,
+        GetStudentSnapshotUseCase,
+        ListCohortStudentIdsUseCase,
+        RequireLinkedChildUseCase,
         ProfileFacade,
       ],
     })

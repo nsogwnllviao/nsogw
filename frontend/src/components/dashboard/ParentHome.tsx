@@ -16,11 +16,9 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { GRADES } from "@/lib/auth/types";
-import {
-  downloadMockWeeklyReport,
-  getParentDashboard,
-  getSubjectLabel,
-} from "@/lib/dashboard/mock-dashboard";
+import { fetchMyChildren } from "@/lib/api/profile";
+import { downloadWeeklyReportPdf, getParentDashboard } from "@/lib/api/dashboard";
+import { getSubjectLabel } from "@/lib/curriculum";
 import {
   DashboardError,
   type ParentAlert,
@@ -49,8 +47,11 @@ export function ParentHome() {
   const { user } = useAuth();
   const [data, setData] = useState<ParentDashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [missingChild, setMissingChild] = useState(false);
   const [loading, setLoading] = useState(true);
   const [answered, setAnswered] = useState<Record<string, boolean>>({});
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,7 +59,17 @@ export function ParentHome() {
       try {
         setLoading(true);
         setError(null);
-        const next = await getParentDashboard();
+        setMissingChild(false);
+        const children = await fetchMyChildren();
+        const child = children[0];
+        if (!child) {
+          if (!cancelled) {
+            setData(null);
+            setMissingChild(true);
+          }
+          return;
+        }
+        const next = await getParentDashboard(child.id);
         if (!cancelled) setData(next);
       } catch (err) {
         if (!cancelled) {
@@ -89,6 +100,22 @@ export function ParentHome() {
             aria-label="در حال بارگذاری داشبورد اولیاء"
           />
           <p className="text-sm text-muted-fg">در حال آماده‌سازی پیشرفت فرزند…</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (missingChild) {
+    return (
+      <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-10 sm:px-4">
+        <div className="rounded-[1.75rem] border border-border bg-surface/90 p-8 text-center shadow-[var(--shadow-lift)]">
+          <p className="font-bold text-foreground">هنوز فرزندی به حساب شما متصل نیست.</p>
+          <p className="mt-2 text-sm leading-7 text-muted-fg">
+            کد دعوت دانش‌آموز را در پروفایل وارد کنید تا پیشرفت او اینجا دیده شود.
+          </p>
+          <Link href="/profile" className="btn-primary mt-6 inline-flex">
+            پروفایل و کد دعوت
+          </Link>
         </div>
       </main>
     );
@@ -135,7 +162,7 @@ export function ParentHome() {
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-7 text-muted-fg sm:text-base">
               {gradeLabel ? `${gradeLabel} · ` : ""}
-              پیشرفت، اعلان‌های توجه، گزارش هفتگی و سوالات پایشی — با داده آزمایشی فرانت‌اند.
+              پیشرفت، اعلان‌های توجه، گزارش هفتگی و سوالات پایشی از گفتگوهای معلم هوشمند.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -253,7 +280,7 @@ export function ParentHome() {
         <section className="rounded-[1.5rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-6 lg:col-span-3">
           <header className="mb-4">
             <h2 className="text-lg font-extrabold">{data.weeklyReport.weekLabel}</h2>
-            <p className="mt-1 text-sm text-muted-fg">خلاصه عملکرد قابل دانلود (نسخه آزمایشی)</p>
+            <p className="mt-1 text-sm text-muted-fg">خلاصه عملکرد قابل دانلود</p>
           </header>
           <p className="text-sm leading-7 text-muted-fg">{data.weeklyReport.summary}</p>
 
@@ -283,11 +310,31 @@ export function ParentHome() {
           <button
             type="button"
             className="btn-secondary mt-5"
-            onClick={() => downloadMockWeeklyReport(data.weeklyReport, data.child.fullName)}
+            disabled={downloading}
+            onClick={() => {
+              void (async () => {
+                setDownloadError(null);
+                setDownloading(true);
+                try {
+                  await downloadWeeklyReportPdf(data.child.id);
+                } catch (err) {
+                  setDownloadError(
+                    err instanceof DashboardError ? err.message : "دانلود گزارش ناموفق بود.",
+                  );
+                } finally {
+                  setDownloading(false);
+                }
+              })();
+            }}
           >
             <Download className="h-4 w-4" aria-hidden />
-            دانلود گزارش هفتگی
+            {downloading ? "در حال آماده‌سازی…" : "دانلود گزارش هفتگی"}
           </button>
+          {downloadError ? (
+            <p className="mt-2 text-sm text-accent" role="alert">
+              {downloadError}
+            </p>
+          ) : null}
         </section>
 
         <section className="rounded-[1.5rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-6 lg:col-span-2">

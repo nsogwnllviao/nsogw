@@ -105,8 +105,7 @@ function LinkedChildCard({ child }: { child: User | null }) {
           <div>
             <h2 className="text-base font-extrabold tracking-tight">فرزند متصل</h2>
             <p className="mt-1 text-sm leading-7 text-muted-fg">
-              هنوز حساب دانش‌آموزی با این کد در داده ماک پیدا نشد. کد را ذخیره کنید تا داشبورد با
-              پروفایل آزمایشی ساخته شود.
+              هنوز حساب دانش‌آموزی با این کد دعوت پیدا نشد. کد را ذخیره کنید تا فرزند به حساب شما وصل شود.
             </p>
           </div>
         </div>
@@ -129,7 +128,7 @@ function LinkedChildCard({ child }: { child: User | null }) {
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-extrabold tracking-tight">فرزند متصل</h2>
           <p className="mt-1 text-sm leading-7 text-muted-fg">
-            از روی کد دعوت در داده آزمایشی فرانت‌اند شناسایی شده است.
+            از روی کد دعوت دانش‌آموز به حساب شما متصل شده است.
           </p>
           <dl className="mt-4 grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-border bg-soft/35 px-3.5 py-3">

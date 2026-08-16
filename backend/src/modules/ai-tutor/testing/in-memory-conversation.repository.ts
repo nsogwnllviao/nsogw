@@ -11,6 +11,8 @@ import {
   type ConversationSummaryRecord,
   type CreateConversationRecord,
   type DailyUsageRecord,
+  type ProgressConversationRecord,
+  type QuestionEventRecord,
 } from '../infrastructure/persistence/conversation.repository';
 
 function cloneConversation(row: ConversationRecord): ConversationRecord {
@@ -108,6 +110,50 @@ export class InMemoryConversationRepository implements ConversationRepository {
     if (!row || row.studentId !== studentId) return false;
     this.conversations.delete(id);
     return true;
+  }
+
+  async listProgressConversations(
+    studentId: string,
+  ): Promise<ProgressConversationRecord[]> {
+    return [...this.conversations.values()]
+      .filter((item) => item.studentId === studentId)
+      .sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime())
+      .map((item) => ({
+        id: item.id,
+        studentId: item.studentId,
+        subject: item.subject,
+        title: item.title,
+        lastMessageAt: item.lastMessageAt,
+        userMessageCount: item.messages.filter(
+          (message) => message.role === 'user',
+        ).length,
+        assistantMessageCount: item.messages.filter(
+          (message) => message.role === 'assistant',
+        ).length,
+      }));
+  }
+
+  async listQuestionEvents(
+    studentIds: string[],
+    since: Date,
+  ): Promise<QuestionEventRecord[]> {
+    const allowed = new Set(studentIds);
+    const events: QuestionEventRecord[] = [];
+    for (const conversation of this.conversations.values()) {
+      if (!allowed.has(conversation.studentId)) continue;
+      for (const message of conversation.messages) {
+        if (message.role !== 'user' || message.createdAt < since) continue;
+        events.push({
+          studentId: conversation.studentId,
+          conversationId: conversation.id,
+          subject: conversation.subject,
+          createdAt: message.createdAt,
+        });
+      }
+    }
+    return events.sort(
+      (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
+    );
   }
 
   async getUsage(userId: string, day: Date): Promise<DailyUsageRecord> {

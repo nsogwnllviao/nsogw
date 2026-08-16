@@ -9,6 +9,7 @@ import type {
   PersistStudentProfileInput,
   ProfileRepository,
   ProfileUserRecord,
+  StudentSnapshotRecord,
 } from './profile.repository';
 
 type UserWithRelations = {
@@ -102,6 +103,70 @@ export class PrismaProfileRepository implements ProfileRepository {
       verifiedAt: link.verifiedAt,
       linkedAt: link.createdAt,
     }));
+  }
+
+  async findLinkedChild(
+    parentId: string,
+    studentId: string,
+  ): Promise<LinkedChildRecord | null> {
+    const link = await this.prisma.parentStudentLink.findUnique({
+      where: { parentId_studentId: { parentId, studentId } },
+      include: {
+        student: {
+          include: {
+            user: { select: { fullName: true, email: true } },
+          },
+        },
+      },
+    });
+    if (!link) return null;
+    return {
+      studentId: link.studentId,
+      fullName: link.student.user.fullName,
+      email: link.student.user.email,
+      grade: link.student.grade,
+      track: link.student.track,
+      subjects: link.student.subjects,
+      inviteCode: link.student.inviteCode,
+      relation: link.relation,
+      verifiedAt: link.verifiedAt,
+      linkedAt: link.createdAt,
+    };
+  }
+
+  async findStudentSnapshot(
+    studentId: string,
+  ): Promise<StudentSnapshotRecord | null> {
+    const student = await this.prisma.student.findUnique({
+      where: { userId: studentId },
+      include: { user: { select: { fullName: true } } },
+    });
+    if (!student) return null;
+    return {
+      id: student.userId,
+      fullName: student.user.fullName,
+      grade: student.grade,
+      track: student.track,
+      subjects: student.subjects,
+      inviteCode: student.inviteCode,
+    };
+  }
+
+  async listCohortStudentIds(
+    grade: number,
+    track: string | null,
+    excludeStudentId: string,
+  ): Promise<string[]> {
+    const rows = await this.prisma.student.findMany({
+      where: {
+        grade,
+        ...(track ? { track } : {}),
+        userId: { not: excludeStudentId },
+        profileCompletedAt: { not: null },
+      },
+      select: { userId: true },
+    });
+    return rows.map((row) => row.userId);
   }
 
   async ensureRoleShell(userId: string, role: string): Promise<void> {

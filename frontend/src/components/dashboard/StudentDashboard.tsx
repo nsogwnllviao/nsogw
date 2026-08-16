@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { GRADES, SUBJECTS } from "@/lib/auth/types";
-import { getStudentDashboard, getSubjectLabel } from "@/lib/dashboard/mock-dashboard";
+import { getStudentDashboard } from "@/lib/api/dashboard";
+import { getSubjectLabel } from "@/lib/curriculum";
 import { DashboardError, type StudentDashboardData, type TopicMastery } from "@/lib/dashboard/types";
 import { LineChart, RadarChart } from "./charts";
 import { SubjectComparison } from "./SubjectComparison";
@@ -122,7 +123,7 @@ export function StudentDashboard() {
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-7 text-muted-fg sm:text-base">
               {gradeLabel ? `${gradeLabel} · ` : ""}
-              پیشرفت دروس، نقاط ضعف، و مقایسه ناشناس با هم‌پایه‌ها — همه با داده آزمایشی فرانت‌اند.
+              پیشرفت دروس، نقاط ضعف، و مقایسه ناشناس با هم‌پایه‌ها از گفتگوهای معلم هوشمند.
             </p>
           </div>
           <div className="flex flex-wrap gap-3 sm:flex-nowrap">
@@ -298,7 +299,7 @@ export function StudentDashboard() {
       <section className="mt-6 rounded-[1.5rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-6">
         <header className="mb-4">
           <h2 className="text-lg font-extrabold">فعالیت اخیر</h2>
-          <p className="mt-1 text-sm text-muted-fg">از تاریخچه گفتگوها و مرورهای آزمایشی</p>
+            <p className="mt-1 text-sm text-muted-fg">از تاریخچه گفتگوها با معلم هوشمند</p>
         </header>
         <ul className="divide-y divide-border/70">
           {data.recentActivity.map((item) => {

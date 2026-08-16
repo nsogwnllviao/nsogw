@@ -29,7 +29,7 @@ export type UserProfile = {
   /** رشته متوسطه دوم (پایه‌های ۱۰ تا ۱۲) */
   track?: AcademicTrack;
   subjects: SubjectId[];
-  /** Student-owned shareable code for parent linking (frontend mock). */
+  /** Student-owned shareable code for parent linking. */
   inviteCode?: string;
   /** Parent-entered code that links to a child account. */
   childInviteCode?: string;

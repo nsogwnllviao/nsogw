@@ -77,7 +77,7 @@ export type WeeklyReport = {
   summary: string;
   highlights: string[];
   focusAreas: string[];
-  /** Mock export filename; no real PDF backend. */
+  /** Download filename from the weekly report PDF endpoint. */
   fileName: string;
 };
 

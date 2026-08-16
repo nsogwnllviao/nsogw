@@ -8,6 +8,10 @@
       {
         "include": "generated/**/*",
         "watchAssets": true
+      },
+      {
+        "include": "modules/analytics/assets/**/*",
+        "watchAssets": false
       }
     ]
   }

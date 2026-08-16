@@ -79,11 +79,30 @@ export type PersistBasicProfileInput = {
   notifications?: Partial<NotificationPreferences>;
 };
 
+export type StudentSnapshotRecord = {
+  id: string;
+  fullName: string | null;
+  grade: number | null;
+  track: string | null;
+  subjects: string[];
+  inviteCode: string | null;
+};
+
 export interface ProfileRepository {
   findByUserId(userId: string): Promise<ProfileUserRecord | null>;
   findUserIdByPhone(phone: string): Promise<string | null>;
   findStudentIdByInviteCode(inviteCode: string): Promise<string | null>;
   listChildren(parentId: string): Promise<LinkedChildRecord[]>;
+  findLinkedChild(
+    parentId: string,
+    studentId: string,
+  ): Promise<LinkedChildRecord | null>;
+  findStudentSnapshot(studentId: string): Promise<StudentSnapshotRecord | null>;
+  listCohortStudentIds(
+    grade: number,
+    track: string | null,
+    excludeStudentId: string,
+  ): Promise<string[]>;
   ensureRoleShell(userId: string, role: string): Promise<void>;
   saveStudentProfile(input: PersistStudentProfileInput): Promise<ProfileUserRecord>;
   saveParentProfile(input: PersistParentProfileInput): Promise<ProfileUserRecord>;
