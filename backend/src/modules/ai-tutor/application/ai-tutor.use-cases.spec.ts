@@ -24,7 +24,11 @@ import {
   unavailableLlmError,
 } from '../testing/fake-llm.provider';
 import { FakeBillingFacade } from '../../billing/testing/fake-billing.facade';
+import { MediaFacade } from '../../media/application/media.facade';
+import { InMemoryObjectStorage } from '../../media/testing/in-memory-object-storage';
 import { FREE_DAILY_QUESTION_LIMIT } from '../infrastructure/persistence/conversation.repository';
+import { FakeOcrProvider } from '../testing/fake-ocr.provider';
+import { UploadAttachmentUseCase } from './upload-attachment.use-case';
 
 const STUDENT_ID = '11111111-1111-1111-1111-111111111111';
 const OTHER_ID = '44444444-4444-4444-4444-444444444444';
@@ -58,6 +62,10 @@ describe('AI Tutor use cases', () => {
   let getDailyUsage: GetDailyUsageUseCase;
   let deleteConversation: DeleteConversationUseCase;
   let billing: FakeBillingFacade;
+  let media: MediaFacade;
+  let storage: InMemoryObjectStorage;
+  let ocr: FakeOcrProvider;
+  let uploadAttachment: UploadAttachmentUseCase;
 
   beforeEach(() => {
     profiles = new InMemoryProfileRepository();
@@ -87,6 +95,9 @@ describe('AI Tutor use cases', () => {
     conversations = new InMemoryConversationRepository();
     llm = new FakeLlmProvider();
     billing = new FakeBillingFacade();
+    storage = new InMemoryObjectStorage();
+    media = new MediaFacade(storage);
+    ocr = new FakeOcrProvider();
     const profileFacade = new ProfileFacade(
       new GetMyProfileUseCase(profiles),
       new UpdateMyProfileUseCase(profiles),
@@ -107,7 +118,10 @@ describe('AI Tutor use cases', () => {
       llm,
       profileFacade,
       billing as never,
+      media,
+      ocr,
     );
+    uploadAttachment = new UploadAttachmentUseCase(conversations, media);
     listConversations = new ListConversationsUseCase(conversations);
     getConversation = new GetConversationUseCase(conversations);
     getDailyUsage = new GetDailyUsageUseCase(conversations, billing as never);
@@ -304,5 +318,167 @@ describe('AI Tutor use cases', () => {
     await expect(
       getConversation.execute(studentAuth(), created.id),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('injects OCR text into the same turn prompt', async () => {
+    const created = await createConversation.execute(studentAuth(), {
+      subject: 'math',
+    });
+    const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]);
+    const uploaded = await uploadAttachment.execute(studentAuth(), {
+      conversationId: created.id,
+      bytes: jpeg,
+      declaredMime: 'image/jpeg',
+      sizeBytes: jpeg.byteLength,
+    });
+
+    llm.replies = ['اول دو طرف معادله را ببین.'];
+    const replied = await sendMessage.execute(studentAuth(), {
+      conversationId: created.id,
+      content: 'این عکس تکلیف است',
+      attachmentIds: [uploaded.id],
+    });
+
+    const userTurn = llm.calls[0].messages.find((item) => item.role === 'user');
+    expect(userTurn?.content).toContain('متن تشخیص‌داده‌شده از عکس تکلیف');
+    expect(userTurn?.content).toContain('معادله');
+    expect(replied.messages.at(-2)?.attachments[0]?.ocrStatus).toBe('ok');
+  });
+
+  it('continues the conversation when OCR fails', async () => {
+    const created = await createConversation.execute(studentAuth(), {
+      subject: 'math',
+    });
+    const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]);
+    const uploaded = await uploadAttachment.execute(studentAuth(), {
+      conversationId: created.id,
+      bytes: jpeg,
+      declaredMime: 'image/jpeg',
+      sizeBytes: jpeg.byteLength,
+    });
+    ocr.failWith = new Error('ocr down');
+    llm.replies = ['صورت مسئله را با کلمات بگو.'];
+
+    const events: string[] = [];
+    await sendMessage.executeStream(
+      studentAuth(),
+      {
+        conversationId: created.id,
+        content: 'کمک',
+        attachmentIds: [uploaded.id],
+      },
+      {
+        emit: (event) => {
+          events.push(event.event);
+        },
+      },
+    );
+
+    expect(events).toContain('ocr');
+    expect(events).toContain('done');
+    const userTurn = llm.calls[0].messages.find((item) => item.role === 'user');
+    expect(userTurn?.content).toBe('کمک');
+    expect(userTurn?.content).not.toContain('متن تشخیص‌داده‌شده');
+  });
+
+  it('consumes quota after the first token and keeps a partial reply on abort', async () => {
+    const created = await createConversation.execute(studentAuth(), {
+      subject: 'math',
+    });
+    llm.chunks = ['سلام ', 'دانش‌آموز'];
+    const abort = new AbortController();
+    llm.afterFirstChunk = () => abort.abort();
+
+    await sendMessage.executeStream(
+      studentAuth(),
+      { conversationId: created.id, content: 'ادامه بده' },
+      {
+        signal: abort.signal,
+        emit: () => undefined,
+      },
+    );
+
+    const loaded = await getConversation.execute(studentAuth(), created.id);
+    expect(loaded.messages.at(-1)?.content).toBe('سلام ');
+    const usage = await getDailyUsage.execute(studentAuth());
+    expect(usage.used).toBe(1);
+  });
+
+  it('does not consume quota when the LLM fails before the first token', async () => {
+    const created = await createConversation.execute(studentAuth(), {
+      subject: 'math',
+    });
+    llm.failWith = unavailableLlmError();
+    await expect(
+      sendMessage.execute(studentAuth(), {
+        conversationId: created.id,
+        content: 'یک سوال',
+      }),
+    ).rejects.toMatchObject({ code: 'LLM_UNAVAILABLE' });
+    const usage = await getDailyUsage.execute(studentAuth());
+    expect(usage.used).toBe(0);
+  });
+
+  it('rejects attachment upload for a non-owner and for a non-image', async () => {
+    const created = await createConversation.execute(studentAuth(), {
+      subject: 'math',
+    });
+    const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]);
+
+    await expect(
+      uploadAttachment.execute(studentAuth(OTHER_ID), {
+        conversationId: created.id,
+        bytes: jpeg,
+        declaredMime: 'image/jpeg',
+        sizeBytes: jpeg.byteLength,
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+    await expect(
+      uploadAttachment.execute(studentAuth(), {
+        conversationId: created.id,
+        bytes: Uint8Array.from([0x47, 0x49, 0x46]),
+        declaredMime: 'image/gif',
+        sizeBytes: 3,
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('replaces a pending unlinked attachment and allows an empty caption', async () => {
+    const created = await createConversation.execute(studentAuth(), {
+      subject: 'math',
+    });
+    const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]);
+    const first = await uploadAttachment.execute(studentAuth(), {
+      conversationId: created.id,
+      bytes: jpeg,
+      declaredMime: 'image/jpeg',
+      sizeBytes: jpeg.byteLength,
+    });
+    const second = await uploadAttachment.execute(studentAuth(), {
+      conversationId: created.id,
+      bytes: jpeg,
+      declaredMime: 'image/jpeg',
+      sizeBytes: jpeg.byteLength,
+    });
+    expect(second.id).not.toBe(first.id);
+
+    llm.replies = ['صورت مسئله را با صدای بلند بخوان.'];
+    const replied = await sendMessage.execute(studentAuth(), {
+      conversationId: created.id,
+      content: '   ',
+      attachmentIds: [second.id],
+    });
+    expect(replied.messages.at(-2)?.role).toBe('user');
+    expect(replied.messages.at(-2)?.attachments).toHaveLength(1);
+    expect(replied.messages.at(-2)?.attachments[0]?.id).toBe(second.id);
+
+    await expect(
+      sendMessage.execute(studentAuth(), {
+        conversationId: created.id,
+        content: 'دوباره همین عکس',
+        attachmentIds: [second.id],
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });

@@ -2,6 +2,7 @@ import {
   api,
   getApiErrorCode,
   getApiErrorMessage,
+  refreshAccessToken,
 } from "@/lib/api/client";
 import { readSession } from "@/lib/auth/storage";
 import {
@@ -12,9 +13,13 @@ import {
   type CreateConversationInput,
   type DailyUsage,
   type SendMessageInput,
+  type UploadedAttachment,
 } from "@/lib/chat/types";
 
 const CHAT_TIMEOUT_MS = 90_000;
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
+const STREAM_API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_STREAM_URL ?? API_BASE_URL;
 
 const CHAT_ERROR_CODES: ChatErrorCode[] = [
   "UNAUTHORIZED",
@@ -24,6 +29,7 @@ const CHAT_ERROR_CODES: ChatErrorCode[] = [
   "DAILY_LIMIT",
   "EMPTY",
   "LLM_UNAVAILABLE",
+  "STORAGE_UNAVAILABLE",
 ];
 
 function isChatErrorCode(value: string | undefined): value is ChatErrorCode {
@@ -103,20 +109,133 @@ export async function createConversation(
   }
 }
 
-export async function sendMessage(
-  input: SendMessageInput,
-): Promise<Conversation> {
+export async function uploadAttachment(
+  conversationId: string,
+  file: File,
+): Promise<UploadedAttachment> {
   requireSession();
+  const body = new FormData();
+  body.append("file", file);
   try {
-    const { data } = await api.post<Conversation>(
-      `/conversations/${input.conversationId}/messages`,
-      { content: input.content },
+    const { data } = await api.post<UploadedAttachment>(
+      `/conversations/${conversationId}/attachments`,
+      body,
       { timeout: CHAT_TIMEOUT_MS },
     );
     return data;
   } catch (error) {
-    throw toChatError(error, "ارسال پیام ناموفق بود.");
+    throw toChatError(error, "آپلود عکس ناموفق بود.");
   }
+}
+
+export type StreamMessageHandlers = {
+  onOcr?: (status: "ok" | "failed", message: string) => void;
+  onToken?: (text: string) => void;
+};
+
+export async function sendMessageStream(
+  input: SendMessageInput,
+  handlers: StreamMessageHandlers = {},
+): Promise<Conversation> {
+  const session = requireSession();
+  const url = `${STREAM_API_BASE_URL}/conversations/${input.conversationId}/messages`;
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${session.token}`,
+    "Content-Type": "application/json",
+    Accept: "text/event-stream",
+  };
+
+  let response = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      content: input.content,
+      attachmentIds: input.attachmentIds,
+    }),
+  });
+
+  if (response.status === 401) {
+    const next = await refreshAccessToken();
+    if (!next) {
+      throw new ChatError("UNAUTHORIZED", "لطفاً دوباره وارد شوید.");
+    }
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        ...headers,
+        Authorization: `Bearer ${next.token}`,
+      },
+      body: JSON.stringify({
+        content: input.content,
+        attachmentIds: input.attachmentIds,
+      }),
+    });
+  }
+
+  if (!response.ok || !response.body) {
+    let code: ChatErrorCode = "VALIDATION";
+    let message = "ارسال پیام ناموفق بود.";
+    try {
+      const payload = (await response.json()) as {
+        code?: string;
+        message?: string;
+      };
+      if (isChatErrorCode(payload.code)) code = payload.code;
+      if (payload.message) message = payload.message;
+    } catch {
+      /* keep fallback */
+    }
+    throw new ChatError(code, message);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let doneConversation: Conversation | null = null;
+  let streamError: ChatError | null = null;
+
+  const consumeBlock = (block: string) => {
+    let event = "message";
+    const dataLines: string[] = [];
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event:")) event = line.slice(6).trim();
+      if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+    }
+    if (dataLines.length === 0) return;
+    const payload = JSON.parse(dataLines.join("\n")) as Record<string, unknown>;
+    if (event === "ocr") {
+      handlers.onOcr?.(
+        payload.status === "failed" ? "failed" : "ok",
+        String(payload.message ?? ""),
+      );
+    } else if (event === "token") {
+      handlers.onToken?.(String(payload.text ?? ""));
+    } else if (event === "done") {
+      doneConversation = payload as unknown as Conversation;
+    } else if (event === "error") {
+      const code = String(payload.code ?? "LLM_UNAVAILABLE");
+      streamError = new ChatError(
+        isChatErrorCode(code) ? code : "LLM_UNAVAILABLE",
+        String(payload.message ?? "ارسال پیام ناموفق بود."),
+      );
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const blocks = buffer.split("\n\n");
+    buffer = blocks.pop() ?? "";
+    for (const block of blocks) consumeBlock(block);
+  }
+  if (buffer.trim()) consumeBlock(buffer);
+
+  if (streamError) throw streamError;
+  if (!doneConversation) {
+    throw new ChatError("LLM_UNAVAILABLE", "پاسخ معلم هوشمند کامل نشد.");
+  }
+  return doneConversation;
 }
 
 export async function deleteConversation(

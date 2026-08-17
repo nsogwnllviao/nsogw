@@ -7,25 +7,32 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Req,
+  Res,
   UseFilters,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuthGuard, CurrentUser, type AuthUser } from '../../common/auth';
 import { AiTutorFacade } from './application/ai-tutor.facade';
 import { AiTutorExceptionFilter } from './ai-tutor.exception-filter';
+import { AiTutorDomainError } from './domain/ai-tutor.errors';
 import { CreateConversationDto, SendMessageDto } from './dto/chat.dto';
 import {
   ConversationResponseDto,
   ConversationSummaryResponseDto,
   DailyUsageResponseDto,
+  UploadedAttachmentResponseDto,
 } from './dto/conversation-response.dto';
 import type {
   ConversationRecord,
@@ -85,19 +92,107 @@ export class AiTutorController {
     return serializeConversation(conversation);
   }
 
+  @Post(':id/attachments')
+  @HttpCode(201)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiOperation({ summary: 'Upload a homework photo for this conversation' })
+  @ApiCreatedResponse({ type: UploadedAttachmentResponseDto })
+  async upload(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: FastifyRequest,
+  ) {
+    const file = await request.file();
+    if (!file) {
+      throw new AiTutorDomainError('VALIDATION', 'عکس را انتخاب کنید.');
+    }
+    const buffer = await file.toBuffer();
+    return this.tutor.upload(user, id, {
+      bytes: buffer,
+      declaredMime: file.mimetype,
+      sizeBytes: buffer.byteLength,
+    });
+  }
+
   @Post(':id/messages')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Send a student message and receive the tutor reply',
+    summary: 'Send a student message and receive the tutor reply (JSON or SSE)',
   })
   @ApiOkResponse({ type: ConversationResponseDto })
   async send(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: SendMessageDto,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
   ) {
-    const conversation = await this.tutor.send(user, id, body.content);
-    return serializeConversation(conversation);
+    const wantsStream = String(request.headers.accept ?? '').includes(
+      'text/event-stream',
+    );
+    if (!wantsStream) {
+      const conversation = await this.tutor.send(user, id, {
+        content: body.content,
+        attachmentIds: body.attachmentIds,
+      });
+      return serializeConversation(conversation);
+    }
+
+    reply.raw.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+
+    const abort = new AbortController();
+    let finished = false;
+    request.raw.on('close', () => {
+      if (!finished) abort.abort();
+    });
+
+    const write = (event: string, data: unknown) => {
+      reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    };
+
+    try {
+      await this.tutor.sendStream(
+        user,
+        id,
+        { content: body.content, attachmentIds: body.attachmentIds },
+        {
+          signal: abort.signal,
+          emit: (event) => {
+            if (event.event === 'done') {
+              write('done', serializeConversation(event.data));
+              return;
+            }
+            write(event.event, event.data);
+          },
+        },
+      );
+    } catch (error) {
+      if (!abort.signal.aborted) {
+        if (error instanceof AiTutorDomainError) {
+          write('error', { code: error.code, message: error.message });
+        } else {
+          write('error', {
+            code: 'LLM_UNAVAILABLE',
+            message:
+              'دریافت پاسخ از معلم هوشمند ناموفق بود. لطفاً دوباره تلاش کنید.',
+          });
+        }
+      }
+    } finally {
+      finished = true;
+      reply.raw.end();
+    }
   }
 
   @Delete(':id')
@@ -112,7 +207,7 @@ export class AiTutorController {
   }
 }
 
-function serializeConversation(conversation: ConversationRecord) {
+export function serializeConversation(conversation: ConversationRecord) {
   return {
     id: conversation.id,
     userId: conversation.studentId,
@@ -123,6 +218,13 @@ function serializeConversation(conversation: ConversationRecord) {
       role: message.role,
       content: message.content,
       createdAt: message.createdAt.toISOString(),
+      attachments: (message.attachments ?? []).map((attachment) => ({
+        id: attachment.id,
+        mime: attachment.mime,
+        sizeBytes: attachment.sizeBytes,
+        signedUrl: attachment.signedUrl ?? null,
+        ocrStatus: attachment.ocrStatus,
+      })),
     })),
     createdAt: conversation.createdAt.toISOString(),
     updatedAt: conversation.updatedAt.toISOString(),

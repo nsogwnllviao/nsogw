@@ -11,6 +11,7 @@ import { ProfileModule } from './modules/profile/profile.module';
 import { AiTutorModule } from './modules/ai-tutor/ai-tutor.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { BillingModule } from './modules/billing/billing.module';
+import { MediaModule } from './modules/media/media.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
@@ -49,6 +50,7 @@ import { PrismaModule } from './prisma/prisma.module';
     HealthModule,
     IdentityModule,
     ProfileModule,
+    MediaModule,
     BillingModule,
     AiTutorModule,
     AnalyticsModule,

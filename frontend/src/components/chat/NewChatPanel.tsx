@@ -3,7 +3,7 @@
 import { BookOpenCheck, Sparkles } from "lucide-react";
 import { SUBJECTS, type SubjectId } from "@/lib/auth/types";
 import { getSuggestedPrompts } from "@/lib/chat/types";
-import { ChatComposer } from "./ChatComposer";
+import { ChatComposer, type ChatComposerPayload } from "./ChatComposer";
 
 type NewChatPanelProps = {
   subject: SubjectId;
@@ -12,7 +12,7 @@ type NewChatPanelProps = {
   pending: boolean;
   disabled?: boolean;
   draftPrompt?: string;
-  onStart: (firstMessage: string) => Promise<void> | void;
+  onStart: (payload: ChatComposerPayload) => Promise<void> | void;
 };
 
 export function NewChatPanel({
@@ -78,7 +78,7 @@ export function NewChatPanel({
                 <button
                   type="button"
                   disabled={disabled || pending}
-                  onClick={() => void onStart(prompt)}
+                  onClick={() => void onStart({ content: prompt, file: null })}
                   className="w-full rounded-2xl border border-border/80 bg-surface/90 px-4 py-3 text-start text-sm leading-7 transition hover:border-primary/40 hover:bg-soft/40 disabled:opacity-50"
                 >
                   {prompt}

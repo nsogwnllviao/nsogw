@@ -18,12 +18,18 @@ import { GetDailyUsageUseCase } from '../ai-tutor/application/get-daily-usage.us
 import { GetProgressSignalsUseCase } from '../ai-tutor/application/get-progress-signals.use-case';
 import { ListConversationsUseCase } from '../ai-tutor/application/list-conversations.use-case';
 import { SendMessageUseCase } from '../ai-tutor/application/send-message.use-case';
+import { UploadAttachmentUseCase } from '../ai-tutor/application/upload-attachment.use-case';
 import { LLM_PROVIDER } from '../ai-tutor/infrastructure/llm/llm.provider';
+import { OCR_PROVIDER } from '../ai-tutor/infrastructure/ocr/ocr.provider';
 import { CONVERSATION_REPOSITORY } from '../ai-tutor/infrastructure/persistence/conversation.repository';
 import { FakeLlmProvider } from '../ai-tutor/testing/fake-llm.provider';
+import { FakeOcrProvider } from '../ai-tutor/testing/fake-ocr.provider';
 import { BillingFacade } from '../billing/application/billing.facade';
 import { FakeBillingFacade } from '../billing/testing/fake-billing.facade';
 import { InMemoryConversationRepository } from '../ai-tutor/testing/in-memory-conversation.repository';
+import { MediaFacade } from '../media/application/media.facade';
+import { OBJECT_STORAGE } from '../media/infrastructure/object-storage';
+import { InMemoryObjectStorage } from '../media/testing/in-memory-object-storage';
 import { GetMyChildrenUseCase } from '../profile/application/get-my-children.use-case';
 import { GetMyProfileUseCase } from '../profile/application/get-my-profile.use-case';
 import { GetStudentSnapshotUseCase } from '../profile/application/get-student-snapshot.use-case';
@@ -122,6 +128,7 @@ describe('Analytics HTTP', () => {
           role: 'user',
           content: 'دلتا چیست؟',
           createdAt: NOW,
+          attachments: [],
         },
         {
           id: 'm2',
@@ -129,6 +136,7 @@ describe('Analytics HTTP', () => {
           role: 'assistant',
           content: 'یک قدم کوچک',
           createdAt: NOW,
+          attachments: [],
         },
       ],
     });
@@ -139,6 +147,9 @@ describe('Analytics HTTP', () => {
         { provide: PROFILE_REPOSITORY, useValue: profiles },
         { provide: CONVERSATION_REPOSITORY, useValue: conversations },
         { provide: LLM_PROVIDER, useValue: new FakeLlmProvider() },
+        { provide: OCR_PROVIDER, useClass: FakeOcrProvider },
+        { provide: OBJECT_STORAGE, useClass: InMemoryObjectStorage },
+        MediaFacade,
         GetMyProfileUseCase,
         UpdateMyProfileUseCase,
         GetMyChildrenUseCase,
@@ -154,6 +165,7 @@ describe('Analytics HTTP', () => {
         CreateConversationUseCase,
         SendMessageUseCase,
         DeleteConversationUseCase,
+        UploadAttachmentUseCase,
         AiTutorFacade,
         AssembleProgressUseCase,
         GetStudentDashboardUseCase,

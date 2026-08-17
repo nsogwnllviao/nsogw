@@ -5,7 +5,8 @@ export type AiTutorErrorCode =
   | 'VALIDATION'
   | 'EMPTY'
   | 'DAILY_LIMIT'
-  | 'LLM_UNAVAILABLE';
+  | 'LLM_UNAVAILABLE'
+  | 'STORAGE_UNAVAILABLE';
 
 export class AiTutorDomainError extends Error {
   constructor(

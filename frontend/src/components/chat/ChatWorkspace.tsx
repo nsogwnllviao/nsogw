@@ -11,7 +11,8 @@ import {
   getConversation,
   getDailyUsage,
   listConversations,
-  sendMessage,
+  sendMessageStream,
+  uploadAttachment,
 } from "@/lib/api/chat";
 import {
   ChatError,
@@ -20,7 +21,7 @@ import {
   type ConversationSummary,
   type DailyUsage,
 } from "@/lib/chat/types";
-import { ChatComposer } from "./ChatComposer";
+import { ChatComposer, type ChatComposerPayload } from "./ChatComposer";
 import { ChatQuotaBanner } from "./ChatQuotaBanner";
 import { ChatSidebar } from "./ChatSidebar";
 import { ChatThread } from "./ChatThread";
@@ -47,6 +48,8 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   const [loadingList, setLoadingList] = useState(true);
   const [loadingThread, setLoadingThread] = useState(false);
   const [pending, setPending] = useState(false);
+  const [streamingText, setStreamingText] = useState<string | null>(null);
+  const [ocrNotice, setOcrNotice] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<ChatErrorCode | null>(null);
@@ -131,14 +134,58 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
 
   const limitReached = Boolean(usage && usage.used >= usage.limit);
 
-  async function handleStart(firstMessage: string) {
+  async function sendTurn(
+    conversationId: string,
+    content: string,
+    file: File | null,
+  ): Promise<Conversation> {
+    let attachmentIds: string[] | undefined;
+    if (file) {
+      const uploaded = await uploadAttachment(conversationId, file);
+      attachmentIds = [uploaded.id];
+    }
+
+    setStreamingText("");
+    return sendMessageStream(
+      { conversationId, content, attachmentIds },
+      {
+        onOcr: (status, message) => {
+          if (status === "failed") setOcrNotice(message);
+        },
+        onToken: (text) => {
+          setStreamingText((current) => `${current ?? ""}${text}`);
+        },
+      },
+    );
+  }
+
+  async function handleStart(payload: ChatComposerPayload) {
     setError(null);
     setErrorCode(null);
+    setOcrNotice(null);
     setPending(true);
+    setStreamingText(null);
     try {
-      const created = await createConversation({ subject, firstMessage });
+      if (!payload.file) {
+        const created = await createConversation({
+          subject,
+          firstMessage: payload.content,
+        });
+        await refreshMeta();
+        setConversation(created);
+        setSidebarOpen(false);
+        router.push(`/chat/${created.id}`);
+        return;
+      }
+
+      const created = await createConversation({ subject });
+      const updated = await sendTurn(
+        created.id,
+        payload.content,
+        payload.file,
+      );
       await refreshMeta();
-      setConversation(created);
+      setConversation(updated);
       setSidebarOpen(false);
       router.push(`/chat/${created.id}`);
     } catch (err) {
@@ -151,20 +198,33 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       }
     } finally {
       setPending(false);
+      setStreamingText(null);
     }
   }
 
-  async function handleSend(content: string) {
+  async function handleSend(payload: ChatComposerPayload) {
     if (!conversation) return;
     setError(null);
     setErrorCode(null);
+    setOcrNotice(null);
     setPending(true);
 
     const optimisticUser = {
       id: `temp_${Date.now()}`,
       role: "user" as const,
-      content,
+      content: payload.content,
       createdAt: new Date().toISOString(),
+      attachments: payload.file
+        ? [
+            {
+              id: "local",
+              mime: payload.file.type,
+              sizeBytes: payload.file.size,
+              signedUrl: URL.createObjectURL(payload.file),
+              ocrStatus: "pending" as const,
+            },
+          ]
+        : [],
     };
     setConversation({
       ...conversation,
@@ -172,10 +232,11 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     });
 
     try {
-      const updated = await sendMessage({
-        conversationId: conversation.id,
-        content,
-      });
+      const updated = await sendTurn(
+        conversation.id,
+        payload.content,
+        payload.file,
+      );
       setConversation(updated);
       await refreshMeta();
     } catch (err) {
@@ -189,6 +250,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       }
     } finally {
       setPending(false);
+      setStreamingText(null);
     }
   }
 
@@ -245,6 +307,8 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
             <ChatThread
               messages={conversation.messages}
               pending={pending}
+              streamingText={streamingText}
+              ocrNotice={ocrNotice}
               title={conversation.title}
               subjectLabel={subjectLabel}
             />

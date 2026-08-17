@@ -2,11 +2,20 @@ import type { SubjectId } from "@/lib/auth/types";
 
 export type MessageRole = "user" | "assistant" | "system";
 
+export type ChatAttachment = {
+  id: string;
+  mime: string;
+  sizeBytes: number;
+  signedUrl: string | null;
+  ocrStatus: "pending" | "ok" | "failed";
+};
+
 export type ChatMessage = {
   id: string;
   role: MessageRole;
   content: string;
   createdAt: string;
+  attachments?: ChatAttachment[];
 };
 
 export type Conversation = {
@@ -47,6 +56,14 @@ export type CreateConversationInput = {
 export type SendMessageInput = {
   conversationId: string;
   content: string;
+  attachmentIds?: string[];
+};
+
+export type UploadedAttachment = {
+  id: string;
+  mime: string;
+  sizeBytes: number;
+  signedUrl: string;
 };
 
 export type ChatErrorCode =
@@ -56,7 +73,8 @@ export type ChatErrorCode =
   | "VALIDATION"
   | "DAILY_LIMIT"
   | "EMPTY"
-  | "LLM_UNAVAILABLE";
+  | "LLM_UNAVAILABLE"
+  | "STORAGE_UNAVAILABLE";
 
 export class ChatError extends Error {
   code: ChatErrorCode;

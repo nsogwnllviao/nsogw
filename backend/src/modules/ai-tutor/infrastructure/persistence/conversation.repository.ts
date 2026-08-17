@@ -5,12 +5,28 @@ export const FREE_DAILY_QUESTION_LIMIT = 10;
 
 export type MessageRole = 'user' | 'assistant' | 'system';
 
+export type OcrStatus = 'pending' | 'ok' | 'failed';
+
+export type MessageAttachmentRecord = {
+  id: string;
+  conversationId: string;
+  messageId: string | null;
+  objectKey: string;
+  mime: string;
+  sizeBytes: number;
+  ocrText: string | null;
+  ocrStatus: OcrStatus;
+  createdAt: Date;
+  signedUrl?: string;
+};
+
 export type ChatMessageRecord = {
   id: string;
   conversationId: string;
   role: MessageRole;
   content: string;
   createdAt: Date;
+  attachments: MessageAttachmentRecord[];
 };
 
 export type ConversationRecord = {
@@ -70,7 +86,22 @@ export type AppendTurnRecord = {
   title?: string;
   lastMessageAt: Date;
   messages: NewMessageInput[];
-  quota: QuotaConsumeInput;
+  quota?: QuotaConsumeInput;
+  linkAttachmentIds?: string[];
+};
+
+export type CreateAttachmentInput = {
+  id: string;
+  conversationId: string;
+  objectKey: string;
+  mime: string;
+  sizeBytes: number;
+};
+
+export type UpdateAttachmentOcrInput = {
+  id: string;
+  ocrText: string | null;
+  ocrStatus: OcrStatus;
 };
 
 export type ProgressConversationRecord = {
@@ -100,6 +131,20 @@ export interface ConversationRepository {
   ): Promise<ConversationRecord | null>;
   create(input: CreateConversationRecord): Promise<ConversationRecord>;
   appendTurn(input: AppendTurnRecord): Promise<ConversationRecord>;
+  createAttachment(
+    input: CreateAttachmentInput,
+  ): Promise<MessageAttachmentRecord>;
+  findAttachmentForStudent(
+    id: string,
+    studentId: string,
+  ): Promise<MessageAttachmentRecord | null>;
+  listUnlinkedAttachments(
+    conversationId: string,
+  ): Promise<MessageAttachmentRecord[]>;
+  deleteAttachment(id: string): Promise<void>;
+  updateAttachmentOcr(
+    input: UpdateAttachmentOcrInput,
+  ): Promise<MessageAttachmentRecord>;
   deleteForStudent(id: string, studentId: string): Promise<boolean>;
   getUsage(userId: string, day: Date): Promise<DailyUsageRecord>;
   listProgressConversations(

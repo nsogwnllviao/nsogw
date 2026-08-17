@@ -29,6 +29,7 @@ export function buildSocraticSystemPrompt(ctx: TutorContext): string {
     '- اگر دانش‌آموز صریحاً بگوید «فقط راهنمایی می‌خواهم» همان را رعایت کن.',
     '- کوتاه باش: معمولاً یک بند راهنمایی به‌علاوه یک سوال بعدی کافی است.',
     '- اگر سوال غیردرسی یا نامناسب بود، مؤدبانه به درس برگردان.',
+    '- اگر متن تشخیص‌داده‌شده از عکس تکلیف در پیام آمده، همان مسئله را مبنا بگیر و سقراطی راهنمایی کن؛ جواب نهایی را لو نده.',
   ]
     .filter(Boolean)
     .join('\n');
@@ -37,10 +38,31 @@ export function buildSocraticSystemPrompt(ctx: TutorContext): string {
 export type ThreadMessage = {
   role: 'user' | 'assistant' | 'system';
   content: string;
+  ocrText?: string | null;
 };
+
+export function buildUserTurnForLlm(
+  content: string,
+  ocrText?: string | null,
+): string {
+  const caption = content.trim();
+  const ocr = ocrText?.trim() ?? '';
+  if (!ocr) return caption;
+  const parts: string[] = [];
+  if (caption) parts.push(`سوال دانش‌آموز: ${caption}`);
+  parts.push(`متن تشخیص‌داده‌شده از عکس تکلیف:\n${ocr}`);
+  return parts.join('\n\n');
+}
 
 export function toLlmHistory(messages: ThreadMessage[]): ThreadMessage[] {
   return messages
+    .map((item) => ({
+      role: item.role,
+      content:
+        item.role === 'user'
+          ? buildUserTurnForLlm(item.content, item.ocrText)
+          : item.content,
+    }))
     .filter((item) => item.role !== 'system' && item.content.trim().length > 0)
     .slice(-MAX_HISTORY_MESSAGES);
 }

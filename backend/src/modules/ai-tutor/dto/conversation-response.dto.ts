@@ -1,4 +1,21 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export class MessageAttachmentResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  mime!: string;
+
+  @ApiProperty()
+  sizeBytes!: number;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  signedUrl!: string | null;
+
+  @ApiProperty({ enum: ['pending', 'ok', 'failed'] })
+  ocrStatus!: string;
+}
 
 export class ChatMessageResponseDto {
   @ApiProperty()
@@ -12,6 +29,9 @@ export class ChatMessageResponseDto {
 
   @ApiProperty()
   createdAt!: string;
+
+  @ApiProperty({ type: [MessageAttachmentResponseDto] })
+  attachments!: MessageAttachmentResponseDto[];
 }
 
 export class ConversationResponseDto {
@@ -69,4 +89,18 @@ export class DailyUsageResponseDto {
 
   @ApiProperty({ example: 'free' })
   planCode!: string;
+}
+
+export class UploadedAttachmentResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  mime!: string;
+
+  @ApiProperty()
+  sizeBytes!: number;
+
+  @ApiProperty()
+  signedUrl!: string;
 }

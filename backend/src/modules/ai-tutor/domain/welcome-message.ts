@@ -21,10 +21,21 @@ export function defaultConversationTitle(subject: string): string {
 }
 
 export function previewFromMessages(
-  messages: Array<{ role: string; content: string }>,
+  messages: Array<{
+    role: string;
+    content: string;
+    attachments?: unknown[];
+  }>,
 ): string {
   const lastUser = [...messages].reverse().find((item) => item.role === 'user');
-  if (lastUser) return lastUser.content;
+  if (lastUser) {
+    const caption = lastUser.content.trim();
+    if (caption) return caption;
+    if (lastUser.attachments && lastUser.attachments.length > 0) {
+      return 'عکس تکلیف';
+    }
+    return caption;
+  }
   const last = messages[messages.length - 1];
   return last?.content ?? '';
 }

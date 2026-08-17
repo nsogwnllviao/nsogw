@@ -18,6 +18,7 @@ const STATUS_BY_CODE: Record<AiTutorErrorCode, number> = {
   EMPTY: HttpStatus.BAD_REQUEST,
   DAILY_LIMIT: HttpStatus.TOO_MANY_REQUESTS,
   LLM_UNAVAILABLE: HttpStatus.SERVICE_UNAVAILABLE,
+  STORAGE_UNAVAILABLE: HttpStatus.SERVICE_UNAVAILABLE,
 };
 
 @Catch(AiTutorDomainError)

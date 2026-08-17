@@ -19,6 +19,23 @@ export default registerAs('app', () => ({
     accessKey: process.env.MINIO_ROOT_USER ?? 'novisminio',
     secretKey: process.env.MINIO_ROOT_PASSWORD,
     useSsl: process.env.MINIO_USE_SSL === 'true',
+    publicEndpoint:
+      process.env.MINIO_PUBLIC_ENDPOINT ||
+      process.env.MINIO_ENDPOINT ||
+      'localhost',
+    publicPort: Number(
+      process.env.MINIO_PUBLIC_PORT ?? process.env.MINIO_API_PORT ?? 9000,
+    ),
+    publicUseSsl: process.env.MINIO_PUBLIC_USE_SSL
+      ? process.env.MINIO_PUBLIC_USE_SSL === 'true'
+      : process.env.MINIO_USE_SSL === 'true',
+    signedUrlTtlSeconds: 15 * 60,
+  },
+  ocr: {
+    provider:
+      process.env.OCR_PROVIDER ??
+      (process.env.NODE_ENV === 'test' ? 'fake' : 'tesseract'),
+    googleVisionApiKey: process.env.GOOGLE_VISION_API_KEY ?? '',
   },
   jwt: {
     accessSecret: process.env.JWT_ACCESS_SECRET,

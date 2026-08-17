@@ -11,13 +11,29 @@ import {
   type ConversationRecord,
   type ConversationRepository,
   type ConversationSummaryRecord,
+  type CreateAttachmentInput,
   type CreateConversationRecord,
   type DailyUsageRecord,
+  type MessageAttachmentRecord,
   type MessageRole,
+  type OcrStatus,
   type ProgressConversationRecord,
   type QuestionEventRecord,
   type QuotaConsumeInput,
+  type UpdateAttachmentOcrInput,
 } from './conversation.repository';
+
+type AttachmentRow = {
+  id: string;
+  conversationId: string;
+  messageId: string | null;
+  objectKey: string;
+  mime: string;
+  sizeBytes: number;
+  ocrText: string | null;
+  ocrStatus: OcrStatus;
+  createdAt: Date;
+};
 
 type MessageRow = {
   id: string;
@@ -25,6 +41,7 @@ type MessageRow = {
   role: MessageRole;
   content: string;
   createdAt: Date;
+  attachments?: AttachmentRow[];
 };
 
 type ConversationRow = {
@@ -38,6 +55,10 @@ type ConversationRow = {
   messages: MessageRow[];
 };
 
+const messageInclude = {
+  attachments: { orderBy: { createdAt: 'asc' as const } },
+};
+
 @Injectable()
 export class PrismaConversationRepository implements ConversationRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -49,13 +70,7 @@ export class PrismaConversationRepository implements ConversationRepository {
       include: {
         messages: {
           orderBy: { createdAt: 'asc' },
-          select: {
-            id: true,
-            conversationId: true,
-            role: true,
-            content: true,
-            createdAt: true,
-          },
+          include: messageInclude,
         },
       },
     });
@@ -78,7 +93,10 @@ export class PrismaConversationRepository implements ConversationRepository {
     const row = await this.prisma.conversation.findFirst({
       where: { id, studentId },
       include: {
-        messages: { orderBy: { createdAt: 'asc' } },
+        messages: {
+          orderBy: { createdAt: 'asc' },
+          include: messageInclude,
+        },
       },
     });
     return row ? this.mapConversation(row) : null;
@@ -109,7 +127,10 @@ export class PrismaConversationRepository implements ConversationRepository {
           },
         },
         include: {
-          messages: { orderBy: { createdAt: 'asc' } },
+          messages: {
+            orderBy: { createdAt: 'asc' },
+            include: messageInclude,
+          },
         },
       });
 
@@ -119,7 +140,9 @@ export class PrismaConversationRepository implements ConversationRepository {
 
   async appendTurn(input: AppendTurnRecord): Promise<ConversationRecord> {
     return this.prisma.$transaction(async (tx) => {
-      await this.consumeQuota(tx, input.quota);
+      if (input.quota) {
+        await this.consumeQuota(tx, input.quota);
+      }
 
       await tx.message.createMany({
         data: input.messages.map((message) => ({
@@ -131,6 +154,18 @@ export class PrismaConversationRepository implements ConversationRepository {
         })),
       });
 
+      const userMessage = input.messages.find((item) => item.role === 'user');
+      if (userMessage && input.linkAttachmentIds?.length) {
+        await tx.messageAttachment.updateMany({
+          where: {
+            id: { in: input.linkAttachmentIds },
+            conversationId: input.conversationId,
+            messageId: null,
+          },
+          data: { messageId: userMessage.id },
+        });
+      }
+
       const row = await tx.conversation.update({
         where: { id: input.conversationId },
         data: {
@@ -139,12 +174,71 @@ export class PrismaConversationRepository implements ConversationRepository {
           updatedAt: input.lastMessageAt,
         },
         include: {
-          messages: { orderBy: { createdAt: 'asc' } },
+          messages: {
+            orderBy: { createdAt: 'asc' },
+            include: messageInclude,
+          },
         },
       });
 
       return this.mapConversation(row);
     });
+  }
+
+  async createAttachment(
+    input: CreateAttachmentInput,
+  ): Promise<MessageAttachmentRecord> {
+    const row = await this.prisma.messageAttachment.create({
+      data: {
+        id: input.id,
+        conversationId: input.conversationId,
+        objectKey: input.objectKey,
+        mime: input.mime,
+        sizeBytes: input.sizeBytes,
+        ocrStatus: 'pending',
+      },
+    });
+    return this.mapAttachment(row);
+  }
+
+  async findAttachmentForStudent(
+    id: string,
+    studentId: string,
+  ): Promise<MessageAttachmentRecord | null> {
+    const row = await this.prisma.messageAttachment.findFirst({
+      where: {
+        id,
+        conversation: { studentId },
+      },
+    });
+    return row ? this.mapAttachment(row) : null;
+  }
+
+  async listUnlinkedAttachments(
+    conversationId: string,
+  ): Promise<MessageAttachmentRecord[]> {
+    const rows = await this.prisma.messageAttachment.findMany({
+      where: { conversationId, messageId: null },
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.map((row) => this.mapAttachment(row));
+  }
+
+  async deleteAttachment(id: string): Promise<void> {
+    await this.prisma.messageAttachment.deleteMany({ where: { id } });
+  }
+
+  async updateAttachmentOcr(
+    input: UpdateAttachmentOcrInput,
+  ): Promise<MessageAttachmentRecord> {
+    const row = await this.prisma.messageAttachment.update({
+      where: { id: input.id },
+      data: {
+        ocrText: input.ocrText,
+        ocrStatus: input.ocrStatus,
+      },
+    });
+    return this.mapAttachment(row);
   }
 
   async deleteForStudent(id: string, studentId: string): Promise<boolean> {
@@ -269,6 +363,23 @@ export class PrismaConversationRepository implements ConversationRepository {
       conversationId: row.conversationId,
       role: row.role,
       content: row.content,
+      createdAt: row.createdAt,
+      attachments: (row.attachments ?? []).map((item) =>
+        this.mapAttachment(item),
+      ),
+    };
+  }
+
+  private mapAttachment(row: AttachmentRow): MessageAttachmentRecord {
+    return {
+      id: row.id,
+      conversationId: row.conversationId,
+      messageId: row.messageId,
+      objectKey: row.objectKey,
+      mime: row.mime,
+      sizeBytes: row.sizeBytes,
+      ocrText: row.ocrText,
+      ocrStatus: row.ocrStatus,
       createdAt: row.createdAt,
     };
   }

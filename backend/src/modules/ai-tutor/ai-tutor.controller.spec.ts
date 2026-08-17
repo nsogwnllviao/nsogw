@@ -25,6 +25,9 @@ import {
 } from '../profile/testing/in-memory-profile.repository';
 import { BillingFacade } from '../billing/application/billing.facade';
 import { FakeBillingFacade } from '../billing/testing/fake-billing.facade';
+import { MediaFacade } from '../media/application/media.facade';
+import { OBJECT_STORAGE } from '../media/infrastructure/object-storage';
+import { InMemoryObjectStorage } from '../media/testing/in-memory-object-storage';
 import { AiTutorFacade } from './application/ai-tutor.facade';
 import { CreateConversationUseCase } from './application/create-conversation.use-case';
 import { DeleteConversationUseCase } from './application/delete-conversation.use-case';
@@ -33,12 +36,16 @@ import { GetDailyUsageUseCase } from './application/get-daily-usage.use-case';
 import { GetProgressSignalsUseCase } from './application/get-progress-signals.use-case';
 import { ListConversationsUseCase } from './application/list-conversations.use-case';
 import { SendMessageUseCase } from './application/send-message.use-case';
+import { UploadAttachmentUseCase } from './application/upload-attachment.use-case';
 import { AiTutorDomainError } from './domain/ai-tutor.errors';
 import { LLM_PROVIDER } from './infrastructure/llm/llm.provider';
+import { OCR_PROVIDER } from './infrastructure/ocr/ocr.provider';
 import { CONVERSATION_REPOSITORY } from './infrastructure/persistence/conversation.repository';
 import { InMemoryConversationRepository } from './testing/in-memory-conversation.repository';
 import { FakeLlmProvider } from './testing/fake-llm.provider';
+import { FakeOcrProvider } from './testing/fake-ocr.provider';
 import { AiTutorController } from './ai-tutor.controller';
+import { registerMultipart } from '../../common/http/register-multipart';
 
 class TestAuthGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
@@ -99,6 +106,9 @@ describe('AiTutorController (http)', () => {
           useClass: InMemoryConversationRepository,
         },
         { provide: LLM_PROVIDER, useValue: llm },
+        { provide: OCR_PROVIDER, useClass: FakeOcrProvider },
+        { provide: OBJECT_STORAGE, useClass: InMemoryObjectStorage },
+        MediaFacade,
         { provide: PROFILE_REPOSITORY, useValue: profiles },
         GetMyProfileUseCase,
         UpdateMyProfileUseCase,
@@ -115,6 +125,7 @@ describe('AiTutorController (http)', () => {
         CreateConversationUseCase,
         SendMessageUseCase,
         DeleteConversationUseCase,
+        UploadAttachmentUseCase,
         AiTutorFacade,
       ],
     })
@@ -134,6 +145,7 @@ describe('AiTutorController (http)', () => {
       }),
     );
     await app.init();
+    await registerMultipart(app);
     await app.getHttpAdapter().getInstance().ready();
   });
 
@@ -246,5 +258,122 @@ describe('AiTutorController (http)', () => {
     expect(JSON.parse(response.payload)).toMatchObject({
       code: 'LLM_UNAVAILABLE',
     });
+  });
+
+  it('uploads a homework jpeg and streams a reply', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/conversations',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { subject: 'math' },
+    });
+    const conversation = JSON.parse(created.payload) as { id: string };
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+    const boundary = '----testboundary';
+    const payload = Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="hw.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
+      ),
+      jpeg,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+
+    const uploaded = await app.inject({
+      method: 'POST',
+      url: `/conversations/${conversation.id}/attachments`,
+      headers: {
+        authorization: STUDENT_HEADER,
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+      },
+      payload,
+    });
+    expect(uploaded.statusCode).toBe(201);
+    const attachment = JSON.parse(uploaded.payload) as {
+      id: string;
+      signedUrl: string;
+    };
+    expect(attachment.signedUrl).toContain('memory://');
+
+    llm.replies = ['اول دو طرف را نگاه کن.'];
+    const streamed = await app.inject({
+      method: 'POST',
+      url: `/conversations/${conversation.id}/messages`,
+      headers: {
+        authorization: STUDENT_HEADER,
+        accept: 'text/event-stream',
+      },
+      payload: {
+        content: 'این عکس',
+        attachmentIds: [attachment.id],
+      },
+    });
+    expect(streamed.statusCode).toBe(200);
+    expect(String(streamed.headers['content-type'])).toContain(
+      'text/event-stream',
+    );
+    expect(streamed.payload).toContain('event: token');
+    expect(streamed.payload).toContain('event: done');
+    expect(streamed.payload).toContain('اول دو طرف');
+  });
+
+  it('rejects a non-image homework upload', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/conversations',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { subject: 'math' },
+    });
+    const conversation = JSON.parse(created.payload) as { id: string };
+    const gif = Buffer.from([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]);
+    const boundary = '----badfile';
+    const payload = Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="hw.gif"\r\nContent-Type: image/gif\r\n\r\n`,
+      ),
+      gif,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+
+    const uploaded = await app.inject({
+      method: 'POST',
+      url: `/conversations/${conversation.id}/attachments`,
+      headers: {
+        authorization: STUDENT_HEADER,
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+      },
+      payload,
+    });
+    expect(uploaded.statusCode).toBe(400);
+    expect(JSON.parse(uploaded.payload)).toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('forbids a parent from uploading a homework photo', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/conversations',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { subject: 'math' },
+    });
+    const conversation = JSON.parse(created.payload) as { id: string };
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+    const boundary = '----parentfile';
+    const payload = Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="hw.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
+      ),
+      jpeg,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+
+    const uploaded = await app.inject({
+      method: 'POST',
+      url: `/conversations/${conversation.id}/attachments`,
+      headers: {
+        authorization: PARENT_HEADER,
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+      },
+      payload,
+    });
+    expect(uploaded.statusCode).toBe(403);
   });
 });

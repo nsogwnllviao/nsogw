@@ -24,4 +24,16 @@ describe('prompt policy', () => {
       { role: 'user', content: 'سوال' },
     ]);
   });
+
+  it('injects OCR text into the user turn', () => {
+    const history = toLlmHistory([
+      {
+        role: 'user',
+        content: 'این عکس',
+        ocrText: '۲x برابر ۱۰',
+      },
+    ]);
+    expect(history[0].content).toContain('متن تشخیص‌داده‌شده از عکس تکلیف');
+    expect(history[0].content).toContain('۲x برابر ۱۰');
+  });
 });

@@ -9,17 +9,29 @@ import {
   type ConversationRecord,
   type ConversationRepository,
   type ConversationSummaryRecord,
+  type CreateAttachmentInput,
   type CreateConversationRecord,
   type DailyUsageRecord,
+  type MessageAttachmentRecord,
   type ProgressConversationRecord,
   type QuestionEventRecord,
   type QuotaConsumeInput,
+  type UpdateAttachmentOcrInput,
 } from '../infrastructure/persistence/conversation.repository';
+
+function cloneAttachment(
+  row: MessageAttachmentRecord,
+): MessageAttachmentRecord {
+  return { ...row };
+}
 
 function cloneConversation(row: ConversationRecord): ConversationRecord {
   return {
     ...row,
-    messages: row.messages.map((message) => ({ ...message })),
+    messages: row.messages.map((message) => ({
+      ...message,
+      attachments: (message.attachments ?? []).map(cloneAttachment),
+    })),
   };
 }
 
@@ -27,9 +39,22 @@ function cloneConversation(row: ConversationRecord): ConversationRecord {
 export class InMemoryConversationRepository implements ConversationRepository {
   conversations = new Map<string, ConversationRecord>();
   usage = new Map<string, DailyUsageRecord>();
+  attachments = new Map<string, MessageAttachmentRecord>();
 
   seed(conversation: ConversationRecord): void {
-    this.conversations.set(conversation.id, cloneConversation(conversation));
+    const cloned = cloneConversation({
+      ...conversation,
+      messages: conversation.messages.map((message) => ({
+        ...message,
+        attachments: message.attachments ?? [],
+      })),
+    });
+    this.conversations.set(cloned.id, cloned);
+    for (const message of cloned.messages) {
+      for (const attachment of message.attachments) {
+        this.attachments.set(attachment.id, cloneAttachment(attachment));
+      }
+    }
   }
 
   seedUsage(userId: string, usage: DailyUsageRecord): void {
@@ -58,7 +83,7 @@ export class InMemoryConversationRepository implements ConversationRepository {
   ): Promise<ConversationRecord | null> {
     const row = this.conversations.get(id);
     if (!row || row.studentId !== studentId) return null;
-    return cloneConversation(row);
+    return this.hydrate(cloneConversation(row));
   }
 
   async create(input: CreateConversationRecord): Promise<ConversationRecord> {
@@ -79,10 +104,11 @@ export class InMemoryConversationRepository implements ConversationRepository {
         role: message.role,
         content: message.content,
         createdAt: message.createdAt,
+        attachments: [],
       })),
     };
     this.conversations.set(record.id, record);
-    return cloneConversation(record);
+    return this.hydrate(cloneConversation(record));
   }
 
   async appendTurn(input: AppendTurnRecord): Promise<ConversationRecord> {
@@ -90,7 +116,9 @@ export class InMemoryConversationRepository implements ConversationRepository {
     if (!existing) {
       throw new AiTutorDomainError('NOT_FOUND', 'گفتگو پیدا نشد.');
     }
-    this.consumeQuota(input.quota);
+    if (input.quota) {
+      this.consumeQuota(input.quota);
+    }
     existing.title = input.title ?? existing.title;
     existing.lastMessageAt = input.lastMessageAt;
     existing.updatedAt = input.lastMessageAt;
@@ -101,15 +129,91 @@ export class InMemoryConversationRepository implements ConversationRepository {
         role: message.role,
         content: message.content,
         createdAt: message.createdAt,
+        attachments: [],
       })),
     );
-    return cloneConversation(existing);
+
+    const userMessage = input.messages.find((item) => item.role === 'user');
+    if (userMessage && input.linkAttachmentIds?.length) {
+      for (const id of input.linkAttachmentIds) {
+        const attachment = this.attachments.get(id);
+        if (
+          attachment &&
+          attachment.conversationId === existing.id &&
+          attachment.messageId === null
+        ) {
+          attachment.messageId = userMessage.id;
+        }
+      }
+    }
+    return this.hydrate(cloneConversation(existing));
+  }
+
+  async createAttachment(
+    input: CreateAttachmentInput,
+  ): Promise<MessageAttachmentRecord> {
+    const record: MessageAttachmentRecord = {
+      id: input.id,
+      conversationId: input.conversationId,
+      messageId: null,
+      objectKey: input.objectKey,
+      mime: input.mime,
+      sizeBytes: input.sizeBytes,
+      ocrText: null,
+      ocrStatus: 'pending',
+      createdAt: new Date(),
+    };
+    this.attachments.set(record.id, record);
+    return cloneAttachment(record);
+  }
+
+  async findAttachmentForStudent(
+    id: string,
+    studentId: string,
+  ): Promise<MessageAttachmentRecord | null> {
+    const row = this.attachments.get(id);
+    if (!row) return null;
+    const conversation = this.conversations.get(row.conversationId);
+    if (!conversation || conversation.studentId !== studentId) return null;
+    return cloneAttachment(row);
+  }
+
+  async listUnlinkedAttachments(
+    conversationId: string,
+  ): Promise<MessageAttachmentRecord[]> {
+    return [...this.attachments.values()]
+      .filter(
+        (item) =>
+          item.conversationId === conversationId && item.messageId === null,
+      )
+      .map(cloneAttachment);
+  }
+
+  async deleteAttachment(id: string): Promise<void> {
+    this.attachments.delete(id);
+  }
+
+  async updateAttachmentOcr(
+    input: UpdateAttachmentOcrInput,
+  ): Promise<MessageAttachmentRecord> {
+    const row = this.attachments.get(input.id);
+    if (!row) {
+      throw new AiTutorDomainError('NOT_FOUND', 'پیوست پیدا نشد.');
+    }
+    row.ocrText = input.ocrText;
+    row.ocrStatus = input.ocrStatus;
+    return cloneAttachment(row);
   }
 
   async deleteForStudent(id: string, studentId: string): Promise<boolean> {
     const row = this.conversations.get(id);
     if (!row || row.studentId !== studentId) return false;
     this.conversations.delete(id);
+    for (const [attachmentId, attachment] of this.attachments) {
+      if (attachment.conversationId === id) {
+        this.attachments.delete(attachmentId);
+      }
+    }
     return true;
   }
 
@@ -158,6 +262,28 @@ export class InMemoryConversationRepository implements ConversationRepository {
   async getUsage(userId: string, day: Date): Promise<DailyUsageRecord> {
     const current = this.usage.get(this.usageKey(userId, dateToDayKey(day)));
     return current ? { ...current } : emptyUsage(day);
+  }
+
+  private hydrate(row: ConversationRecord): ConversationRecord {
+    const byMessage = new Map<string, MessageAttachmentRecord[]>();
+    for (const attachment of this.attachments.values()) {
+      if (
+        attachment.conversationId !== row.id ||
+        !attachment.messageId
+      ) {
+        continue;
+      }
+      const list = byMessage.get(attachment.messageId) ?? [];
+      list.push(cloneAttachment(attachment));
+      byMessage.set(attachment.messageId, list);
+    }
+    return {
+      ...row,
+      messages: row.messages.map((message) => ({
+        ...message,
+        attachments: byMessage.get(message.id) ?? [],
+      })),
+    };
   }
 
   private consumeQuota(quota: QuotaConsumeInput): void {

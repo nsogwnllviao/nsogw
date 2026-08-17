@@ -1,10 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsArray,
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
-  MinLength,
 } from 'class-validator';
 import { SUBJECT_IDS } from '../domain/subjects';
 
@@ -22,9 +23,15 @@ export class CreateConversationDto {
 }
 
 export class SendMessageDto {
-  @ApiProperty({ example: 'نمی‌دانم مجهول چیست.' })
+  @ApiPropertyOptional({ example: 'نمی‌دانم مجهول چیست.' })
+  @IsOptional()
   @IsString()
-  @MinLength(1)
   @MaxLength(8000)
-  content!: string;
+  content?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  attachmentIds?: string[];
 }

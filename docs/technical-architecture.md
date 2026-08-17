@@ -30,7 +30,8 @@ Novis امروز یک **مونولیت ماژولار (Modular Monolith)** اس�
 - ثبت‌نام / ورود / نوسازی نشست / خروج / درخواست بازیابی رمز (بدون ارسال ایمیل)
 - پروفایل و onboarding دانش‌آموز (پایه، رشته، دروس، کد دعوت)
 - پیوند ولی ↔ فرزند با کد `NOVIS-XXXX`
-- معلم هوشمند سقراطی با سهمیه ۱۰ پرسش در روز تقویم تهران
+- معلم هوشمند سقراطی با سهمیه روزانه از پلن (رایگان ۱۰ / دانش‌آموز ۵۰)، آپلود عکس تکلیف، OCR فارسی، استریم SSE
+- پلن B2C ماهانه/سالانه با checkout زرین‌پال (یا درگاه جعلی در توسعه)
 - داشبورد پیشرفت دانش‌آموز و ولی (امتیاز از سیگنال گفتگو، نه آزمون جدا)
 - گزارش هفتگی PDF با فونت فارسی
 
@@ -52,6 +53,8 @@ flowchart TB
   subgraph Backend["Novis API — NestJS + Fastify<br/>localhost:3001"]
     ID[Identity]
     PR[Profile]
+    MED[Media]
+    BILL[Billing]
     AI[AI Tutor]
     AN[Analytics]
     H[Health]
@@ -60,22 +63,24 @@ flowchart TB
   PG[(PostgreSQL 16)]
   LLM["LLM سازگار با OpenAI<br/>مثلاً GapGPT / OpenAI"]
   RD[(Redis 7 — آماده‌سازی)]
-  MN[(MinIO — آماده‌سازی)]
+  MN[(MinIO — باکت novis)]
 
   S --> WEB
   P --> WEB
-  WEB -->|"rewrite /api/v1/*"| Backend
+  WEB -->|"JSON همان مبدأ / SSE به API"| Backend
   ID --> PG
   PR --> PG
+  BILL --> PG
   AI --> PG
   AI --> LLM
+  AI --> MED
+  MED --> MN
   AN --> PG
   H --> PG
   Backend -.-> RD
-  Backend -.-> MN
 ```
 
-مرورگر هرگز مستقیم به Postgres یا LLM وصل نمی‌شود. فرانت فقط HTTP JSON (و PDF باینری) می‌زند؛ بازنویسی Next.js درخواست‌های `/api/v1` را به Nest پروکسی می‌کند.
+مرورگر هرگز مستقیم به Postgres یا LLM وصل نمی‌شود. JSON روزمره از طریق بازنویسی Next به Nest می‌رود؛ استریم چت با `fetch` به origin API (`NEXT_PUBLIC_API_STREAM_URL`) می‌زند تا rewrite توکن‌ها را بافر نکند. عکس تکلیف از URL امضاشدهٔ MinIO خوانده می‌شود.
 
 ---
 
@@ -90,13 +95,14 @@ flowchart TB
 | وب | Next.js ۱۶.۳، App Router، `output: standalone` | `frontend/` |
 | UI | React ۱۹، Tailwind ۴، Framer Motion، Lucide | `frontend/src/components` |
 | حالت کلاینت | Zustand (auth store) | `frontend/src/stores/auth-store.ts` |
-| HTTP کلاینت | Axios با interceptor نوسازی توکن | `frontend/src/lib/api/client.ts` |
+| HTTP کلاینت | Axios برای JSON؛ `fetch` + SSE برای پیام چت | `frontend/src/lib/api/client.ts`، `chat.ts` |
 | API | NestJS ۱۱ + Fastify | `backend/src/main.ts` |
 | اعتبارسنجی ورودی | class-validator + ValidationPipe سراسری | whitelist + forbidNonWhitelisted |
 | اعتبارسنجی env | Zod | `backend/src/common/config/env.validation.ts` |
 | مستند API | Swagger / OpenAPI در `/docs` | Bearer JWT |
 | لاگ | Pino (`nestjs-pino`)، redact هدر Authorization | سطح از `LOG_LEVEL` |
 | محدودسازی نرخ | `@nestjs/throttler` ثبت شده (۱۲۰ req / ۶۰s) | **Guard سراسری هنوز وصل نیست** |
+| آپلود فایل | `@fastify/multipart` سقف ۵ MiB؛ jpeg/png/webp | `backend/src/common/http/register-multipart.ts` |
 
 ### ۳.۲ داده و جانبی
 
@@ -105,19 +111,20 @@ flowchart TB
 | PostgreSQL ۱۶ + pgvector | **در حال استفاده** — منبع حقیقت |
 | Prisma ۷ + `@prisma/adapter-pg` | **در حال استفاده** — migration در `backend/prisma/migrations` |
 | Redis ۷ | کانتینر و env آماده؛ **کد اپ هنوز به Redis وصل نیست** |
-| MinIO | باکت `novis` ساخته می‌شود؛ **ماژول Media وجود ندارد** |
-| BullMQ / ioredis | در `package.json` هستند؛ **worker / صف در src نیست** |
+| MinIO | باکت `novis`؛ **MediaModule** با URL امضاشده و آپلود jpeg/png/webp تا ۵ MiB |
+| BullMQ / ioredis | در `package.json` هستند؛ **worker / صف در src نیست** (OCR هم‌زمان در HTTP) |
 | Refresh session | **PostgreSQL** `refresh_sessions` — چرخش jti، خانواده نشست، grace ۱۰ ثانیه؛ Redis هنوز به اپ وصل نیست |
 
 ### ۳.۳ هوش مصنوعی
 
 | جزء | پیاده‌سازی |
 |---|---|
-| قرارداد | `LlmProvider.complete({ messages })` |
-| آداپتر | `OpenAiCompatibleLlmProvider` → `POST {baseUrl}/chat/completions` |
+| قرارداد | `LlmProvider.complete` و `stream` |
+| آداپتر | `OpenAiCompatibleLlmProvider` → `POST {baseUrl}/chat/completions` با `stream: true` |
 | تنظیم | `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_TIMEOUT_MS` |
 | رفتار بدون کلید | خطای دامنه `LLM_UNAVAILABLE` → HTTP ۵۰۳ |
-| استریم | **هنوز نیست** — پاسخ کامل برمی‌گردد |
+| استریم | SSE روی `POST /conversations/:id/messages` با `Accept: text/event-stream` |
+| OCR | `OcrProvider` — Tesseract.js پیش‌فرض محلی؛ Google Vision با `GOOGLE_VISION_API_KEY` |
 | RAG / pgvector | ایمیج آماده است؛ **ایندکس کتاب درسی در DB نیست** — کاتالوگ در فرانت و prompt سیاست دامنه است |
 
 ---
@@ -143,6 +150,8 @@ EDU/
         health/
         identity/
         profile/
+        media/
+        billing/
         ai-tutor/
         analytics/
     prisma/schema.prisma
@@ -155,7 +164,7 @@ EDU/
       components/
       contexts/
       stores/
-      lib/api|auth|chat|dashboard|curriculum
+      lib/api|auth|billing|chat|dashboard|curriculum
     Dockerfile
 ```
 
@@ -169,6 +178,8 @@ EDU/
 | `/home` | `requireAuth` + `requireProfile` | داشبورد دانش‌آموز یا ولی |
 | `/chat` | احراز هویت دانش‌آموز | گفتگوی جدید |
 | `/chat/[conversationId]` | احراز هویت دانش‌آموز | نخ گفتگو |
+| `/billing` | `requireAuth` + `requireProfile` | پلن‌ها، اشتراک، checkout زرین‌پال |
+| `/billing/result` | `requireAuth` | بازگشت از درگاه |
 
 اگر پروفایل کامل نباشد، `AuthGuard` کاربر را به `/profile` می‌فرستد.
 
@@ -189,7 +200,7 @@ flowchart LR
   COMPOSE --> MN[(minio :9000 / :9001)]
 ```
 
-فرانت `NEXT_PUBLIC_API_URL=/api/v1` دارد؛ Axios به همان origin می‌زند و Next به `API_PROXY_TARGET` (پیش‌فرض `http://localhost:3001`) پروکسی می‌کند. CORS روی API برای `http://localhost:3000` و `127.0.0.1:3000` باز است.
+فرانت `NEXT_PUBLIC_API_URL=/api/v1` دارد؛ Axios به همان origin می‌زند و Next به `API_PROXY_TARGET` (پیش‌فرض `http://localhost:3001`) پروکسی می‌کند. استریم چت به `NEXT_PUBLIC_API_STREAM_URL` (پیش‌فرض `http://localhost:3001/api/v1`) می‌رود. CORS روی API برای `http://localhost:3000` و `127.0.0.1:3000` باز است.
 
 ### ۵.۲ استک کامل Docker
 
@@ -233,9 +244,11 @@ modules/<name>/
     <name>.facade.ts            # تنها ورودی بین‌ماژولی
     *.use-case.ts
   domain/                       # قوانین خالص، بدون Nest/Prisma
-  infrastructure/
+    infrastructure/
     persistence/                # interface + Prisma adapter
     llm/                        # فقط ai-tutor
+    ocr/                        # فقط ai-tutor
+    payment/                    # فقط billing
   dto/
   testing/                      # in-memory برای تست واحد
 ```
@@ -244,7 +257,7 @@ modules/<name>/
 
 1. Controller منطق کسب‌وکار ندارد؛ به Facade یا Use Case همان ماژول می‌سپارد.
 2. ماژول دیگر **Repository** را import نمی‌کند؛ فقط **Facade** عمومی.
-3. Provider خارجی پشت Symbol/Interface است (`CONVERSATION_REPOSITORY`, `LLM_PROVIDER`, `PROFILE_REPOSITORY`).
+3. Provider خارجی پشت Symbol/Interface است (`CONVERSATION_REPOSITORY`, `LLM_PROVIDER`, `OCR_PROVIDER`, `OBJECT_STORAGE`, `PAYMENT_GATEWAY`, `PROFILE_REPOSITORY`).
 4. PrismaModule سراسری است، اما Analytics جدول اختصاصی ندارد و از Facadeهای Profile و AI Tutor می‌خواند.
 5. **استثنا:** `IdentityFacade` برای ساخت کاربر و بررسی ایمیل مستقیماً `PrismaService` را صدا می‌زند (ثبت‌نام باید ردیف `students`/`parents` بسازد). پروفایل پس از صدور توکن از `ProfileFacade` خوانده می‌شود.
 
@@ -256,7 +269,7 @@ flowchart TB
   UC --> REPO["Repository interface"]
   REPO --> PRISMA[Prisma adapter]
   PRISMA --> DB[(PostgreSQL)]
-  UC --> EXT[LLM / PDFKit]
+  UC --> EXT[LLM / OCR / MinIO / درگاه پرداخت / PDFKit]
 ```
 
 ---
@@ -274,11 +287,16 @@ flowchart TB
   APP --> H[HealthModule]
   APP --> I[IdentityModule]
   APP --> P[ProfileModule]
+  APP --> M[MediaModule]
+  APP --> B[BillingModule]
   APP --> A[AiTutorModule]
   APP --> N[AnalyticsModule]
 
   I -->|imports ProfileFacade| P
+  B -->|imports ProfileFacade| P
   A -->|imports ProfileFacade| P
+  A -->|imports BillingFacade| B
+  A -->|imports MediaFacade| M
   N -->|imports ProfileFacade| P
   N -->|imports AiTutorFacade| A
 
@@ -286,6 +304,9 @@ flowchart TB
   TOK --> RTS[PrismaRefreshTokenStore]
   RTS --> PG[(PostgreSQL refresh_sessions)]
   A --> LLM[OpenAiCompatibleLlmProvider]
+  A --> OCR[OcrProvider]
+  M --> S3[MinIO S3]
+  B --> PAY[PaymentGateway]
 ```
 
 `IdentityModule` فقط `TokenService` را export می‌کند (برای استفاده‌های بعدی). `AuthGuard` در هر ماژول محافظت‌شده به‌صورت provider محلی ثبت شده و کاربر را از JWT (و در `development`/`test` از UUID خام) بارگذاری می‌کند.
@@ -348,20 +369,21 @@ Facade عمومی (`ProfileFacade`):
 
 ### ۷.۴ AI Tutor
 
-**مسئولیت:** گفتگو، سهمیه روزانه، سیگنال پیشرفت برای Analytics. فقط نقش `student`.
+**مسئولیت:** گفتگو، سهمیه روزانه از پلن، آپلود عکس تکلیف، OCR، استریم SSE. فقط نقش `student`. سیگنال پیشرفت برای Analytics.
 
 | مسیر | عمل |
 |---|---|
 | `GET /conversations` | خلاصه نخ‌ها |
-| `POST /conversations` | شروع؛ اختیاری `firstMessage` (مصرف سهمیه) |
+| `POST /conversations` | شروع؛ اختیاری `firstMessage` (مصرف سهمیه؛ بدون استریم) |
 | `GET /conversations/quota` | `{ date, used, limit, planCode }` روز تهران؛ سقف از پلن زنده |
-| `GET /conversations/:id` | نخ کامل مالک |
-| `POST /conversations/:id/messages` | نوبت user+assistant + افزایش سهمیه |
+| `GET /conversations/:id` | نخ کامل مالک + پیوست‌ها با URL امضاشده (~۱۵ دقیقه) |
+| `POST /conversations/:id/attachments` | یک فایل jpeg/png/webp تا ۵ MiB؛ پاسخ `{ id, mime, sizeBytes, signedUrl }` |
+| `POST /conversations/:id/messages` | نوبت user+assistant؛ JSON یا SSE (`Accept: text/event-stream`)؛ سهمیه بعد از اولین توکن |
 | `DELETE /conversations/:id` | حذف مالک |
 
-سیاست prompt (`prompt-policy.ts`): معلم سقراطی فارسی، مرجع کتاب درسی رسمی، بدون لو دادن جواب نهایی، حداکثر ۲۰ پیام تاریخچه به LLM.
+سیاست prompt (`prompt-policy.ts`): معلم سقراطی فارسی، مرجع کتاب درسی رسمی، بدون لو دادن جواب نهایی، حداکثر ۲۰ پیام تاریخچه به LLM. متن OCR عکس تکلیف به همان نوبت user تزریق می‌شود.
 
-سهمیه: کلید مرکب `(user_id, day)` روی `usage_quotas`؛ روز = تاریخ تقویم `Asia/Tehran` به‌صورت `DATE` UTC. سقف از پلن زندهٔ `BillingFacade` (رایگان ۱۰، پلن دانش‌آموز ۵۰). شمارندهٔ `used` حفظ می‌شود؛ ارتقا همان روز سقف را بالا می‌برد. خطای `DAILY_LIMIT` → ۴۲۹.
+سهمیه: کلید مرکب `(user_id, day)` روی `usage_quotas`؛ روز = تاریخ تقویم `Asia/Tehran` به‌صورت `DATE` UTC. سقف از پلن زندهٔ `BillingFacade` (رایگان ۱۰، پلن دانش‌آموز ۵۰). شمارندهٔ `used` حفظ می‌شود؛ ارتقا همان روز سقف را بالا می‌برد. خطای `DAILY_LIMIT` → ۴۲۹. در استریم، سهمیه بعد از اولین توکن موفق کم می‌شود؛ قطع اتصال پس از توکن، پیام ناقص را ذخیره می‌کند.
 
 سیگنال پیشرفت (بدون جدول جدا):
 
@@ -387,6 +409,36 @@ Facade عمومی (`ProfileFacade`):
 - تقویم و streak بر اساس `Asia/Tehran`
 
 PDF با PDFKit و فونت `NotoNaskhArabic-Regular.ttf` (asset ماژول analytics که nest-cli کپی می‌کند).
+
+### ۷.۶ Billing
+
+**مسئولیت:** پلن B2C دانش‌آموز، checkout، تکمیل پرداخت، اشتراک زنده. سقف سهمیه چت از `BillingFacade.getEntitlement` خوانده می‌شود.
+
+پلن‌ها:
+
+| کد | مبلغ | دوره | سقف روزانه |
+|---|---|---|---|
+| `free` | ۰ | — | ۱۰ |
+| `student_monthly` | ۷۰۰٬۰۰۰ تومان | ۳۰ روز | ۵۰ |
+| `student_yearly` | ۵٬۰۰۰٬۰۰۰ تومان | ۳۶۵ روز | ۵۰ |
+
+| مسیر | احراز | عمل |
+|---|---|---|
+| `GET /billing/plans` | Bearer | فهرست پلن‌های قابل خرید |
+| `POST /billing/checkout` | Bearer | شروع پرداخت؛ ولی می‌تواند `studentId` فرزند لینک‌شده بدهد |
+| `GET /billing/subscription` | Bearer | اشتراک زندهٔ ذینفع |
+| `GET /billing/quota` | Bearer | سقف روزانه از پلن |
+| `POST /billing/sandbox/complete` | Bearer | فقط development/test — تکمیل درگاه جعلی |
+| `GET /billing/callback/zarinpal` | خیر | بازگشت مرورگر؛ verify سپس redirect به `/billing/result` |
+| `POST /billing/webhooks/zarinpal` | خیر | تکمیل idempotent روی `authority` |
+
+`PAYMENT_PROVIDER=fake|zarinpal`. تکمیل پرداخت یک مسیر است: وضعیت `paid` روی همان `authority` تکرارپذیر است.
+
+### ۷.۷ Media
+
+**مسئولیت:** ذخیره شیء روی MinIO؛ AI Tutor مستقیم S3 صدا نمی‌زند.
+
+`MediaFacade`: `putObject`, `getObject`, `getSignedGetUrl` (~۱۵ دقیقه), `deleteObject`. کلاینت داخلی با `MINIO_ENDPOINT` (در Docker: `minio`) و URL مرورگر با `MINIO_PUBLIC_ENDPOINT` (پیش‌فرض `localhost:9000`) و `forcePathStyle: true`. در `test`، `InMemoryObjectStorage`. کلید عکس تکلیف: `homework/{userId}/{conversationId}/{attachmentId}.{ext}`.
 
 ---
 
@@ -469,28 +521,33 @@ flowchart LR
 sequenceDiagram
   participant ST as دانش‌آموز
   participant API as SendMessageUseCase
+  participant OCR as OcrProvider
   participant Q as usage_quotas
   participant LLM as LlmProvider
   participant DB as conversations/messages
 
-  ST->>API: POST .../messages { content }
-  API->>API: assertStudent, طول ≤ 8000
+  ST->>API: POST .../messages SSE { content, attachmentIds? }
+  API->>API: assertStudent, طول ≤ 8000، متن خالی فقط با پیوست
   API->>DB: findByIdForStudent
-  API->>Q: getUsage روز تهران
-  alt used >= 10
+  API->>Q: getUsage روز تهران از سقف BillingFacade
+  alt used >= limit
     API-->>ST: 429 DAILY_LIMIT
   else
-    API->>LLM: system socratic + history
-    LLM-->>API: متن دستیار
-    API->>DB: appendTurn user+assistant
-    API->>Q: ai_questions_used += 1
-    API-->>ST: Conversation کامل
+    opt پیوست
+      API->>OCR: recognize bytes
+      OCR-->>API: ocr_text یا failed
+    end
+    API->>LLM: stream system socratic + history + OCR
+    LLM-->>ST: event token
+    Note over API: سهمیه بعد از اولین توکن
+    API->>DB: appendTurn user+assistant حتی اگر abort بعد از توکن
+    API-->>ST: event done
   end
 ```
 
-ایجاد گفتگو همیشه یک پیام خوش‌آمد دستیار می‌گذارد. اگر `firstMessage` باشد، همان مسیر LLM و سهمیه اجرا می‌شود.
+ایجاد گفتگو همیشه یک پیام خوش‌آمد دستیار می‌گذارد و سهمیه نمی‌خورد. اگر `firstMessage` باشد همان مسیر LLM و سهمیه اجرا می‌شود (JSON، نه SSE) تا ریمونت مسیر فرانت استریم در پرواز را قطع نکند. گفتگوی جدید با عکس: `POST /conversations` بدون متن، بعد آپلود، بعد `POST .../messages`.
 
-Timeout کلاینت چت ۹۰ ثانیه است (بیش از ۲۰ ثانیه پیش‌فرض Axios) چون LLM ممکن است کند باشد.
+Timeout Axios برای JSON چت ۹۰ ثانیه است. استریم با `fetch` به `NEXT_PUBLIC_API_STREAM_URL` (پیش‌فرض منتشرشدهٔ API روی `:3001`) می‌رود تا rewrite نکست توکن را بافر نکند. رویدادها: `ocr` / `token` / `done` / `error`.
 
 ### ۹.۴ گزارش PDF
 
@@ -510,6 +567,8 @@ Timeout کلاینت چت ۹۰ ثانیه است (بیش از ۲۰ ثانیه پ
 | `20260806194900_profile_family` | نام، اعلان‌ها، `students`, `parents`, `parent_student_links` |
 | `20260815080000_ai_tutor` | `conversations`, `messages`, `usage_quotas` |
 | `20260816120000_refresh_sessions` | `refresh_sessions` (jti، family، انقضا، consume) |
+| `20260817090000_billing` | `subscriptions`, `payments` |
+| `20260817100000_message_attachments` | `message_attachments` + enum `OcrStatus` |
 
 Analytics از همین جداول مشتق می‌شود؛ جدول `learning_events` / `weakness_stats` پیشنهادی معماری هنوز ساخته نشده.
 
@@ -525,6 +584,11 @@ erDiagram
   students ||--o{ parent_student_links : "parents"
   students ||--o{ conversations : "owns"
   conversations ||--o{ messages : "thread"
+  conversations ||--o{ message_attachments : "uploads"
+  messages ||--o{ message_attachments : "linked"
+  users ||--o{ subscriptions : "plans"
+  users ||--o{ payments : "payer/beneficiary"
+  subscriptions ||--o{ payments : "optional link"
 
   users {
     uuid id PK
@@ -582,11 +646,45 @@ erDiagram
     timestamp created_at
   }
 
+  message_attachments {
+    uuid id PK
+    uuid conversation_id FK
+    uuid message_id FK
+    text object_key
+    text mime
+    int size_bytes
+    text ocr_text
+    enum ocr_status
+    timestamp created_at
+  }
+
   usage_quotas {
     uuid user_id PK_FK
     date day PK
     int ai_questions_used
     int ai_questions_limit
+  }
+
+  subscriptions {
+    uuid id PK
+    uuid user_id FK
+    text plan_code
+    enum status
+    timestamp starts_at
+    timestamp ends_at
+    text provider
+  }
+
+  payments {
+    uuid id PK
+    uuid payer_user_id FK
+    uuid beneficiary_user_id FK
+    uuid subscription_id FK
+    text plan_code
+    int amount_toman
+    text authority UK
+    text ref_id
+    enum status
   }
 
   refresh_sessions {
@@ -608,18 +706,24 @@ erDiagram
 | `parent_student_links` | unique `(parent_id, student_id)`، ایندکس `student_id` |
 | `conversations` | ایندکس `(student_id, last_message_at)` |
 | `messages` | ایندکس `(conversation_id, created_at)` |
+| `message_attachments` | ایندکس `(conversation_id, message_id)`؛ `message_id` تا ارسال پیام nullable |
 | `usage_quotas` | PK مرکب `(user_id, day)` |
+| `subscriptions` | ایندکس `(user_id, status)` و `(user_id, ends_at)` |
+| `payments` | unique `authority`؛ ایندکس payer / beneficiary |
 | `refresh_sessions` | PK `jti`، ایندکس `user_id` / `family_id` / `expires_at`، FK cascade از `users` |
 
-حذف کاربر به‌صورت cascade همه پوسته نقش، لینک خانواده، گفتگوها، سهمیه و نشست‌های refresh را پاک می‌کند.
+حذف کاربر به‌صورت cascade پوسته نقش، لینک خانواده، گفتگوها، پیوست‌ها، سهمیه، اشتراک، پرداخت و نشست‌های refresh را پاک می‌کند.
 
 ### ۱۰.۴ Enumها
 
 ```
-UserRole:        student | parent | teacher | school_admin | platform_admin
-UserStatus:      active | inactive | suspended | pending
-FamilyRelation:  parent | guardian | other
-MessageRole:     user | assistant | system
+UserRole:            student | parent | teacher | school_admin | platform_admin
+UserStatus:          active | inactive | suspended | pending
+FamilyRelation:      parent | guardian | other
+MessageRole:         user | assistant | system
+OcrStatus:           pending | ok | failed
+SubscriptionStatus:  active | canceled | expired | pending
+PaymentStatus:       pending | paid | failed
 ```
 
 ثبت‌نام فعلی فقط `student`/`parent` و وضعیت `active` می‌سازد. `pending` در اسکیما هست ولی مسیر ثبت‌نام از آن استفاده نمی‌کند.
@@ -630,16 +734,16 @@ MessageRole:     user | assistant | system
 |---|---|
 | Identity | می‌نویسد `users` و `refresh_sessions` (+ ایجاد پوسته student/parent هنگام register) |
 | Profile | `users` (نام/تلفن/اعلان)، `students`, `parents`, `parent_student_links` |
-| AI Tutor | `conversations`, `messages`, `usage_quotas` |
+| Media | هیچ جدول — اشیاء در MinIO؛ متادیتا در `message_attachments` |
+| Billing | `subscriptions`, `payments` |
+| AI Tutor | `conversations`, `messages`, `message_attachments`, `usage_quotas` |
 | Analytics | هیچ — فقط خواندن از طریق Facade |
 | Health | `SELECT 1` |
 
-### ۱۰.۶ Redis و MinIO (طراحی‌شده، استفاده‌نشده در اپ)
+### ۱۰.۶ Redis و MinIO
 
-کلیدهای پیشنهادی سند معماری بک‌اند هنوز پیاده نشده‌اند. امروز:
-
-- Redis: AOF روشن در Compose؛ مناسب آینده برای rate limit / کش. نشست refresh دیگر در Postgres است، نه Redis.
-- MinIO: باکت `novis`؛ مناسب آپلود تکلیف / OCR که در اسکوپ ۱ محصول هنوز API ندارد
+- Redis: AOF روشن در Compose؛ **کد اپ هنوز وصل نیست**. نشست refresh در Postgres است. مناسب آینده برای rate limit / کش.
+- MinIO: باکت `novis`؛ **MediaModule** آپلود jpeg/png/webp تا ۵ MiB و URL امضاشده برای مرورگر. `MINIO_ENDPOINT` برای اتصال API و `MINIO_PUBLIC_ENDPOINT` برای امضای URL مرورگر (هاست داخلی Docker در مرورگر کار نمی‌کند).
 
 ---
 
@@ -653,6 +757,7 @@ flowchart TB
     PROF["/profile"]
     HOME["/home"]
     CHAT["/chat /chat/:id"]
+    BILL["/billing /billing/result"]
   end
 
   subgraph State
@@ -662,10 +767,12 @@ flowchart TB
 
   subgraph APIClient
     AX[Axios api]
+    FT[fetch SSE]
     A1[auth.ts]
     A2[profile.ts]
     A3[chat.ts]
     A4[dashboard.ts]
+    A5[billing.ts]
   end
 
   HOME --> HD[HomeDashboard]
@@ -673,13 +780,16 @@ flowchart TB
   HD --> PH[ParentHome]
   CHAT --> CW[ChatWorkspace]
   PROF --> PW[ProfileWorkspace]
+  BILL --> BW[BillingWorkspace]
 
   Z --> LS
   AX --> LS
   A1 --> AX
   A2 --> AX
   A3 --> AX
+  A3 --> FT
   A4 --> AX
+  A5 --> AX
   Z --> A1
   Z --> A2
 ```
@@ -700,7 +810,7 @@ source: "/api/v1/:path*"
 destination: `${API_PROXY_TARGET}/api/v1/:path*`
 ```
 
-در Docker، `NEXT_PUBLIC_API_URL=/api/v1` و `API_PROXY_TARGET=http://api:3001`. مرورگر همان مبدأ وب را می‌بیند.
+در Docker، `NEXT_PUBLIC_API_URL=/api/v1` و `API_PROXY_TARGET=http://api:3001`. استریم چت از مرورگر به `NEXT_PUBLIC_API_STREAM_URL=http://localhost:3001/api/v1` می‌رود. JSON همان مبدأ وب را می‌بیند.
 
 ---
 
@@ -708,7 +818,7 @@ destination: `${API_PROXY_TARGET}/api/v1/:path*`
 
 پیشوند سراسری: `api/v1` (قابل تنظیم با `API_PREFIX`). استثنا: `health` و `ready`.
 
-سبک: REST JSON. گزارش هفتگی استریم باینری PDF. SSE/WebSocket هنوز نیست.
+سبک: REST JSON، آپلود multipart، گزارش هفتگی PDF باینری، و SSE روی `POST /conversations/:id/messages`.
 
 پاسخ خطای دامنه:
 
@@ -739,7 +849,15 @@ ValidationPipe خطاهای استاندارد Nest (`statusCode`, `message[]`) 
 | GET/POST | `/api/v1/conversations` | Bearer | دانش‌آموز |
 | GET | `/api/v1/conversations/quota` | Bearer | دانش‌آموز |
 | GET/DELETE | `/api/v1/conversations/:id` | Bearer | مالک دانش‌آموز |
-| POST | `/api/v1/conversations/:id/messages` | Bearer | مالک دانش‌آموز |
+| POST | `/api/v1/conversations/:id/attachments` | Bearer | مالک دانش‌آموز |
+| POST | `/api/v1/conversations/:id/messages` | Bearer | مالک دانش‌آموز؛ JSON یا SSE |
+| GET | `/api/v1/billing/plans` | Bearer | دانش‌آموز/ولی |
+| POST | `/api/v1/billing/checkout` | Bearer | دانش‌آموز/ولی |
+| GET | `/api/v1/billing/subscription` | Bearer | دانش‌آموز/ولی |
+| GET | `/api/v1/billing/quota` | Bearer | دانش‌آموز/ولی |
+| POST | `/api/v1/billing/sandbox/complete` | Bearer | فقط development/test |
+| GET | `/api/v1/billing/callback/zarinpal` | خیر | بازگشت درگاه |
+| POST | `/api/v1/billing/webhooks/zarinpal` | خیر | webhook |
 | GET | `/api/v1/dashboard/student` | Bearer | دانش‌آموز |
 | GET | `/api/v1/dashboard/parent/:studentId` | Bearer | ولی لینک‌شده |
 | GET | `/api/v1/reports/weekly/:studentId` | Bearer | دانش‌آموز خودش یا ولی لینک‌شده |
@@ -778,12 +896,14 @@ Swagger: `http://localhost:3001/docs` با `addBearerAuth()`.
 | `PORT` / `API_PREFIX` / `CORS_ORIGIN` | شبکه API |
 | `DATABASE_URL` | Postgres |
 | `REDIS_*` | رزرو |
-| `MINIO_*` | رزرو ذخیره‌سازی |
+| `MINIO_*` / `MINIO_PUBLIC_*` | اتصال API و URL امضاشدهٔ مرورگر |
+| `OCR_PROVIDER` / `GOOGLE_VISION_API_KEY` | Tesseract محلی یا Google Vision |
+| `PAYMENT_PROVIDER` / `ZARINPAL_*` / `API_PUBLIC_URL` / `APP_PUBLIC_URL` | بیلینگ |
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` / TTL | هویت |
 | `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` / `LLM_TIMEOUT_MS` | معلم هوشمند |
 | `LOG_LEVEL` / `NODE_ENV` | عملیات |
 
-فرانت: `NEXT_PUBLIC_API_URL`, `API_PROXY_TARGET`.
+فرانت: `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_API_STREAM_URL`, `API_PROXY_TARGET`.
 
 ---
 
@@ -809,7 +929,9 @@ Jest روی `backend/src/**/*.spec.ts` و e2e با `test/app.e2e-spec.ts`.
 |---|---|
 | Identity/Auth | `auth.guard.spec.ts`، TokenService، refresh store، IdentityFacade.refresh |
 | Profile | policies، invite-code، use-cases، controller، unique error mapper |
-| AI Tutor | prompt-policy، use-cases، controller |
+| AI Tutor | prompt-policy، use-cases (آپلود/OCR/SSE)، controller HTTP |
+| Media | file-rules (جادوی بایت و سقف ۵ MiB) |
+| Billing | plans، checkout، webhook idempotent، sandbox |
 | Analytics | progress-score، build-progress، use-cases، dashboard controller |
 | E2E | سلامت و مسیرهای اصلی اپ |
 
@@ -824,19 +946,19 @@ Jest روی `backend/src/**/*.spec.ts` و e2e با `test/app.e2e-spec.ts`.
 | Modular Monolith + Facade | پیاده شده |
 | PostgreSQL + Prisma | پیاده شده |
 | JWT + refresh | پیاده شده؛ store در Postgres (`refresh_sessions`) |
-| AI Tutor + سهمیه ۱۰/روز | پیاده شده؛ بدون استریم |
+| AI Tutor + سهمیه از پلن | پیاده شده؛ رایگان ۱۰ / پلن دانش‌آموز ۵۰؛ استریم SSE |
 | داشبورد + PDF | پیاده شده از سیگنال چت |
 | Redis session / quota cache | فقط کانتینر |
-| MinIO آپلود | فقط کانتینر |
-| BullMQ گزارش/OCR | وابستگی نصب شده، بدون worker |
-| Billing / ZarinPal | نیست |
+| MinIO آپلود | پیاده شده — MediaModule + پیوست گفتگو |
+| BullMQ گزارش/OCR | وابستگی نصب شده، بدون worker (OCR در همان HTTP) |
+| Billing / ZarinPal | پیاده شده؛ درگاه `fake` در توسعه |
 | OTP SMS / Kavenegar | نیست |
 | RAG + pgvector | ایمیج هست، ایندکس محتوا نیست |
 | OpenAPI مشترک با فرانت | Swagger هست؛ پکیج تایپ مشترک نیست |
 | Event bus دامنه | نیست — فراخوانی همزمان Facade |
 | Throttler روی AI/Auth | ماژول هست، گارد سراسری نیست |
 
-این فاصله‌ها مسیر اسکوپ ۱ باقی‌مانده (پرداخت، OCR، استریم، Redis session) را نشان می‌دهند، نه نقص مدل ماژولار فعلی.
+این فاصله‌ها مسیر اسکوپ ۱ باقی‌مانده (rate limit، CI، بازیابی رمز واقعی، Sentry، Redis session) را نشان می‌دهند، نه نقص مدل ماژولار فعلی.
 
 ---
 
@@ -860,7 +982,7 @@ Jest روی `backend/src/**/*.spec.ts` و e2e با `test/app.e2e-spec.ts`.
 
 1. **یک زبان (TypeScript)** برای وب و API.
 2. **Modular Monolith** با Facade؛ Analytics خواننده خالص است.
-3. **Postgres تنها منبع حقیقت** برای هویت، خانواده، گفتگو و سهمیه.
+3. **Postgres تنها منبع حقیقت** برای هویت، خانواده، گفتگو، پیوست، سهمیه و اشتراک؛ باینری عکس در MinIO.
 4. **امتیاز پیشرفت = تابع مشارکت در معلم هوشمند** تا وقتی آزمون جدا وجود ندارد.
 5. **روز تقویمی تهران** برای سهمیه و نمودار هفتگی.
 6. **LLM پشت interface** تا تعویض base URL/مدل بدون تغییر دامنه ممکن باشد.
@@ -880,9 +1002,13 @@ Jest روی `backend/src/**/*.spec.ts` و e2e با `test/app.e2e-spec.ts`.
 | هویت | `backend/src/modules/identity/application/identity.facade.ts` |
 | توکن و refresh | `backend/src/modules/identity/infrastructure/token.service.ts` |
 | پروفایل عمومی | `backend/src/modules/profile/application/profile.facade.ts` |
-| چت | `backend/src/modules/ai-tutor/application/send-message.use-case.ts` |
+| بیلینگ | `backend/src/modules/billing/application/billing.facade.ts` |
+| رسانه | `backend/src/modules/media/application/media.facade.ts` |
+| چت / SSE / OCR | `backend/src/modules/ai-tutor/application/send-message.use-case.ts` |
+| آپلود تکلیف | `backend/src/modules/ai-tutor/application/upload-attachment.use-case.ts` |
 | مونتاژ پیشرفت | `backend/src/modules/analytics/application/assemble-progress.use-case.ts` |
 | کلاینت HTTP | `frontend/src/lib/api/client.ts` |
+| کلاینت چت SSE | `frontend/src/lib/api/chat.ts` |
 | نشست | `frontend/src/stores/auth-store.ts` |
 | Compose کامل | `docker-compose.yml` |
 

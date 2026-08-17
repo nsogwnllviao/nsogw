@@ -30,6 +30,12 @@ export const envSchema = z
       .union([z.boolean(), z.string()])
       .transform((value) => value === true || value === 'true')
       .default(false),
+    MINIO_PUBLIC_ENDPOINT: z.string().optional(),
+    MINIO_PUBLIC_PORT: z.coerce.number().int().positive().optional(),
+    MINIO_PUBLIC_USE_SSL: z.union([z.boolean(), z.string()]).optional(),
+
+    OCR_PROVIDER: z.enum(['tesseract', 'google-vision', 'fake']).optional(),
+    GOOGLE_VISION_API_KEY: z.string().optional().default(''),
 
     JWT_ACCESS_SECRET: z.string().min(16),
     JWT_REFRESH_SECRET: z.string().min(16),

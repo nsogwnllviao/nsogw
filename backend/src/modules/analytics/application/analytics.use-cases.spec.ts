@@ -18,9 +18,13 @@ import { GetConversationUseCase } from '../../ai-tutor/application/get-conversat
 import { GetDailyUsageUseCase } from '../../ai-tutor/application/get-daily-usage.use-case';
 import { ListConversationsUseCase } from '../../ai-tutor/application/list-conversations.use-case';
 import { SendMessageUseCase } from '../../ai-tutor/application/send-message.use-case';
+import { UploadAttachmentUseCase } from '../../ai-tutor/application/upload-attachment.use-case';
 import { InMemoryConversationRepository } from '../../ai-tutor/testing/in-memory-conversation.repository';
 import { FakeLlmProvider } from '../../ai-tutor/testing/fake-llm.provider';
+import { FakeOcrProvider } from '../../ai-tutor/testing/fake-ocr.provider';
 import { FakeBillingFacade } from '../../billing/testing/fake-billing.facade';
+import { MediaFacade } from '../../media/application/media.facade';
+import { InMemoryObjectStorage } from '../../media/testing/in-memory-object-storage';
 import type { AuthUser } from '../../../common/auth';
 import { AssembleProgressUseCase } from './assemble-progress.use-case';
 import { GetParentDashboardUseCase } from './get-parent-dashboard.use-case';
@@ -72,6 +76,9 @@ describe('Analytics use cases', () => {
     );
     const llm = new FakeLlmProvider();
     const billing = new FakeBillingFacade();
+    const storage = new InMemoryObjectStorage();
+    const media = new MediaFacade(storage);
+    const ocr = new FakeOcrProvider();
     const tutor = new AiTutorFacade(
       new ListConversationsUseCase(conversations),
       new GetConversationUseCase(conversations),
@@ -87,9 +94,13 @@ describe('Analytics use cases', () => {
         llm,
         profileFacade,
         billing as never,
+        media,
+        ocr,
       ),
       new DeleteConversationUseCase(conversations),
       new GetProgressSignalsUseCase(conversations),
+      new UploadAttachmentUseCase(conversations, media),
+      media,
     );
     assemble = new AssembleProgressUseCase(tutor, profileFacade);
     getStudent = new GetStudentDashboardUseCase(assemble);
@@ -132,6 +143,7 @@ describe('Analytics use cases', () => {
           role: 'assistant',
           content: 'سلام',
           createdAt: NOW,
+          attachments: [],
         },
         {
           id: 'm2',
@@ -139,6 +151,7 @@ describe('Analytics use cases', () => {
           role: 'user',
           content: 'دلتا چیست؟',
           createdAt: NOW,
+          attachments: [],
         },
         {
           id: 'm3',
@@ -146,6 +159,7 @@ describe('Analytics use cases', () => {
           role: 'assistant',
           content: 'یک قدم کوچک',
           createdAt: NOW,
+          attachments: [],
         },
       ],
     });
