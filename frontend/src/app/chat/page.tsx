@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
-import { AppHeader } from "@/components/app/AppHeader";
+import { AppShell } from "@/components/app/AppShell";
 import { ChatWorkspace } from "@/components/chat/ChatWorkspace";
 
 export const metadata: Metadata = {
@@ -24,12 +24,11 @@ function ChatLoading() {
 export default function ChatPage() {
   return (
     <AuthGuard requireAuth requireProfile>
-      <div className="mesh-light flex h-dvh min-h-0 flex-col overflow-hidden">
-        <AppHeader />
+      <AppShell variant="workspace">
         <Suspense fallback={<ChatLoading />}>
           <ChatWorkspace />
         </Suspense>
-      </div>
+      </AppShell>
     </AuthGuard>
   );
 }

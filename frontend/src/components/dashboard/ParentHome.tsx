@@ -2,15 +2,16 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   AlertTriangle,
   Bell,
-  BookOpen,
-  CreditCard,
+  Check,
   Download,
   Flame,
   Info,
   MessageCircleQuestion,
+  Sparkles,
   TrendingDown,
   TrendingUp,
   Users,
@@ -27,6 +28,17 @@ import {
 } from "@/lib/dashboard/types";
 import { LineChart, RadarChart } from "./charts";
 import { SubjectComparison } from "./SubjectComparison";
+import {
+  DashboardMessage,
+  DashboardPage,
+  DashboardPanel,
+  DashboardSkeleton,
+  PanelHeader,
+  ScoreRing,
+  StatCard,
+  easeOut,
+  timeGreeting,
+} from "./ui";
 
 function AlertIcon({ severity }: { severity: ParentAlert["severity"] }) {
   if (severity === "urgent") {
@@ -46,6 +58,7 @@ function severityStyles(severity: ParentAlert["severity"]) {
 
 export function ParentHome() {
   const { user } = useAuth();
+  const reduce = useReducedMotion();
   const [data, setData] = useState<ParentDashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [missingChild, setMissingChild] = useState(false);
@@ -92,127 +105,105 @@ export function ParentHome() {
   const firstName = user.profile.fullName.split(" ")[0] ?? user.profile.fullName;
 
   if (loading) {
-    return (
-      <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-10 sm:px-4">
-        <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3">
-          <div
-            className="h-10 w-10 animate-spin rounded-full border-2 border-soft border-t-primary"
-            role="status"
-            aria-label="در حال بارگذاری داشبورد اولیاء"
-          />
-          <p className="text-sm text-muted-fg">در حال آماده‌سازی پیشرفت فرزند…</p>
-        </div>
-      </main>
-    );
+    return <DashboardSkeleton label="در حال آماده‌سازی پیشرفت فرزند…" />;
   }
 
   if (missingChild) {
     return (
-      <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-10 sm:px-4">
-        <div className="rounded-[1.75rem] border border-border bg-surface/90 p-8 text-center shadow-[var(--shadow-lift)]">
-          <p className="font-bold text-foreground">هنوز فرزندی به حساب شما متصل نیست.</p>
-          <p className="mt-2 text-sm leading-7 text-muted-fg">
-            کد دعوت دانش‌آموز را در پروفایل وارد کنید تا پیشرفت او اینجا دیده شود.
-          </p>
-          <Link href="/profile" className="btn-primary mt-6 inline-flex">
+      <DashboardMessage
+        title="هنوز فرزندی به حساب شما متصل نیست."
+        body="کد دعوت دانش‌آموز را در پروفایل وارد کنید تا پیشرفت او اینجا دیده شود."
+        action={
+          <Link href="/profile" className="btn-primary">
             پروفایل و کد دعوت
           </Link>
-        </div>
-      </main>
+        }
+      />
     );
   }
 
   if (error || !data) {
     return (
-      <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-10 sm:px-4">
-        <div className="rounded-[1.75rem] border border-border bg-surface/90 p-8 text-center shadow-[var(--shadow-lift)]">
-          <p className="font-bold text-foreground">{error ?? "داده‌ای یافت نشد."}</p>
-          <button
-            type="button"
-            className="btn-primary mt-6"
-            onClick={() => window.location.reload()}
-          >
+      <DashboardMessage
+        title={error ?? "داده‌ای یافت نشد."}
+        action={
+          <button type="button" className="btn-primary" onClick={() => window.location.reload()}>
             تلاش دوباره
           </button>
-        </div>
-      </main>
+        }
+      />
     );
   }
 
   const childFirst = data.child.fullName.split(" ")[0] ?? data.child.fullName;
   const gradeLabel = GRADES.find((g) => g.value === data.child.grade)?.label;
   const deltaPositive = data.weeklyDelta >= 0;
+  const peerDelta = data.overallScore - data.peerOverallAverage;
 
   return (
-    <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-8 sm:px-4 sm:py-10">
-      <section className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-surface/90 p-6 shadow-[var(--shadow-lift)] sm:p-8">
-        <div
-          className="pointer-events-none absolute -start-16 -top-20 h-48 w-48 rounded-full bg-primary/15 blur-3xl"
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute -bottom-24 -end-10 h-56 w-56 rounded-full bg-accent/15 blur-3xl"
-          aria-hidden
-        />
-
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p className="text-sm font-semibold text-primary-deep">خانه ولی</p>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
-              سلام {firstName}؛ وضعیت {childFirst} اینجاست
-            </h1>
-            <p className="mt-3 max-w-xl text-sm leading-7 text-muted-fg sm:text-base">
-              {gradeLabel ? `${gradeLabel} · ` : ""}
-              پیشرفت، اعلان‌های توجه، گزارش هفتگی و سوالات پایشی از گفتگوهای معلم هوشمند.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Link href="/billing" className="btn-primary w-full sm:w-auto">
-              <CreditCard className="h-4 w-4" aria-hidden />
-              اشتراک فرزند
-            </Link>
-            <Link href="/profile" className="btn-secondary w-full sm:w-auto">
-              <BookOpen className="h-4 w-4" aria-hidden />
-              پروفایل و کد دعوت
-            </Link>
-            <div className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-semibold sm:w-auto">
-              <Users className="h-4 w-4 text-primary-deep" aria-hidden />
-              <span className="font-mono tracking-wider" dir="ltr">
-                {data.child.inviteCode}
-              </span>
+    <DashboardPage>
+      <div className="grid gap-4 lg:gap-6 xl:grid-cols-12">
+        <DashboardPanel className="xl:col-span-7" delay={0}>
+          <div
+            className="pointer-events-none absolute -start-16 -top-20 h-48 w-48 rounded-full bg-primary/15 blur-3xl"
+            aria-hidden
+          />
+          <div
+            className="pointer-events-none absolute -bottom-24 -end-10 h-56 w-56 rounded-full bg-accent/12 blur-3xl"
+            aria-hidden
+          />
+          <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-primary-deep">{timeGreeting()}</p>
+              <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
+                سلام {firstName}
+              </h1>
+              <p className="mt-3 max-w-xl text-sm leading-7 text-muted-fg sm:text-base">
+                وضعیت {childFirst}
+                {gradeLabel ? ` · ${gradeLabel}` : ""} — پیشرفت، اعلان‌ها و گزارش هفتگی از گفتگوهای معلم هوشمند.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                <span className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface/80 px-3 text-sm font-semibold">
+                  <Users className="h-4 w-4 text-primary-deep" aria-hidden />
+                  <span className="font-mono tracking-wider" dir="ltr">
+                    {data.child.inviteCode}
+                  </span>
+                </span>
+              </div>
             </div>
+            <ScoreRing value={data.overallScore} label="نمره کلی" />
           </div>
-        </div>
+        </DashboardPanel>
 
-        <dl className="relative mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-border bg-soft/35 px-4 py-3">
-            <dt className="text-xs font-medium text-muted-fg">نمره کلی فرزند</dt>
-            <dd className="mt-1 flex items-baseline gap-2">
-              <span className="text-2xl font-extrabold text-primary-deep">{data.overallScore}</span>
-              <span className="text-xs text-muted-fg">از ۱۰۰</span>
-            </dd>
-          </div>
-          <div className="rounded-2xl border border-border bg-soft/35 px-4 py-3">
-            <dt className="text-xs font-medium text-muted-fg">نسبت به هم‌پایه</dt>
-            <dd className="mt-1 text-2xl font-extrabold">
-              {data.overallScore >= data.peerOverallAverage ? "+" : ""}
-              {data.overallScore - data.peerOverallAverage}
-              <span className="ms-1 text-xs font-medium text-muted-fg">امتیاز</span>
-            </dd>
-          </div>
-          <div className="rounded-2xl border border-border bg-soft/35 px-4 py-3">
-            <dt className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-fg">
-              <Flame className="h-3.5 w-3.5 text-accent" aria-hidden />
-              روزهای پیاپی
-            </dt>
-            <dd className="mt-1 text-2xl font-extrabold">{data.streakDays}</dd>
-          </div>
-          <div className="rounded-2xl border border-border bg-soft/35 px-4 py-3">
-            <dt className="text-xs font-medium text-muted-fg">سوال این هفته</dt>
-            <dd className="mt-1 flex items-baseline gap-2">
-              <span className="text-2xl font-extrabold">{data.questionsThisWeek}</span>
+        <div className="grid gap-4 sm:grid-cols-3 xl:col-span-5 xl:grid-cols-1">
+          <StatCard
+            delay={0.06}
+            icon={TrendingUp}
+            label="نسبت به هم‌پایه"
+            value={Math.abs(peerDelta)}
+            hint={
+              <span className={peerDelta >= 0 ? "text-primary-deep" : "text-accent"}>
+                {peerDelta >= 0 ? "بالاتر از میانگین" : "پایین‌تر از میانگین"}
+              </span>
+            }
+            suffix={<span className="text-[11px] font-bold text-muted-fg">امتیاز</span>}
+          />
+          <StatCard
+            delay={0.12}
+            icon={Flame}
+            tone="accent"
+            label="روزهای پیاپی"
+            value={data.streakDays}
+            hint="پیوستگی مطالعه فرزند"
+          />
+          <StatCard
+            delay={0.18}
+            icon={Sparkles}
+            label="سوال این هفته"
+            value={data.questionsThisWeek}
+            hint={
               <span
-                className={`inline-flex items-center gap-1 text-xs font-bold ${
+                className={`inline-flex items-center gap-1 font-bold ${
                   deltaPositive ? "text-primary-deep" : "text-accent"
                 }`}
               >
@@ -224,23 +215,24 @@ export function ParentHome() {
                 {deltaPositive ? "+" : ""}
                 {data.weeklyDelta} در ۶ هفته
               </span>
-            </dd>
-          </div>
-        </dl>
-      </section>
+            }
+          />
+        </div>
+      </div>
 
-      <section className="mt-6 rounded-[1.5rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-6">
-        <header className="mb-4">
-          <h2 className="inline-flex items-center gap-2 text-lg font-extrabold">
-            <Bell className="h-5 w-5 text-accent" aria-hidden />
-            اعلان‌های توجه
-          </h2>
-          <p className="mt-1 text-sm text-muted-fg">وقتی پیشرفت نیاز به پیگیری ویژه دارد</p>
-        </header>
+      <DashboardPanel delay={0.14} className="mt-4 lg:mt-6">
+        <PanelHeader
+          icon={Bell}
+          title="اعلان‌های توجه"
+          description="وقتی پیشرفت نیاز به پیگیری ویژه دارد"
+        />
         <ul className="space-y-3">
-          {data.alerts.map((alert) => (
-            <li
+          {data.alerts.map((alert, index) => (
+            <motion.li
               key={alert.id}
+              initial={reduce ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.18 + index * 0.06, ease: easeOut }}
               className={`rounded-2xl border px-4 py-3 ${severityStyles(alert.severity)}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -256,41 +248,46 @@ export function ParentHome() {
                   {getSubjectLabel(alert.subject)}
                 </p>
               ) : null}
-            </li>
+            </motion.li>
           ))}
         </ul>
-      </section>
+      </DashboardPanel>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="rounded-[1.5rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-6">
-          <header className="mb-4">
-            <h2 className="text-lg font-extrabold">نقشه دروس</h2>
-            <p className="mt-1 text-sm text-muted-fg">رادار عملکرد نسبت به میانگین هم‌پایه</p>
-          </header>
-          <RadarChart scores={data.subjectScores} />
-        </section>
+      <div className="mt-4 grid gap-4 lg:mt-6 lg:grid-cols-2 lg:gap-6">
+        <DashboardPanel delay={0.2}>
+          <PanelHeader
+            kicker="عملکرد"
+            title="نقشه دروس"
+            description="رادار عملکرد نسبت به میانگین هم‌پایه"
+          />
+          <RadarChart scores={data.subjectScores} audience="parent" />
+        </DashboardPanel>
 
-        <section className="rounded-[1.5rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-6">
-          <header className="mb-4">
-            <h2 className="text-lg font-extrabold">روند هفتگی</h2>
-            <p className="mt-1 text-sm text-muted-fg">شش هفته اخیر · خطی</p>
-          </header>
-          <LineChart points={data.weeklyTrend} />
-        </section>
+        <DashboardPanel delay={0.26}>
+          <PanelHeader kicker="روند" title="روند هفتگی" description="شش هفته اخیر" />
+          <LineChart points={data.weeklyTrend} audience="parent" />
+        </DashboardPanel>
       </div>
 
-      <SubjectComparison scores={data.subjectScores} audience="parent" />
+      <motion.div
+        className="mt-4 lg:mt-6"
+        initial={reduce ? false : { opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, delay: 0.28, ease: easeOut }}
+      >
+        <SubjectComparison scores={data.subjectScores} audience="parent" />
+      </motion.div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-5">
-        <section className="rounded-[1.5rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-6 lg:col-span-3">
-          <header className="mb-4">
-            <h2 className="text-lg font-extrabold">{data.weeklyReport.weekLabel}</h2>
-            <p className="mt-1 text-sm text-muted-fg">خلاصه عملکرد قابل دانلود</p>
-          </header>
+      <div className="mt-4 grid gap-4 lg:mt-6 lg:grid-cols-5 lg:gap-6">
+        <DashboardPanel delay={0.3} className="lg:col-span-3">
+          <PanelHeader
+            title={data.weeklyReport.weekLabel}
+            description="خلاصه عملکرد قابل دانلود"
+          />
           <p className="text-sm leading-7 text-muted-fg">{data.weeklyReport.summary}</p>
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div>
+            <div className="rounded-2xl border border-primary/20 bg-soft/30 p-4">
               <h3 className="text-sm font-extrabold text-primary-deep">نقاط قوت</h3>
               <ul className="mt-2 space-y-2">
                 {data.weeklyReport.highlights.map((item) => (
@@ -300,7 +297,7 @@ export function ParentHome() {
                 ))}
               </ul>
             </div>
-            <div>
+            <div className="rounded-2xl border border-accent/25 bg-accent/6 p-4">
               <h3 className="text-sm font-extrabold text-accent">تمرکز پیشنهادی</h3>
               <ul className="mt-2 space-y-2">
                 {data.weeklyReport.focusAreas.map((item) => (
@@ -340,16 +337,14 @@ export function ParentHome() {
               {downloadError}
             </p>
           ) : null}
-        </section>
+        </DashboardPanel>
 
-        <section className="rounded-[1.5rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-6 lg:col-span-2">
-          <header className="mb-4">
-            <h2 className="inline-flex items-center gap-2 text-lg font-extrabold">
-              <MessageCircleQuestion className="h-5 w-5 text-primary-deep" aria-hidden />
-              سوالات پایشی
-            </h2>
-            <p className="mt-1 text-sm text-muted-fg">برای گفت‌وگوی کوتاه با {childFirst}</p>
-          </header>
+        <DashboardPanel delay={0.36} className="lg:col-span-2">
+          <PanelHeader
+            icon={MessageCircleQuestion}
+            title="سوالات پایشی"
+            description={`برای گفت‌وگوی کوتاه با ${childFirst}`}
+          />
           <ul className="space-y-3">
             {data.checkInQuestions.map((q, index) => {
               const done = answered[q.id];
@@ -363,7 +358,7 @@ export function ParentHome() {
                   <p className="mt-1 text-xs leading-6 text-muted-fg">{q.hint}</p>
                   <button
                     type="button"
-                    className={`mt-3 inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-bold transition ${
+                    className={`mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-bold transition ${
                       done
                         ? "bg-soft text-primary-deep"
                         : "border border-border bg-surface hover:border-primary/40"
@@ -371,23 +366,30 @@ export function ParentHome() {
                     onClick={() => setAnswered((prev) => ({ ...prev, [q.id]: true }))}
                     aria-pressed={done}
                   >
-                    {done ? "علامت‌گذاری شد" : "پرسیدم"}
+                    {done ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" aria-hidden />
+                        علامت‌گذاری شد
+                      </>
+                    ) : (
+                      "پرسیدم"
+                    )}
                   </button>
                 </li>
               );
             })}
           </ul>
-        </section>
+        </DashboardPanel>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="rounded-[1.5rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-6">
-          <header className="mb-4">
-            <h2 className="text-lg font-extrabold">ضعیف‌ترین مباحث</h2>
-            <p className="mt-1 text-sm text-muted-fg">برای اولویت‌بندی حمایت در خانه</p>
-          </header>
+      <div className="mt-4 grid gap-4 lg:mt-6 lg:grid-cols-2 lg:gap-6">
+        <DashboardPanel delay={0.38}>
+          <PanelHeader
+            title="ضعیف‌ترین مباحث"
+            description="برای اولویت‌بندی حمایت در خانه"
+          />
           <ul className="space-y-3">
-            {data.weakTopics.map((topic) => (
+            {data.weakTopics.map((topic, index) => (
               <li
                 key={topic.id}
                 className="rounded-2xl border border-border bg-soft/25 px-4 py-3"
@@ -399,24 +401,25 @@ export function ParentHome() {
                       {getSubjectLabel(topic.subject)}
                     </p>
                   </div>
-                  <span className="text-sm font-extrabold">{topic.mastery}٪</span>
+                  <span className="text-sm font-extrabold" dir="ltr">
+                    {topic.mastery}٪
+                  </span>
                 </div>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-soft">
-                  <div
+                  <motion.div
                     className="h-full rounded-full bg-gradient-to-l from-accent to-primary"
-                    style={{ width: `${topic.mastery}%` }}
+                    initial={reduce ? false : { width: 0 }}
+                    animate={{ width: `${topic.mastery}%` }}
+                    transition={{ duration: 0.7, delay: 0.42 + index * 0.06, ease: easeOut }}
                   />
                 </div>
               </li>
             ))}
           </ul>
-        </section>
+        </DashboardPanel>
 
-        <section className="rounded-[1.5rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-6">
-          <header className="mb-4">
-            <h2 className="text-lg font-extrabold">فعالیت اخیر</h2>
-            <p className="mt-1 text-sm text-muted-fg">خلاصه یادگیری فرزند</p>
-          </header>
+        <DashboardPanel delay={0.42}>
+          <PanelHeader title="فعالیت اخیر" description="خلاصه یادگیری فرزند" />
           <ul className="divide-y divide-border/70">
             {data.recentActivity.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
@@ -444,13 +447,15 @@ export function ParentHome() {
                       ({getSubjectLabel(topic.subject)})
                     </span>
                   </span>
-                  <span className="shrink-0 font-extrabold text-primary-deep">{topic.mastery}٪</span>
+                  <span className="shrink-0 font-extrabold text-primary-deep" dir="ltr">
+                    {topic.mastery}٪
+                  </span>
                 </li>
               ))}
             </ul>
           </div>
-        </section>
+        </DashboardPanel>
       </div>
-    </main>
+    </DashboardPage>
   );
 }

@@ -151,7 +151,7 @@ export function BillingWorkspace() {
 
   if (loading) {
     return (
-      <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-10 sm:px-4">
+      <div className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-10 sm:px-4">
         <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3">
           <div
             className="h-10 w-10 animate-spin rounded-full border-2 border-soft border-t-primary"
@@ -160,13 +160,13 @@ export function BillingWorkspace() {
           />
           <p className="text-sm text-muted-fg">در حال آماده‌سازی پلن‌ها…</p>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (isParent && children.length === 0) {
     return (
-      <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-10 sm:px-4">
+      <div className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-10 sm:px-4">
         <div className="rounded-[1.75rem] border border-border bg-surface/90 p-8 text-center shadow-[var(--shadow-lift)]">
           <p className="font-bold text-foreground">هنوز فرزندی به حساب شما متصل نیست.</p>
           <p className="mt-2 text-sm leading-7 text-muted-fg">
@@ -176,12 +176,12 @@ export function BillingWorkspace() {
             پروفایل و کد دعوت
           </Link>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-8 sm:px-4 sm:py-10">
+    <div className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-8 sm:px-4 sm:py-10">
       <section className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-surface/90 p-6 shadow-[var(--shadow-lift)] sm:p-8">
         <div
           className="pointer-events-none absolute -start-16 -top-20 h-48 w-48 rounded-full bg-primary/15 blur-3xl"
@@ -291,6 +291,6 @@ export function BillingWorkspace() {
           {fromChat ? "بازگشت به گفتگو" : "بازگشت به خانه"}
         </Link>
       </p>
-    </main>
+    </div>
   );
 }

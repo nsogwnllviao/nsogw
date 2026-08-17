@@ -10,6 +10,7 @@ type SubjectComparisonProps = {
   scores: SubjectScore[];
   /** Parent copy talks about the child; student copy is second-person. */
   audience?: "student" | "parent";
+  className?: string;
 };
 
 function subjectLabel(subject: SubjectId) {
@@ -22,7 +23,11 @@ function deltaCopy(delta: number) {
   return "هم‌سطح میانگین هم‌پایه";
 }
 
-export function SubjectComparison({ scores, audience = "student" }: SubjectComparisonProps) {
+export function SubjectComparison({
+  scores,
+  audience = "student",
+  className = "",
+}: SubjectComparisonProps) {
   const reduceMotion = useReducedMotion();
   const isParent = audience === "parent";
 
@@ -52,7 +57,9 @@ export function SubjectComparison({ scores, audience = "student" }: SubjectCompa
         : "نزدیک به میانگین هم‌پایه‌ات هستی";
 
   return (
-    <section className="relative mt-6 overflow-hidden rounded-[1.5rem] border border-border/80 bg-surface/90 shadow-[var(--shadow-lift)]">
+    <section
+      className={`dash-panel relative overflow-hidden rounded-[1.35rem] border border-border/70 bg-surface/90 shadow-[var(--shadow-lift)] ${className}`}
+    >
       <div
         className="pointer-events-none absolute -start-20 top-0 h-40 w-40 rounded-full bg-primary/10 blur-3xl"
         aria-hidden

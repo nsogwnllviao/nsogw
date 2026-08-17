@@ -477,7 +477,7 @@ export function ProfileWorkspace() {
   const inviteCode = user.profile.inviteCode;
 
   return (
-    <main className="mx-auto w-full max-w-2xl min-w-0 flex-1 px-3 py-8 sm:px-4 sm:py-10">
+    <div className="mx-auto w-full max-w-2xl min-w-0 flex-1 px-3 py-8 sm:px-4 sm:py-10">
       <section className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-surface/90 p-6 shadow-[var(--shadow-lift)] sm:p-8">
         <div
           className="pointer-events-none absolute -start-16 -top-20 h-48 w-48 rounded-full bg-primary/15 blur-3xl"
@@ -520,6 +520,6 @@ export function ProfileWorkspace() {
         ) : null}
         <ProfileEditForm key={user.id} user={user} />
       </div>
-    </main>
+    </div>
   );
 }

@@ -17,7 +17,7 @@ export function BillingResult() {
   const continueLabel = isStudent ? "ادامه گفتگو" : "بازگشت به خانه";
 
   return (
-    <main className="mx-auto flex w-full max-w-xl min-w-0 flex-1 items-center px-3 py-10 sm:px-4">
+    <div className="mx-auto flex w-full max-w-xl min-w-0 flex-1 items-center px-3 py-10 sm:px-4">
       <section className="w-full rounded-[1.75rem] border border-border/80 bg-surface/90 p-8 text-center shadow-[var(--shadow-lift)]">
         <span
           className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl ${
@@ -53,6 +53,6 @@ export function BillingResult() {
           </Link>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

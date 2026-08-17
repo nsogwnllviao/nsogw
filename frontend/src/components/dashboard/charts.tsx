@@ -1,17 +1,23 @@
 "use client";
 
+import { motion, useReducedMotion } from "framer-motion";
 import { SUBJECTS, type SubjectId } from "@/lib/auth/types";
 import type { SubjectScore, WeeklyPoint } from "@/lib/dashboard/types";
+import { easeOut } from "./ui";
 
 function label(subject: SubjectId) {
   return SUBJECTS.find((s) => s.id === subject)?.label ?? subject;
 }
 
+type ChartAudience = "student" | "parent";
+
 type RadarChartProps = {
   scores: SubjectScore[];
+  audience?: ChartAudience;
 };
 
-export function RadarChart({ scores }: RadarChartProps) {
+export function RadarChart({ scores, audience = "student" }: RadarChartProps) {
+  const reduce = useReducedMotion();
   const size = 280;
   const cx = size / 2;
   const cy = size / 2;
@@ -77,18 +83,25 @@ export function RadarChart({ scores }: RadarChartProps) {
             />
           );
         })}
-        <polygon
+        <motion.polygon
           points={peerPoly}
           fill="color-mix(in srgb, var(--color-muted-fg) 14%, transparent)"
           stroke="var(--color-muted-fg)"
           strokeWidth="1.5"
           strokeDasharray="4 3"
+          initial={reduce ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.6, delay: 0.1, ease: easeOut }}
         />
-        <polygon
+        <motion.polygon
           points={studentPoly}
           fill="color-mix(in srgb, var(--color-primary) 22%, transparent)"
           stroke="var(--color-primary)"
           strokeWidth="2.25"
+          initial={reduce ? false : { opacity: 0, scale: 0.86 }}
+          animate={{ opacity: 1, scale: 1 }}
+          style={{ transformOrigin: `${cx}px ${cy}px` }}
+          transition={{ duration: 0.7, delay: 0.18, ease: easeOut }}
         />
         {scores.map((score, index) => {
           const tip = point(index, 118);
@@ -111,7 +124,7 @@ export function RadarChart({ scores }: RadarChartProps) {
       <figcaption className="mt-3 flex flex-wrap items-center justify-center gap-4 text-xs text-muted-fg">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm bg-primary" aria-hidden />
-          عملکرد تو
+          {audience === "parent" ? "عملکرد فرزند" : "عملکرد تو"}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span
@@ -127,9 +140,11 @@ export function RadarChart({ scores }: RadarChartProps) {
 
 type LineChartProps = {
   points: WeeklyPoint[];
+  audience?: ChartAudience;
 };
 
-export function LineChart({ points }: LineChartProps) {
+export function LineChart({ points, audience = "student" }: LineChartProps) {
+  const reduce = useReducedMotion();
   const width = 420;
   const height = 200;
   const padX = 28;
@@ -154,8 +169,12 @@ export function LineChart({ points }: LineChartProps) {
       .join(" ");
   }
 
-  const studentPath = path(points.map((p) => p.score));
+  const scores = points.map((p) => p.score);
+  const studentPath = path(scores);
   const peerPath = path(points.map((p) => p.peerAverage));
+  const first = xy(0, scores[0] ?? min);
+  const last = xy(Math.max(points.length - 1, 0), scores[scores.length - 1] ?? min);
+  const areaPath = `${studentPath} L ${last.x} ${padY + innerH} L ${first.x} ${padY + innerH} Z`;
 
   return (
     <figure className="w-full">
@@ -165,6 +184,12 @@ export function LineChart({ points }: LineChartProps) {
         role="img"
         aria-label="روند هفتگی پیشرفت تحصیلی"
       >
+        <defs>
+          <linearGradient id="scoreArea" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
         {[0, 0.5, 1].map((t) => {
           const y = padY + (1 - t) * innerH;
           return (
@@ -179,19 +204,47 @@ export function LineChart({ points }: LineChartProps) {
             />
           );
         })}
-        <path
+        <motion.path
+          d={areaPath}
+          fill="url(#scoreArea)"
+          initial={reduce ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.7, delay: 0.25, ease: easeOut }}
+        />
+        <motion.path
           d={peerPath}
           fill="none"
           stroke="var(--color-muted-fg)"
           strokeWidth="2"
           strokeDasharray="5 4"
+          initial={reduce ? false : { pathLength: 0, opacity: 0 }}
+          animate={{ pathLength: 1, opacity: 1 }}
+          transition={{ duration: 0.9, ease: easeOut }}
         />
-        <path d={studentPath} fill="none" stroke="var(--color-primary)" strokeWidth="2.75" />
+        <motion.path
+          d={studentPath}
+          fill="none"
+          stroke="var(--color-primary)"
+          strokeWidth="2.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          initial={reduce ? false : { pathLength: 0 }}
+          animate={{ pathLength: 1 }}
+          transition={{ duration: 1, delay: 0.12, ease: easeOut }}
+        />
         {points.map((point, index) => {
           const p = xy(index, point.score);
           return (
             <g key={point.weekLabel}>
-              <circle cx={p.x} cy={p.y} r="4.5" fill="var(--color-primary)" />
+              <motion.circle
+                cx={p.x}
+                cy={p.y}
+                r="4.5"
+                fill="var(--color-primary)"
+                initial={reduce ? false : { scale: 0, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.35, delay: 0.35 + index * 0.06, ease: easeOut }}
+              />
               <text
                 x={p.x}
                 y={height - 6}
@@ -205,9 +258,8 @@ export function LineChart({ points }: LineChartProps) {
         })}
       </svg>
       <figcaption className="mt-2 text-center text-xs text-muted-fg">
-        خط ممتد: تو · خط‌چین: میانگین هم‌پایه (ناشناس)
+        خط ممتد: {audience === "parent" ? "فرزند" : "تو"} · خط‌چین: میانگین هم‌پایه (ناشناس)
       </figcaption>
     </figure>
   );
 }
-

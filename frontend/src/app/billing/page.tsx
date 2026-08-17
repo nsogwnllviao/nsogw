@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
-import { AppHeader } from "@/components/app/AppHeader";
+import { AppShell } from "@/components/app/AppShell";
 import { BillingWorkspace } from "@/components/billing/BillingWorkspace";
 
 export const metadata: Metadata = {
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 function BillingLoading() {
   return (
-    <div className="flex flex-1 items-center justify-center">
+    <div className="flex flex-1 items-center justify-center py-16">
       <div
         className="h-10 w-10 animate-spin rounded-full border-2 border-soft border-t-primary"
         role="status"
@@ -24,12 +24,11 @@ function BillingLoading() {
 export default function BillingPage() {
   return (
     <AuthGuard requireAuth requireProfile>
-      <div className="mesh-light flex min-h-full flex-1 flex-col">
-        <AppHeader />
+      <AppShell>
         <Suspense fallback={<BillingLoading />}>
           <BillingWorkspace />
         </Suspense>
-      </div>
+      </AppShell>
     </AuthGuard>
   );
 }
