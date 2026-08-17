@@ -73,7 +73,12 @@ export async function getDailyUsage(): Promise<DailyUsage> {
   requireSession();
   try {
     const { data } = await api.get<DailyUsage>("/conversations/quota");
-    return data;
+    return {
+      date: data.date,
+      used: data.used,
+      limit: data.limit,
+      planCode: data.planCode ?? "free",
+    };
   } catch (error) {
     throw toChatError(error, "دریافت سهمیه روزانه ناموفق بود.");
   }

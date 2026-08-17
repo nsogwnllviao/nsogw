@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { History, AlertCircle } from "lucide-react";
+import { History } from "lucide-react";
 import { SUBJECTS, getSubjectsForGrade, type SubjectId } from "@/lib/auth/types";
 import { useAuth } from "@/contexts/auth-context";
 import {
@@ -15,11 +15,13 @@ import {
 } from "@/lib/api/chat";
 import {
   ChatError,
+  type ChatErrorCode,
   type Conversation,
   type ConversationSummary,
   type DailyUsage,
 } from "@/lib/chat/types";
 import { ChatComposer } from "./ChatComposer";
+import { ChatQuotaBanner } from "./ChatQuotaBanner";
 import { ChatSidebar } from "./ChatSidebar";
 import { ChatThread } from "./ChatThread";
 import { NewChatPanel } from "./NewChatPanel";
@@ -47,6 +49,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   const [pending, setPending] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<ChatErrorCode | null>(null);
 
   const chatSubjects = useMemo((): SubjectId[] => {
     if (user?.profile.subjects.length) return user.profile.subjects;
@@ -71,6 +74,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof ChatError ? err.message : "بارگذاری تاریخچه ناموفق بود.");
+          setErrorCode(err instanceof ChatError ? err.code : null);
         }
       } finally {
         if (!cancelled) setLoadingList(false);
@@ -105,12 +109,14 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       try {
         setLoadingThread(true);
         setError(null);
+        setErrorCode(null);
         const next = await getConversation(conversationId);
         if (!cancelled) setConversation(next);
       } catch (err) {
         if (!cancelled) {
           setConversation(null);
           setError(err instanceof ChatError ? err.message : "گفتگو پیدا نشد.");
+          setErrorCode(err instanceof ChatError ? err.code : null);
           router.replace("/chat");
         }
       } finally {
@@ -127,6 +133,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
 
   async function handleStart(firstMessage: string) {
     setError(null);
+    setErrorCode(null);
     setPending(true);
     try {
       const created = await createConversation({ subject, firstMessage });
@@ -135,7 +142,13 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       setSidebarOpen(false);
       router.push(`/chat/${created.id}`);
     } catch (err) {
-      setError(err instanceof ChatError ? err.message : "شروع گفتگو ناموفق بود.");
+      if (err instanceof ChatError) {
+        setError(err.message);
+        setErrorCode(err.code);
+        if (err.code === "DAILY_LIMIT") await refreshMeta();
+      } else {
+        setError("شروع گفتگو ناموفق بود.");
+      }
     } finally {
       setPending(false);
     }
@@ -144,6 +157,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   async function handleSend(content: string) {
     if (!conversation) return;
     setError(null);
+    setErrorCode(null);
     setPending(true);
 
     const optimisticUser = {
@@ -166,7 +180,13 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       await refreshMeta();
     } catch (err) {
       setConversation(conversation);
-      setError(err instanceof ChatError ? err.message : "ارسال پیام ناموفق بود.");
+      if (err instanceof ChatError) {
+        setError(err.message);
+        setErrorCode(err.code);
+        if (err.code === "DAILY_LIMIT") await refreshMeta();
+      } else {
+        setError("ارسال پیام ناموفق بود.");
+      }
     } finally {
       setPending(false);
     }
@@ -174,6 +194,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
 
   async function handleDelete(id: string) {
     setError(null);
+    setErrorCode(null);
     try {
       await deleteConversation(id);
       await refreshMeta();
@@ -183,6 +204,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       }
     } catch (err) {
       setError(err instanceof ChatError ? err.message : "حذف گفتگو ناموفق بود.");
+      setErrorCode(err instanceof ChatError ? err.code : null);
     }
   }
 
@@ -206,14 +228,8 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
           </p>
         </div>
 
-        {error ? (
-          <div
-            className="mx-4 mt-3 flex items-start gap-2 rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm text-foreground sm:mx-6"
-            role="alert"
-          >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
-            <p>{error}</p>
-          </div>
+        {error || limitReached ? (
+          <ChatQuotaBanner usage={usage} error={error} errorCode={errorCode} />
         ) : null}
 
         {conversationId && loadingThread ? (
@@ -265,6 +281,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
           setSidebarOpen(false);
           setConversation(null);
           setError(null);
+          setErrorCode(null);
           router.push("/chat");
         }}
         onDelete={(id) => void handleDelete(id)}

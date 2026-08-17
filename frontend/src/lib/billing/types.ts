@@ -1,0 +1,71 @@
+export type PlanInterval = "monthly" | "yearly";
+
+export type BillingPlan = {
+  code: string;
+  nameFa: string;
+  interval: PlanInterval | null;
+  amountToman: number;
+  periodDays: number;
+  dailyQuestionLimit: number;
+};
+
+export type EntitlementStatus = "free" | "active" | "expired";
+
+export type BillingSubscription = {
+  beneficiaryUserId: string;
+  planCode: string;
+  status: EntitlementStatus;
+  startsAt: string | null;
+  endsAt: string | null;
+  dailyQuestionLimit: number;
+  provider: string | null;
+};
+
+export type CheckoutResult = {
+  paymentId: string;
+  authority: string;
+  paymentUrl: string;
+  amountToman: number;
+  planCode: string;
+  provider: string;
+};
+
+export type PaymentComplete = {
+  ok: boolean;
+  alreadyProcessed: boolean;
+  status: "paid" | "failed";
+  paymentId: string;
+  planCode: string;
+  subscription: BillingSubscription | null;
+};
+
+export class BillingError extends Error {
+  code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "BillingError";
+    this.code = code;
+  }
+}
+
+export const PAID_DAILY_QUESTION_LIMIT = 50;
+
+export function formatToman(amount: number): string {
+  return `${new Intl.NumberFormat("fa-IR").format(amount)} تومان`;
+}
+
+export function formatFaDate(iso: string | null): string | null {
+  if (!iso) return null;
+  return new Intl.DateTimeFormat("fa-IR", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(new Date(iso));
+}
+
+export function intervalLabel(interval: PlanInterval | null): string {
+  if (interval === "yearly") return "سالانه";
+  if (interval === "monthly") return "ماهانه";
+  return "";
+}

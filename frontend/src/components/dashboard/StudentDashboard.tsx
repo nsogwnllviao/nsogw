@@ -126,10 +126,14 @@ export function StudentDashboard() {
               پیشرفت دروس، نقاط ضعف، و مقایسه ناشناس با هم‌پایه‌ها از گفتگوهای معلم هوشمند.
             </p>
           </div>
-          <div className="flex flex-wrap gap-3 sm:flex-nowrap">
+          <div className="flex flex-wrap gap-3">
             <Link href="/chat" className="btn-primary w-full sm:w-auto">
               <MessageCircle className="h-4 w-4" aria-hidden />
               ادامه با معلم هوشمند
+            </Link>
+            <Link href="/billing" className="btn-secondary w-full sm:w-auto">
+              <Sparkles className="h-4 w-4" aria-hidden />
+              اشتراک
             </Link>
             <Link href="/profile" className="btn-secondary w-full sm:w-auto">
               <BookOpen className="h-4 w-4" aria-hidden />

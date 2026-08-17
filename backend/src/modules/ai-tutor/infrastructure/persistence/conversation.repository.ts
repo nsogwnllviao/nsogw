@@ -37,6 +37,14 @@ export type DailyUsageRecord = {
   date: string;
   used: number;
   limit: number;
+  planCode?: string;
+};
+
+export type QuotaConsumeInput = {
+  userId: string;
+  day: Date;
+  limit: number;
+  canUpgrade?: boolean;
 };
 
 export type NewMessageInput = {
@@ -54,7 +62,7 @@ export type CreateConversationRecord = {
   createdAt: Date;
   lastMessageAt: Date;
   messages: NewMessageInput[];
-  quota?: { userId: string; day: Date; limit: number };
+  quota?: QuotaConsumeInput;
 };
 
 export type AppendTurnRecord = {
@@ -62,7 +70,7 @@ export type AppendTurnRecord = {
   title?: string;
   lastMessageAt: Date;
   messages: NewMessageInput[];
-  quota: { userId: string; day: Date; limit: number };
+  quota: QuotaConsumeInput;
 };
 
 export type ProgressConversationRecord = {
@@ -110,11 +118,21 @@ export function emptyUsage(
   return { date: dateToDayKey(day), used: 0, limit };
 }
 
-export function assertQuotaAvailable(usage: DailyUsageRecord): void {
+export function dailyLimitMessage(limit: number, canUpgrade = false): string {
+  if (canUpgrade) {
+    return `سهمیه رایگان امروز تمام شد (${limit} سوال). با ارتقا به پلن دانش‌آموز می‌توانید همان روز ادامه دهید.`;
+  }
+  return `سهمیه امروز تمام شد (${limit} سوال). فردا دوباره تلاش کنید.`;
+}
+
+export function assertQuotaAvailable(
+  usage: DailyUsageRecord,
+  canUpgrade = false,
+): void {
   if (usage.used >= usage.limit) {
     throw new AiTutorDomainError(
       'DAILY_LIMIT',
-      `سهمیه امروز تمام شد (${usage.limit} سوال). فردا دوباره تلاش کنید.`,
+      dailyLimitMessage(usage.limit, canUpgrade),
     );
   }
 }

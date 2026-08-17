@@ -32,7 +32,12 @@ export type DailyUsage = {
   date: string;
   used: number;
   limit: number;
+  planCode: string;
 };
+
+export function isFreeQuota(usage: DailyUsage | null): boolean {
+  return !usage || usage.planCode === "free";
+}
 
 export type CreateConversationInput = {
   subject: SubjectId;

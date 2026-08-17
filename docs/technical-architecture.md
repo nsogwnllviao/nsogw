@@ -354,14 +354,14 @@ Facade عمومی (`ProfileFacade`):
 |---|---|
 | `GET /conversations` | خلاصه نخ‌ها |
 | `POST /conversations` | شروع؛ اختیاری `firstMessage` (مصرف سهمیه) |
-| `GET /conversations/quota` | `{ date, used, limit }` روز تهران |
+| `GET /conversations/quota` | `{ date, used, limit, planCode }` روز تهران؛ سقف از پلن زنده |
 | `GET /conversations/:id` | نخ کامل مالک |
 | `POST /conversations/:id/messages` | نوبت user+assistant + افزایش سهمیه |
 | `DELETE /conversations/:id` | حذف مالک |
 
 سیاست prompt (`prompt-policy.ts`): معلم سقراطی فارسی، مرجع کتاب درسی رسمی، بدون لو دادن جواب نهایی، حداکثر ۲۰ پیام تاریخچه به LLM.
 
-سهمیه: کلید مرکب `(user_id, day)` روی `usage_quotas`؛ روز = تاریخ تقویم `Asia/Tehran` به‌صورت `DATE` UTC. سقف رایگان `FREE_DAILY_QUESTION_LIMIT = 10`. خطای `DAILY_LIMIT` → ۴۲۹.
+سهمیه: کلید مرکب `(user_id, day)` روی `usage_quotas`؛ روز = تاریخ تقویم `Asia/Tehran` به‌صورت `DATE` UTC. سقف از پلن زندهٔ `BillingFacade` (رایگان ۱۰، پلن دانش‌آموز ۵۰). شمارندهٔ `used` حفظ می‌شود؛ ارتقا همان روز سقف را بالا می‌برد. خطای `DAILY_LIMIT` → ۴۲۹.
 
 سیگنال پیشرفت (بدون جدول جدا):
 

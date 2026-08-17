@@ -185,7 +185,9 @@ describe('BillingController (http)', () => {
     const checkoutBody = JSON.parse(checkout.payload) as {
       authority: string;
       paymentId: string;
+      provider: string;
     };
+    expect(checkoutBody.provider).toBe('fake');
 
     const first = await app.inject({
       method: 'POST',

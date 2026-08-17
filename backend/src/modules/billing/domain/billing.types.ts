@@ -21,6 +21,7 @@ export type CheckoutResult = {
   paymentUrl: string;
   amountToman: number;
   planCode: string;
+  provider: string;
 };
 
 export type CompletePaymentInput = {

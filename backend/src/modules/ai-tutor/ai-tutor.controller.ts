@@ -64,8 +64,14 @@ export class AiTutorController {
   @Get('quota')
   @ApiOperation({ summary: 'Get the current student daily AI question quota' })
   @ApiOkResponse({ type: DailyUsageResponseDto })
-  quota(@CurrentUser() user: AuthUser) {
-    return this.tutor.quota(user);
+  async quota(@CurrentUser() user: AuthUser) {
+    const usage = await this.tutor.quota(user);
+    return {
+      date: usage.date,
+      used: usage.used,
+      limit: usage.limit,
+      planCode: usage.planCode ?? 'free',
+    };
   }
 
   @Get(':id')

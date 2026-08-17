@@ -186,7 +186,11 @@ describe('AiTutorController (http)', () => {
       url: '/conversations/quota',
       headers: { authorization: STUDENT_HEADER },
     });
-    expect(JSON.parse(quota.payload)).toMatchObject({ used: 1, limit: 10 });
+    expect(JSON.parse(quota.payload)).toMatchObject({
+      used: 1,
+      limit: 10,
+      planCode: 'free',
+    });
 
     const loaded = await app.inject({
       method: 'GET',

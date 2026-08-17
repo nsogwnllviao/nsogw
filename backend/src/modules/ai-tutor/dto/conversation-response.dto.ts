@@ -66,4 +66,7 @@ export class DailyUsageResponseDto {
 
   @ApiProperty()
   limit!: number;
+
+  @ApiProperty({ example: 'free' })
+  planCode!: string;
 }

@@ -4,6 +4,7 @@ import { AiTutorDomainError } from '../../domain/ai-tutor.errors';
 import { dateToDayKey } from '../../domain/quota-day';
 import { previewFromMessages } from '../../domain/welcome-message';
 import {
+  dailyLimitMessage,
   emptyUsage,
   type AppendTurnRecord,
   type ChatMessageRecord,
@@ -15,6 +16,7 @@ import {
   type MessageRole,
   type ProgressConversationRecord,
   type QuestionEventRecord,
+  type QuotaConsumeInput,
 } from './conversation.repository';
 
 type MessageRow = {
@@ -219,7 +221,7 @@ export class PrismaConversationRepository implements ConversationRepository {
 
   private async consumeQuota(
     tx: Pick<PrismaService, 'usageQuota'>,
-    quota: { userId: string; day: Date; limit: number },
+    quota: QuotaConsumeInput,
   ): Promise<void> {
     const existing = await tx.usageQuota.findUnique({
       where: { userId_day: { userId: quota.userId, day: quota.day } },
@@ -229,7 +231,7 @@ export class PrismaConversationRepository implements ConversationRepository {
     if (used >= limit) {
       throw new AiTutorDomainError(
         'DAILY_LIMIT',
-        `سهمیه امروز تمام شد (${limit} سوال). فردا دوباره تلاش کنید.`,
+        dailyLimitMessage(limit, quota.canUpgrade),
       );
     }
 

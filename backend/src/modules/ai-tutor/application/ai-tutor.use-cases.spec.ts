@@ -143,6 +143,7 @@ describe('AI Tutor use cases', () => {
     const usage = await getDailyUsage.execute(studentAuth());
     expect(usage.used).toBe(1);
     expect(usage.limit).toBe(FREE_DAILY_QUESTION_LIMIT);
+    expect(usage.planCode).toBe('free');
     expect(usage.date).toBe(tehranDayKey());
   });
 
@@ -196,12 +197,19 @@ describe('AI Tutor use cases', () => {
       limit: FREE_DAILY_QUESTION_LIMIT,
     });
 
-    await expect(
-      sendMessage.execute(studentAuth(), {
+    try {
+      await sendMessage.execute(studentAuth(), {
         conversationId: created.id,
         content: 'یک سوال دیگر',
-      }),
-    ).rejects.toMatchObject({ code: 'DAILY_LIMIT' });
+      });
+      throw new Error('expected DAILY_LIMIT');
+    } catch (error) {
+      expect(error).toMatchObject({ code: 'DAILY_LIMIT' });
+      expect(error).toBeInstanceOf(Error);
+      if (error instanceof Error) {
+        expect(error.message).toContain('ارتقا');
+      }
+    }
     expect(llm.calls).toHaveLength(0);
   });
 
@@ -215,6 +223,12 @@ describe('AI Tutor use cases', () => {
       limit: FREE_DAILY_QUESTION_LIMIT,
     });
     billing.dailyLimit = 50;
+    billing.entitlement = {
+      ...billing.entitlement,
+      planCode: 'student_monthly',
+      status: 'active',
+      dailyQuestionLimit: 50,
+    };
     llm.replies = ['یک قدم دیگر بردار.'];
 
     const replied = await sendMessage.execute(studentAuth(), {
@@ -225,6 +239,40 @@ describe('AI Tutor use cases', () => {
     const usage = await getDailyUsage.execute(studentAuth());
     expect(usage.used).toBe(FREE_DAILY_QUESTION_LIMIT + 1);
     expect(usage.limit).toBe(50);
+    expect(usage.planCode).toBe('student_monthly');
+  });
+
+  it('does not invite upgrade when a paid plan hits its daily limit', async () => {
+    const created = await createConversation.execute(studentAuth(), {
+      subject: 'math',
+    });
+    billing.dailyLimit = 50;
+    billing.entitlement = {
+      ...billing.entitlement,
+      planCode: 'student_monthly',
+      status: 'active',
+      dailyQuestionLimit: 50,
+    };
+    conversations.seedUsage(STUDENT_ID, {
+      date: tehranDayKey(),
+      used: 50,
+      limit: 50,
+    });
+
+    try {
+      await sendMessage.execute(studentAuth(), {
+        conversationId: created.id,
+        content: 'یک سوال دیگر',
+      });
+      throw new Error('expected DAILY_LIMIT');
+    } catch (error) {
+      expect(error).toMatchObject({ code: 'DAILY_LIMIT' });
+      expect(error).toBeInstanceOf(Error);
+      if (error instanceof Error) {
+        expect(error.message).toContain('فردا');
+        expect(error.message).not.toContain('ارتقا');
+      }
+    }
   });
 
   it('surfaces LLM unavailability without consuming quota', async () => {

@@ -35,6 +35,9 @@ export class CheckoutResponseDto {
 
   @ApiProperty()
   planCode!: string;
+
+  @ApiProperty({ example: 'fake' })
+  provider!: string;
 }
 
 export class SubscriptionResponseDto {

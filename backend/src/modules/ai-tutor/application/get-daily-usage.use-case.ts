@@ -23,7 +23,12 @@ export class GetDailyUsageUseCase {
       authUser.id,
       tehranDayDate(),
     );
-    const limit = await this.billing.getDailyQuestionLimit(authUser.id);
-    return { ...usage, limit };
+    const entitlement = await this.billing.getEntitlement(authUser.id);
+    return {
+      date: usage.date,
+      used: usage.used,
+      limit: entitlement.dailyQuestionLimit,
+      planCode: entitlement.status === 'active' ? entitlement.planCode : 'free',
+    };
   }
 }

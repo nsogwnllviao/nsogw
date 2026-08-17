@@ -23,6 +23,7 @@ import {
   assertQuotaAvailable,
   type ConversationRecord,
   type ConversationRepository,
+  type QuotaConsumeInput,
 } from '../infrastructure/persistence/conversation.repository';
 import { newId, toMessageInput } from './ids';
 import { assertStudent } from './student-access';
@@ -64,15 +65,17 @@ export class CreateConversationUseCase {
     );
     const messages = [welcome];
     let title = defaultConversationTitle(input.subject);
-    let quota: { userId: string; day: Date; limit: number } | undefined;
+    let quota: QuotaConsumeInput | undefined;
 
     if (first) {
       const usage = await this.conversations.getUsage(
         authUser.id,
         tehranDayDate(now),
       );
-      const limit = await this.billing.getDailyQuestionLimit(authUser.id);
-      assertQuotaAvailable({ ...usage, limit });
+      const entitlement = await this.billing.getEntitlement(authUser.id);
+      const canUpgrade = entitlement.status !== 'active';
+      const limit = entitlement.dailyQuestionLimit;
+      assertQuotaAvailable({ ...usage, limit }, canUpgrade);
 
       const userMessage = toMessageInput('user', first, new Date());
       const assistantContent = await this.llm.complete({
@@ -99,6 +102,7 @@ export class CreateConversationUseCase {
         userId: authUser.id,
         day: tehranDayDate(now),
         limit,
+        canUpgrade,
       };
     }
 

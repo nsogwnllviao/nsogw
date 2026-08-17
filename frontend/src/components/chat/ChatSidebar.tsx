@@ -79,7 +79,15 @@ export function ChatSidebar({
           </button>
           {usage ? (
             <p className="mt-2 text-center text-xs text-muted-fg">
-              امروز {usage.used} از {usage.limit} سوال رایگان
+              امروز {usage.used} از {usage.limit} سوال
+              {usage.planCode === "free" ? (
+                <>
+                  {" · "}
+                  <Link href="/billing?from=chat" className="font-semibold text-primary-deep hover:underline">
+                    ارتقا
+                  </Link>
+                </>
+              ) : null}
             </p>
           ) : null}
         </div>

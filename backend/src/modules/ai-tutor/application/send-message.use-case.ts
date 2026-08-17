@@ -62,8 +62,10 @@ export class SendMessageUseCase {
       authUser.id,
       tehranDayDate(now),
     );
-    const limit = await this.billing.getDailyQuestionLimit(authUser.id);
-    assertQuotaAvailable({ ...usage, limit });
+    const entitlement = await this.billing.getEntitlement(authUser.id);
+    const canUpgrade = entitlement.status !== 'active';
+    const limit = entitlement.dailyQuestionLimit;
+    assertQuotaAvailable({ ...usage, limit }, canUpgrade);
 
     const profile = await this.profiles.getProfile(authUser);
     const assistantContent = await this.llm.complete({
@@ -107,6 +109,7 @@ export class SendMessageUseCase {
         userId: authUser.id,
         day: tehranDayDate(now),
         limit,
+        canUpgrade,
       },
     });
   }

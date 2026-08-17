@@ -3,6 +3,7 @@ import { AiTutorDomainError } from '../domain/ai-tutor.errors';
 import { dateToDayKey } from '../domain/quota-day';
 import { previewFromMessages } from '../domain/welcome-message';
 import {
+  dailyLimitMessage,
   emptyUsage,
   type AppendTurnRecord,
   type ConversationRecord,
@@ -12,6 +13,7 @@ import {
   type DailyUsageRecord,
   type ProgressConversationRecord,
   type QuestionEventRecord,
+  type QuotaConsumeInput,
 } from '../infrastructure/persistence/conversation.repository';
 
 function cloneConversation(row: ConversationRecord): ConversationRecord {
@@ -158,11 +160,7 @@ export class InMemoryConversationRepository implements ConversationRepository {
     return current ? { ...current } : emptyUsage(day);
   }
 
-  private consumeQuota(quota: {
-    userId: string;
-    day: Date;
-    limit: number;
-  }): void {
+  private consumeQuota(quota: QuotaConsumeInput): void {
     const date = dateToDayKey(quota.day);
     const key = this.usageKey(quota.userId, date);
     const current = this.usage.get(key) ?? {
@@ -174,7 +172,7 @@ export class InMemoryConversationRepository implements ConversationRepository {
     if (current.used >= current.limit) {
       throw new AiTutorDomainError(
         'DAILY_LIMIT',
-        `سهمیه امروز تمام شد (${current.limit} سوال). فردا دوباره تلاش کنید.`,
+        dailyLimitMessage(current.limit, quota.canUpgrade),
       );
     }
     this.usage.set(key, { ...current, used: current.used + 1 });

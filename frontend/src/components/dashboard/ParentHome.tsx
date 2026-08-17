@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   Bell,
   BookOpen,
+  CreditCard,
   Download,
   Flame,
   Info,
@@ -166,7 +167,11 @@ export function ParentHome() {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Link href="/profile" className="btn-primary w-full sm:w-auto">
+            <Link href="/billing" className="btn-primary w-full sm:w-auto">
+              <CreditCard className="h-4 w-4" aria-hidden />
+              اشتراک فرزند
+            </Link>
+            <Link href="/profile" className="btn-secondary w-full sm:w-auto">
               <BookOpen className="h-4 w-4" aria-hidden />
               پروفایل و کد دعوت
             </Link>

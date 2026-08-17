@@ -145,6 +145,7 @@ describe('Billing use cases', () => {
       planCode: 'student_monthly',
     });
     expect(checkout.amountToman).toBe(700_000);
+    expect(checkout.provider).toBe('fake');
     expect(checkout.authority.startsWith('fake:')).toBe(true);
 
     const paid = await facade.completeSandbox(studentAuth(), {
