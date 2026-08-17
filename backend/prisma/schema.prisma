@@ -53,10 +53,13 @@ model User {
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
-  student          Student?
-  parent           Parent?
-  usageQuotas      UsageQuota[]
-  refreshSessions  RefreshSession[]
+  student               Student?
+  parent                Parent?
+  usageQuotas           UsageQuota[]
+  refreshSessions       RefreshSession[]
+  subscriptions         Subscription[]
+  paymentsAsPayer       Payment[]       @relation("PaymentPayer")
+  paymentsAsBeneficiary Payment[]       @relation("PaymentBeneficiary")
 
   @@map("users")
 }
@@ -150,6 +153,62 @@ model UsageQuota {
 
   @@id([userId, day])
   @@map("usage_quotas")
+}
+
+enum SubscriptionStatus {
+  active
+  canceled
+  expired
+  pending
+}
+
+enum PaymentStatus {
+  pending
+  paid
+  failed
+}
+
+model Subscription {
+  id        String             @id @default(uuid()) @db.Uuid
+  userId    String             @map("user_id") @db.Uuid
+  planCode  String             @map("plan_code")
+  status    SubscriptionStatus
+  startsAt  DateTime           @map("starts_at")
+  endsAt    DateTime           @map("ends_at")
+  provider  String
+  createdAt DateTime           @default(now()) @map("created_at")
+  updatedAt DateTime           @updatedAt @map("updated_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments Payment[]
+
+  @@index([userId, status])
+  @@index([userId, endsAt])
+  @@map("subscriptions")
+}
+
+model Payment {
+  id                String        @id @default(uuid()) @db.Uuid
+  payerUserId       String        @map("payer_user_id") @db.Uuid
+  beneficiaryUserId String        @map("beneficiary_user_id") @db.Uuid
+  subscriptionId    String?       @map("subscription_id") @db.Uuid
+  planCode          String        @map("plan_code")
+  amountToman       Int           @map("amount_toman")
+  provider          String
+  authority         String        @unique
+  refId             String?       @map("ref_id")
+  status            PaymentStatus
+  rawPayload        Json?         @map("raw_payload")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  payer        User          @relation("PaymentPayer", fields: [payerUserId], references: [id], onDelete: Cascade)
+  beneficiary  User          @relation("PaymentBeneficiary", fields: [beneficiaryUserId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([payerUserId])
+  @@index([beneficiaryUserId])
+  @@map("payments")
 }
 
 model RefreshSession {

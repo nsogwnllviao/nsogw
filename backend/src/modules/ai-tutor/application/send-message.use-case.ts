@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../../common/auth';
+import { BillingFacade } from '../../billing/application/billing.facade';
 import { ProfileFacade } from '../../profile/application/profile.facade';
 import { AiTutorDomainError } from '../domain/ai-tutor.errors';
 import {
@@ -14,7 +15,6 @@ import {
 } from '../infrastructure/llm/llm.provider';
 import {
   CONVERSATION_REPOSITORY,
-  FREE_DAILY_QUESTION_LIMIT,
   assertQuotaAvailable,
   type ConversationRecord,
   type ConversationRepository,
@@ -32,6 +32,7 @@ export class SendMessageUseCase {
     @Inject(LLM_PROVIDER)
     private readonly llm: LlmProvider,
     private readonly profiles: ProfileFacade,
+    private readonly billing: BillingFacade,
   ) {}
 
   async execute(
@@ -61,7 +62,8 @@ export class SendMessageUseCase {
       authUser.id,
       tehranDayDate(now),
     );
-    assertQuotaAvailable(usage);
+    const limit = await this.billing.getDailyQuestionLimit(authUser.id);
+    assertQuotaAvailable({ ...usage, limit });
 
     const profile = await this.profiles.getProfile(authUser);
     const assistantContent = await this.llm.complete({
@@ -104,7 +106,7 @@ export class SendMessageUseCase {
       quota: {
         userId: authUser.id,
         day: tehranDayDate(now),
-        limit: usage.limit || FREE_DAILY_QUESTION_LIMIT,
+        limit,
       },
     });
   }

@@ -225,11 +225,11 @@ export class PrismaConversationRepository implements ConversationRepository {
       where: { userId_day: { userId: quota.userId, day: quota.day } },
     });
     const used = existing?.aiQuestionsUsed ?? 0;
-    const limit = existing?.aiQuestionsLimit ?? quota.limit;
+    const limit = quota.limit;
     if (used >= limit) {
       throw new AiTutorDomainError(
         'DAILY_LIMIT',
-        `سهمیه رایگان امروز تمام شد (${limit} سوال). فردا دوباره تلاش کنید.`,
+        `سهمیه امروز تمام شد (${limit} سوال). فردا دوباره تلاش کنید.`,
       );
     }
 
@@ -243,6 +243,7 @@ export class PrismaConversationRepository implements ConversationRepository {
       },
       update: {
         aiQuestionsUsed: { increment: 1 },
+        aiQuestionsLimit: quota.limit,
       },
     });
   }

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../../common/auth';
+import { BillingFacade } from '../../billing/application/billing.facade';
 import { tehranDayDate } from '../domain/quota-day';
 import {
   CONVERSATION_REPOSITORY,
@@ -13,10 +14,16 @@ export class GetDailyUsageUseCase {
   constructor(
     @Inject(CONVERSATION_REPOSITORY)
     private readonly conversations: ConversationRepository,
+    private readonly billing: BillingFacade,
   ) {}
 
   async execute(authUser: AuthUser): Promise<DailyUsageRecord> {
     assertStudent(authUser);
-    return this.conversations.getUsage(authUser.id, tehranDayDate());
+    const usage = await this.conversations.getUsage(
+      authUser.id,
+      tehranDayDate(),
+    );
+    const limit = await this.billing.getDailyQuestionLimit(authUser.id);
+    return { ...usage, limit };
   }
 }

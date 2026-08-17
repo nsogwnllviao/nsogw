@@ -23,6 +23,7 @@ import {
   FakeLlmProvider,
   unavailableLlmError,
 } from '../testing/fake-llm.provider';
+import { FakeBillingFacade } from '../../billing/testing/fake-billing.facade';
 import { FREE_DAILY_QUESTION_LIMIT } from '../infrastructure/persistence/conversation.repository';
 
 const STUDENT_ID = '11111111-1111-1111-1111-111111111111';
@@ -56,6 +57,7 @@ describe('AI Tutor use cases', () => {
   let getConversation: GetConversationUseCase;
   let getDailyUsage: GetDailyUsageUseCase;
   let deleteConversation: DeleteConversationUseCase;
+  let billing: FakeBillingFacade;
 
   beforeEach(() => {
     profiles = new InMemoryProfileRepository();
@@ -84,6 +86,7 @@ describe('AI Tutor use cases', () => {
 
     conversations = new InMemoryConversationRepository();
     llm = new FakeLlmProvider();
+    billing = new FakeBillingFacade();
     const profileFacade = new ProfileFacade(
       new GetMyProfileUseCase(profiles),
       new UpdateMyProfileUseCase(profiles),
@@ -97,11 +100,17 @@ describe('AI Tutor use cases', () => {
       conversations,
       llm,
       profileFacade,
+      billing as never,
     );
-    sendMessage = new SendMessageUseCase(conversations, llm, profileFacade);
+    sendMessage = new SendMessageUseCase(
+      conversations,
+      llm,
+      profileFacade,
+      billing as never,
+    );
     listConversations = new ListConversationsUseCase(conversations);
     getConversation = new GetConversationUseCase(conversations);
-    getDailyUsage = new GetDailyUsageUseCase(conversations);
+    getDailyUsage = new GetDailyUsageUseCase(conversations, billing as never);
     deleteConversation = new DeleteConversationUseCase(conversations);
   });
 
@@ -194,6 +203,28 @@ describe('AI Tutor use cases', () => {
       }),
     ).rejects.toMatchObject({ code: 'DAILY_LIMIT' });
     expect(llm.calls).toHaveLength(0);
+  });
+
+  it('applies a higher plan limit the same day after upgrade', async () => {
+    const created = await createConversation.execute(studentAuth(), {
+      subject: 'math',
+    });
+    conversations.seedUsage(STUDENT_ID, {
+      date: tehranDayKey(),
+      used: FREE_DAILY_QUESTION_LIMIT,
+      limit: FREE_DAILY_QUESTION_LIMIT,
+    });
+    billing.dailyLimit = 50;
+    llm.replies = ['یک قدم دیگر بردار.'];
+
+    const replied = await sendMessage.execute(studentAuth(), {
+      conversationId: created.id,
+      content: 'ادامه بده',
+    });
+    expect(replied.messages.at(-1)?.content).toBe('یک قدم دیگر بردار.');
+    const usage = await getDailyUsage.execute(studentAuth());
+    expect(usage.used).toBe(FREE_DAILY_QUESTION_LIMIT + 1);
+    expect(usage.limit).toBe(50);
   });
 
   it('surfaces LLM unavailability without consuming quota', async () => {

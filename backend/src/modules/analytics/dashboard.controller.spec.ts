@@ -21,6 +21,8 @@ import { SendMessageUseCase } from '../ai-tutor/application/send-message.use-cas
 import { LLM_PROVIDER } from '../ai-tutor/infrastructure/llm/llm.provider';
 import { CONVERSATION_REPOSITORY } from '../ai-tutor/infrastructure/persistence/conversation.repository';
 import { FakeLlmProvider } from '../ai-tutor/testing/fake-llm.provider';
+import { BillingFacade } from '../billing/application/billing.facade';
+import { FakeBillingFacade } from '../billing/testing/fake-billing.facade';
 import { InMemoryConversationRepository } from '../ai-tutor/testing/in-memory-conversation.repository';
 import { GetMyChildrenUseCase } from '../profile/application/get-my-children.use-case';
 import { GetMyProfileUseCase } from '../profile/application/get-my-profile.use-case';
@@ -144,6 +146,7 @@ describe('Analytics HTTP', () => {
         ListCohortStudentIdsUseCase,
         RequireLinkedChildUseCase,
         ProfileFacade,
+        { provide: BillingFacade, useValue: new FakeBillingFacade() },
         ListConversationsUseCase,
         GetConversationUseCase,
         GetDailyUsageUseCase,

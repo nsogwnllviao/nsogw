@@ -23,7 +23,8 @@ import {
   makeParentUser,
   makeStudentUser,
 } from '../profile/testing/in-memory-profile.repository';
-import { AiTutorController } from './ai-tutor.controller';
+import { BillingFacade } from '../billing/application/billing.facade';
+import { FakeBillingFacade } from '../billing/testing/fake-billing.facade';
 import { AiTutorFacade } from './application/ai-tutor.facade';
 import { CreateConversationUseCase } from './application/create-conversation.use-case';
 import { DeleteConversationUseCase } from './application/delete-conversation.use-case';
@@ -37,6 +38,7 @@ import { LLM_PROVIDER } from './infrastructure/llm/llm.provider';
 import { CONVERSATION_REPOSITORY } from './infrastructure/persistence/conversation.repository';
 import { InMemoryConversationRepository } from './testing/in-memory-conversation.repository';
 import { FakeLlmProvider } from './testing/fake-llm.provider';
+import { AiTutorController } from './ai-tutor.controller';
 
 class TestAuthGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
@@ -105,6 +107,7 @@ describe('AiTutorController (http)', () => {
         ListCohortStudentIdsUseCase,
         RequireLinkedChildUseCase,
         ProfileFacade,
+        { provide: BillingFacade, useValue: new FakeBillingFacade() },
         ListConversationsUseCase,
         GetConversationUseCase,
         GetDailyUsageUseCase,

@@ -1,0 +1,271 @@
+import {
+  CanActivate,
+  ExecutionContext,
+  UnauthorizedException,
+  ValidationPipe,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import {
+  FastifyAdapter,
+  NestFastifyApplication,
+} from '@nestjs/platform-fastify';
+import { AuthGuard, AUTH_USER_KEY, type AuthUser } from '../../common/auth';
+import { GetMyChildrenUseCase } from '../profile/application/get-my-children.use-case';
+import { GetMyProfileUseCase } from '../profile/application/get-my-profile.use-case';
+import { GetStudentSnapshotUseCase } from '../profile/application/get-student-snapshot.use-case';
+import { ListCohortStudentIdsUseCase } from '../profile/application/list-cohort-student-ids.use-case';
+import { ProfileFacade } from '../profile/application/profile.facade';
+import { RequireLinkedChildUseCase } from '../profile/application/require-linked-child.use-case';
+import { UpdateMyProfileUseCase } from '../profile/application/update-my-profile.use-case';
+import { PROFILE_REPOSITORY } from '../profile/infrastructure/persistence/profile.repository';
+import {
+  InMemoryProfileRepository,
+  makeParentUser,
+  makeStudentUser,
+} from '../profile/testing/in-memory-profile.repository';
+import { BillingFacade } from './application/billing.facade';
+import { CompletePaymentUseCase } from './application/complete-payment.use-case';
+import { CompleteSandboxPaymentUseCase } from './application/complete-sandbox-payment.use-case';
+import { GetEntitlementUseCase } from './application/get-entitlement.use-case';
+import { GetQuotaEntitlementUseCase } from './application/get-quota-entitlement.use-case';
+import { GetSubscriptionUseCase } from './application/get-subscription.use-case';
+import { ListPlansUseCase } from './application/list-plans.use-case';
+import { StartCheckoutUseCase } from './application/start-checkout.use-case';
+import { BillingWebhookController } from './billing-webhook.controller';
+import { BillingController } from './billing.controller';
+import { BILLING_REPOSITORY } from './infrastructure/persistence/billing.repository';
+import { FakePaymentGateway } from './infrastructure/payment/fake.gateway';
+import { PAYMENT_GATEWAY } from './infrastructure/payment/payment.gateway';
+import { InMemoryBillingRepository } from './testing/in-memory-billing.repository';
+
+class TestAuthGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const request = context.switchToHttp().getRequest<{
+      headers: { authorization?: string };
+      [AUTH_USER_KEY]?: AuthUser;
+    }>();
+    const header = request.headers.authorization;
+    if (!header?.startsWith('Bearer ')) {
+      throw new UnauthorizedException();
+    }
+    const raw = header.slice('Bearer '.length).trim();
+    const [id, role] = raw.split(':');
+    if (!id || !role) throw new UnauthorizedException();
+    request[AUTH_USER_KEY] = {
+      id,
+      role: role as AuthUser['role'],
+      email: `${role}@novis.app`,
+      status: 'active',
+    };
+    return true;
+  }
+}
+
+const STUDENT_HEADER = 'Bearer 11111111-1111-1111-1111-111111111111:student';
+const PARENT_HEADER = 'Bearer 22222222-2222-2222-2222-222222222222:parent';
+
+describe('BillingController (http)', () => {
+  let app: NestFastifyApplication;
+  let profiles: InMemoryProfileRepository;
+
+  beforeEach(async () => {
+    profiles = new InMemoryProfileRepository();
+    profiles.seed(
+      makeStudentUser({
+        status: 'active',
+        student: {
+          grade: 9,
+          track: null,
+          subjects: ['math'],
+          inviteCode: 'NOVIS-9A2K',
+          schoolName: null,
+          birthYear: null,
+          profileCompletedAt: new Date(),
+        },
+      }),
+    );
+    profiles.seed(makeParentUser({ status: 'active' }));
+
+    const config = {
+      get: (key: string) =>
+        ({
+          'app.nodeEnv': 'test',
+          'app.apiPrefix': 'api/v1',
+          'app.billing.provider': 'fake',
+          'app.billing.apiPublicUrl': 'http://localhost:3001',
+          'app.billing.appPublicUrl': 'http://localhost:3000',
+        })[key],
+      getOrThrow: (key: string) => {
+        const value = config.get(key);
+        if (value == null) throw new Error(`missing ${key}`);
+        return value;
+      },
+    };
+
+    const moduleRef = await Test.createTestingModule({
+      controllers: [BillingController, BillingWebhookController],
+      providers: [
+        { provide: BILLING_REPOSITORY, useClass: InMemoryBillingRepository },
+        {
+          provide: PAYMENT_GATEWAY,
+          useValue: new FakePaymentGateway('http://localhost:3001', 'api/v1'),
+        },
+        { provide: PROFILE_REPOSITORY, useValue: profiles },
+        { provide: ConfigService, useValue: config },
+        GetMyProfileUseCase,
+        UpdateMyProfileUseCase,
+        GetMyChildrenUseCase,
+        GetStudentSnapshotUseCase,
+        ListCohortStudentIdsUseCase,
+        RequireLinkedChildUseCase,
+        ProfileFacade,
+        ListPlansUseCase,
+        StartCheckoutUseCase,
+        GetEntitlementUseCase,
+        GetSubscriptionUseCase,
+        GetQuotaEntitlementUseCase,
+        CompletePaymentUseCase,
+        CompleteSandboxPaymentUseCase,
+        BillingFacade,
+      ],
+    })
+      .overrideGuard(AuthGuard)
+      .useClass(TestAuthGuard)
+      .compile();
+
+    app = moduleRef.createNestApplication<NestFastifyApplication>(
+      new FastifyAdapter(),
+    );
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+        transformOptions: { enableImplicitConversion: true },
+      }),
+    );
+    await app.init();
+    await app.getHttpAdapter().getInstance().ready();
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it('GET /billing/plans requires auth', async () => {
+    const response = await app.inject({ method: 'GET', url: '/billing/plans' });
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('lists plans, checks out, completes via webhook twice, and shows subscription', async () => {
+    const plans = await app.inject({
+      method: 'GET',
+      url: '/billing/plans',
+      headers: { authorization: STUDENT_HEADER },
+    });
+    expect(plans.statusCode).toBe(200);
+    expect(JSON.parse(plans.payload)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'student_monthly',
+          amountToman: 700_000,
+          dailyQuestionLimit: 50,
+        }),
+      ]),
+    );
+
+    const checkout = await app.inject({
+      method: 'POST',
+      url: '/billing/checkout',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { planCode: 'student_monthly' },
+    });
+    expect(checkout.statusCode).toBe(201);
+    const checkoutBody = JSON.parse(checkout.payload) as {
+      authority: string;
+      paymentId: string;
+    };
+
+    const first = await app.inject({
+      method: 'POST',
+      url: '/billing/webhooks/zarinpal',
+      payload: { authority: checkoutBody.authority, status: 'OK' },
+    });
+    expect(first.statusCode).toBe(200);
+    expect(JSON.parse(first.payload)).toMatchObject({
+      ok: true,
+      alreadyProcessed: false,
+      status: 'paid',
+    });
+
+    const second = await app.inject({
+      method: 'POST',
+      url: '/billing/webhooks/zarinpal',
+      payload: { authority: checkoutBody.authority, status: 'OK' },
+    });
+    expect(second.statusCode).toBe(200);
+    expect(JSON.parse(second.payload)).toMatchObject({
+      ok: true,
+      alreadyProcessed: true,
+    });
+
+    const subscription = await app.inject({
+      method: 'GET',
+      url: '/billing/subscription',
+      headers: { authorization: STUDENT_HEADER },
+    });
+    expect(JSON.parse(subscription.payload)).toMatchObject({
+      planCode: 'student_monthly',
+      status: 'active',
+      dailyQuestionLimit: 50,
+    });
+
+    const quota = await app.inject({
+      method: 'GET',
+      url: '/billing/quota',
+      headers: { authorization: STUDENT_HEADER },
+    });
+    expect(JSON.parse(quota.payload)).toMatchObject({
+      planCode: 'student_monthly',
+      dailyQuestionLimit: 50,
+    });
+  });
+
+  it('completes a fake payment through sandbox/complete', async () => {
+    const checkout = await app.inject({
+      method: 'POST',
+      url: '/billing/checkout',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { planCode: 'student_yearly' },
+    });
+    const body = JSON.parse(checkout.payload) as { paymentId: string };
+
+    const completed = await app.inject({
+      method: 'POST',
+      url: '/billing/sandbox/complete',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { paymentId: body.paymentId },
+    });
+    expect(completed.statusCode).toBe(200);
+    expect(JSON.parse(completed.payload)).toMatchObject({
+      ok: true,
+      planCode: 'student_yearly',
+      subscription: { dailyQuestionLimit: 50, status: 'active' },
+    });
+  });
+
+  it('rejects parent checkout without a linked child', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/billing/checkout',
+      headers: { authorization: PARENT_HEADER },
+      payload: {
+        planCode: 'student_monthly',
+        studentId: '11111111-1111-1111-1111-111111111111',
+      },
+    });
+    expect(response.statusCode).toBe(404);
+    expect(JSON.parse(response.payload)).toMatchObject({ code: 'NOT_FOUND' });
+  });
+});

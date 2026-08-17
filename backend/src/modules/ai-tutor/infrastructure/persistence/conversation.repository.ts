@@ -114,7 +114,7 @@ export function assertQuotaAvailable(usage: DailyUsageRecord): void {
   if (usage.used >= usage.limit) {
     throw new AiTutorDomainError(
       'DAILY_LIMIT',
-      `سهمیه رایگان امروز تمام شد (${usage.limit} سوال). فردا دوباره تلاش کنید.`,
+      `سهمیه امروز تمام شد (${usage.limit} سوال). فردا دوباره تلاش کنید.`,
     );
   }
 }

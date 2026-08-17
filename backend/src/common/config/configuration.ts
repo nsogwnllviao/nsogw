@@ -32,5 +32,14 @@ export default registerAs('app', () => ({
     model: process.env.LLM_MODEL ?? 'gpt-4o-mini',
     timeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 60_000),
   },
+  billing: {
+    provider: process.env.PAYMENT_PROVIDER ?? 'fake',
+    apiPublicUrl: process.env.API_PUBLIC_URL ?? 'http://localhost:3001',
+    appPublicUrl: process.env.APP_PUBLIC_URL ?? 'http://localhost:3000',
+    zarinpal: {
+      merchantId: process.env.ZARINPAL_MERCHANT_ID ?? '',
+      sandbox: process.env.ZARINPAL_SANDBOX !== 'false',
+    },
+  },
   logLevel: process.env.LOG_LEVEL ?? 'info',
 }));

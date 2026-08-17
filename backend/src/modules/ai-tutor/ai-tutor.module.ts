@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthGuard } from '../../common/auth';
+import { BillingModule } from '../billing/billing.module';
 import { ProfileModule } from '../profile/profile.module';
 import { AiTutorFacade } from './application/ai-tutor.facade';
 import { CreateConversationUseCase } from './application/create-conversation.use-case';
@@ -16,7 +17,7 @@ import { PrismaConversationRepository } from './infrastructure/persistence/prism
 import { AiTutorController } from './ai-tutor.controller';
 
 @Module({
-  imports: [ProfileModule],
+  imports: [ProfileModule, BillingModule],
   controllers: [AiTutorController],
   providers: [
     AuthGuard,

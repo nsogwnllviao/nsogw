@@ -96,6 +96,11 @@ services:
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-refresh-secret-dev-only}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
       JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-7d}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-fake}
+      ZARINPAL_MERCHANT_ID: ${ZARINPAL_MERCHANT_ID:-}
+      ZARINPAL_SANDBOX: ${ZARINPAL_SANDBOX:-true}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3001}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:3000}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     ports:
       - '${API_PORT:-3001}:3001'

@@ -20,6 +20,7 @@ import { ListConversationsUseCase } from '../../ai-tutor/application/list-conver
 import { SendMessageUseCase } from '../../ai-tutor/application/send-message.use-case';
 import { InMemoryConversationRepository } from '../../ai-tutor/testing/in-memory-conversation.repository';
 import { FakeLlmProvider } from '../../ai-tutor/testing/fake-llm.provider';
+import { FakeBillingFacade } from '../../billing/testing/fake-billing.facade';
 import type { AuthUser } from '../../../common/auth';
 import { AssembleProgressUseCase } from './assemble-progress.use-case';
 import { GetParentDashboardUseCase } from './get-parent-dashboard.use-case';
@@ -70,12 +71,23 @@ describe('Analytics use cases', () => {
       new RequireLinkedChildUseCase(profiles),
     );
     const llm = new FakeLlmProvider();
+    const billing = new FakeBillingFacade();
     const tutor = new AiTutorFacade(
       new ListConversationsUseCase(conversations),
       new GetConversationUseCase(conversations),
-      new GetDailyUsageUseCase(conversations),
-      new CreateConversationUseCase(conversations, llm, profileFacade),
-      new SendMessageUseCase(conversations, llm, profileFacade),
+      new GetDailyUsageUseCase(conversations, billing as never),
+      new CreateConversationUseCase(
+        conversations,
+        llm,
+        profileFacade,
+        billing as never,
+      ),
+      new SendMessageUseCase(
+        conversations,
+        llm,
+        profileFacade,
+        billing as never,
+      ),
       new DeleteConversationUseCase(conversations),
       new GetProgressSignalsUseCase(conversations),
     );

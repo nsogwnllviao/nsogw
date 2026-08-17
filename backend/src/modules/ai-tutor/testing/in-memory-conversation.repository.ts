@@ -3,7 +3,6 @@ import { AiTutorDomainError } from '../domain/ai-tutor.errors';
 import { dateToDayKey } from '../domain/quota-day';
 import { previewFromMessages } from '../domain/welcome-message';
 import {
-  FREE_DAILY_QUESTION_LIMIT,
   emptyUsage,
   type AppendTurnRecord,
   type ConversationRecord,
@@ -151,9 +150,7 @@ export class InMemoryConversationRepository implements ConversationRepository {
         });
       }
     }
-    return events.sort(
-      (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
-    );
+    return events.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   }
 
   async getUsage(userId: string, day: Date): Promise<DailyUsageRecord> {
@@ -171,12 +168,13 @@ export class InMemoryConversationRepository implements ConversationRepository {
     const current = this.usage.get(key) ?? {
       date,
       used: 0,
-      limit: quota.limit || FREE_DAILY_QUESTION_LIMIT,
+      limit: quota.limit,
     };
+    current.limit = quota.limit;
     if (current.used >= current.limit) {
       throw new AiTutorDomainError(
         'DAILY_LIMIT',
-        `سهمیه رایگان امروز تمام شد (${current.limit} سوال). فردا دوباره تلاش کنید.`,
+        `سهمیه امروز تمام شد (${current.limit} سوال). فردا دوباره تلاش کنید.`,
       );
     }
     this.usage.set(key, { ...current, used: current.used + 1 });
