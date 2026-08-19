@@ -20,6 +20,7 @@ import { getSubjectLabel } from "@/lib/curriculum";
 import { DashboardError, type StudentDashboardData, type TopicMastery } from "@/lib/dashboard/types";
 import { LineChart, RadarChart } from "./charts";
 import { SubjectComparison } from "./SubjectComparison";
+import { TodayTasksCard } from "@/components/tasks/TodayTasksCard";
 import {
   DashboardMessage,
   DashboardPage,
@@ -177,6 +178,10 @@ export function StudentDashboard() {
             }
           />
         </div>
+      </div>
+
+      <div className="mt-4 lg:mt-6">
+        <TodayTasksCard />
       </div>
 
       <div className="mt-4 grid gap-4 lg:mt-6 lg:grid-cols-2 lg:gap-6">

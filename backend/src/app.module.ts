@@ -13,6 +13,7 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { MediaModule } from './modules/media/media.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { WorkspaceModule } from './modules/workspace/workspace.module';
 
 @Module({
   imports: [
@@ -54,6 +55,7 @@ import { PrismaModule } from './prisma/prisma.module';
     BillingModule,
     AiTutorModule,
     AnalyticsModule,
+    WorkspaceModule,
   ],
 })
 export class AppModule {}

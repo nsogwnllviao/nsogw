@@ -9,6 +9,7 @@ import {
   ChevronsRight,
   CreditCard,
   LayoutDashboard,
+  ListTodo,
   LogOut,
   Menu,
   MessageCircle,
@@ -39,6 +40,7 @@ const titles: Record<string, string> = {
   "/billing": "اشتراک",
   "/billing/result": "نتیجه پرداخت",
   "/chat": "معلم هوشمند",
+  "/tasks": "تسک‌ها",
 };
 
 function navItemsFor(role: UserRole | undefined, profileComplete: boolean): NavItem[] {
@@ -48,6 +50,7 @@ function navItemsFor(role: UserRole | undefined, profileComplete: boolean): NavI
   if (role === "parent") {
     return [
       { href: "/home", label: "خانه", icon: LayoutDashboard },
+      { href: "/tasks", label: "تسک‌ها", shortLabel: "تسک", icon: ListTodo },
       { href: "/billing", label: "اشتراک", icon: CreditCard },
       { href: "/profile", label: "پروفایل", icon: UserRound },
     ];
@@ -55,6 +58,7 @@ function navItemsFor(role: UserRole | undefined, profileComplete: boolean): NavI
   return [
     { href: "/home", label: "خانه", icon: LayoutDashboard },
     { href: "/chat", label: "معلم هوشمند", shortLabel: "معلم", icon: MessageCircle },
+    { href: "/tasks", label: "تسک‌ها", shortLabel: "تسک", icon: ListTodo },
     { href: "/billing", label: "اشتراک", icon: CreditCard },
     { href: "/profile", label: "پروفایل", icon: UserRound },
   ];
@@ -81,7 +85,7 @@ function initials(name: string) {
 }
 
 function formatFaDate() {
-  return new Intl.DateTimeFormat("fa-IR", {
+  return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
     weekday: "long",
     day: "numeric",
     month: "long",

@@ -28,6 +28,7 @@ import {
 } from "@/lib/dashboard/types";
 import { LineChart, RadarChart } from "./charts";
 import { SubjectComparison } from "./SubjectComparison";
+import { TodayTasksCard } from "@/components/tasks/TodayTasksCard";
 import {
   DashboardMessage,
   DashboardPage,
@@ -218,6 +219,10 @@ export function ParentHome() {
             }
           />
         </div>
+      </div>
+
+      <div className="mt-4 lg:mt-6">
+        <TodayTasksCard studentId={data.child.id} />
       </div>
 
       <DashboardPanel delay={0.14} className="mt-4 lg:mt-6">
