@@ -34,6 +34,7 @@ import {
   SubmitButton,
   TextInput,
 } from "@/components/auth/FormFields";
+import { DashboardPage, DashboardPanel } from "@/components/dashboard/ui";
 
 function roleLabel(role: User["role"]) {
   return role === "student" ? "دانش‌آموز" : "ولی";
@@ -53,7 +54,7 @@ function InviteCodeCard({ code }: { code: string }) {
   }
 
   return (
-    <section className="rounded-[1.5rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-6">
+    <section className="rounded-2xl border border-border/70 bg-surface/92 p-4 shadow-[var(--shadow-card)]">
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft text-primary-deep">
           <Link2 className="h-4 w-4" aria-hidden />
@@ -97,7 +98,7 @@ function InviteCodeCard({ code }: { code: string }) {
 function LinkedChildCard({ child }: { child: User | null }) {
   if (!child) {
     return (
-      <section className="rounded-[1.5rem] border border-dashed border-border bg-soft/30 p-5 sm:p-6">
+      <section className="rounded-2xl border border-dashed border-border bg-soft/30 p-4">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface text-muted-fg">
             <BookOpen className="h-4 w-4" aria-hidden />
@@ -120,7 +121,7 @@ function LinkedChildCard({ child }: { child: User | null }) {
   ).map((s) => s.label);
 
   return (
-    <section className="rounded-[1.5rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-6">
+    <section className="rounded-2xl border border-border/70 bg-surface/92 p-4 shadow-[var(--shadow-card)]">
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft text-primary-deep">
           <BookOpen className="h-4 w-4" aria-hidden />
@@ -267,7 +268,7 @@ function ProfileEditForm({ user }: { user: User }) {
   return (
     <form
       onSubmit={onSubmit}
-      className="rounded-[1.5rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-6"
+      className="rounded-2xl border border-border/70 bg-surface/92 p-4 shadow-[var(--shadow-card)] sm:p-5"
       noValidate
     >
       <h2 className="text-base font-extrabold tracking-tight">
@@ -279,9 +280,11 @@ function ProfileEditForm({ user }: { user: User }) {
           : "کد دعوت فرزند را وارد کنید تا پیشرفت او در خانه ولی دیده شود."}
       </p>
 
-      <div className="mt-5 space-y-5">
-        <FormError message={error} />
-        <FormSuccess message={success} />
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2 sm:col-span-2">
+          <FormError message={error} />
+          <FormSuccess message={success} />
+        </div>
 
         <Field label="نام و نام خانوادگی">
           <TextInput
@@ -308,10 +311,11 @@ function ProfileEditForm({ user }: { user: User }) {
 
         {isStudent ? (
           <>
-            <Field
-              label="پایه تحصیلی"
-              hint={`${GRADE_COVERAGE_LABEL} — ابتدایی، متوسطه اول و متوسطه دوم`}
-            >
+            <div className={grade && requiresTrack(grade) ? undefined : "sm:col-span-2"}>
+              <Field
+                label="پایه تحصیلی"
+                hint={`${GRADE_COVERAGE_LABEL} — ابتدایی، متوسطه اول و متوسطه دوم`}
+              >
               <select
                 name="grade"
                 value={grade ?? ""}
@@ -337,6 +341,7 @@ function ProfileEditForm({ user }: { user: User }) {
                 ))}
               </select>
             </Field>
+            </div>
 
             {grade && requiresTrack(grade) ? (
               <Field label="رشته تحصیلی">
@@ -363,7 +368,7 @@ function ProfileEditForm({ user }: { user: User }) {
               </Field>
             ) : null}
 
-            <fieldset>
+            <fieldset className="sm:col-span-2">
               <legend className="mb-2 text-sm font-semibold text-foreground">
                 دروس مورد تمرکز
               </legend>
@@ -381,7 +386,7 @@ function ProfileEditForm({ user }: { user: User }) {
                         type="button"
                         aria-pressed={selected}
                         onClick={() => toggleSubject(subject.id)}
-                        className={`min-h-11 cursor-pointer rounded-xl border px-3.5 text-sm font-bold transition ${
+                        className={`min-h-10 cursor-pointer rounded-xl border px-3 text-sm font-bold transition ${
                           selected
                             ? "border-primary bg-soft text-primary-deep"
                             : "border-border bg-surface text-muted-fg hover:border-primary/40 hover:text-foreground"
@@ -396,14 +401,14 @@ function ProfileEditForm({ user }: { user: User }) {
             </fieldset>
 
             {textbooks.length > 0 && grade != null && (grade < 10 || track) ? (
-              <section className="rounded-xl border border-border bg-soft/25 p-4">
+              <section className="rounded-xl border border-border bg-soft/25 p-4 sm:col-span-2">
                 <h3 className="text-sm font-extrabold tracking-tight">
                   کتب درسی رسمی این پایه
                 </h3>
                 <p className="mt-1 text-xs leading-6 text-muted-fg">
                   چاپ سازمان پژوهش و برنامه‌ریزی آموزشی — وزارت آموزش و پرورش
                 </p>
-                <ul className="mt-3 max-h-48 space-y-1.5 overflow-y-auto text-sm">
+                <ul className="mt-3 grid max-h-48 gap-1.5 overflow-y-auto text-sm sm:grid-cols-2">
                   {textbooks.map((book) => (
                     <li
                       key={book.id}
@@ -421,10 +426,11 @@ function ProfileEditForm({ user }: { user: User }) {
             ) : null}
           </>
         ) : (
-          <Field
-            label="کد دعوت فرزند"
-            hint="کد را از پروفایل دانش‌آموز بگیرید — حساب نمونه: NOVIS-9A2K"
-          >
+          <div className="sm:col-span-2">
+            <Field
+              label="کد دعوت فرزند"
+              hint="کد را از پروفایل دانش‌آموز بگیرید — حساب نمونه: NOVIS-9A2K"
+            >
             <TextInput
               name="childInviteCode"
               dir="ltr"
@@ -434,12 +440,15 @@ function ProfileEditForm({ user }: { user: User }) {
               onChange={(e) => setChildInviteCode(e.target.value.toUpperCase())}
               required
             />
-          </Field>
+            </Field>
+          </div>
         )}
 
-        <SubmitButton loading={loading}>
-          {isFirstSetup ? "تکمیل پروفایل و ادامه" : "ذخیره تغییرات"}
-        </SubmitButton>
+        <div className="sm:col-span-2">
+          <SubmitButton loading={loading}>
+            {isFirstSetup ? "تکمیل پروفایل و ادامه" : "ذخیره تغییرات"}
+          </SubmitButton>
+        </div>
       </div>
     </form>
   );
@@ -477,49 +486,43 @@ export function ProfileWorkspace() {
   const inviteCode = user.profile.inviteCode;
 
   return (
-    <div className="mx-auto w-full max-w-2xl min-w-0 flex-1 px-3 py-8 sm:px-4 sm:py-10">
-      <section className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-surface/90 p-6 shadow-[var(--shadow-lift)] sm:p-8">
-        <div
-          className="pointer-events-none absolute -start-16 -top-20 h-48 w-48 rounded-full bg-primary/15 blur-3xl"
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute -bottom-24 -end-10 h-56 w-56 rounded-full bg-accent/15 blur-3xl"
-          aria-hidden
-        />
-
-        <div className="relative flex items-start gap-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-deep text-on-primary shadow-[var(--shadow-glow)]">
-            <UserRound className="h-5 w-5" aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-primary-deep">پروفایل</p>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
-              {user.profile.fullName || "حساب کاربری"}
-            </h1>
-            <p className="mt-2 break-words text-sm leading-7 text-muted-fg sm:text-base">
-              {roleLabel(user.role)}
-              {" · "}
-              <span dir="ltr" className="inline break-all">
-                {user.email}
+    <DashboardPage>
+      <div className="grid gap-3 lg:grid-cols-12 lg:items-start">
+        <div className="space-y-3 lg:col-span-5">
+          <DashboardPanel padding="p-4">
+            <div className="flex items-start gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-deep text-on-primary">
+                <UserRound className="h-5 w-5" aria-hidden />
               </span>
-              {gradeLabel ? ` · ${gradeLabel}` : ""}
-              {trackLabel ? ` · ${trackLabel}` : ""}
-              {!user.profile.completed
-                ? " — قبل از ورود به خانه، پروفایل را کامل کنید."
-                : " — اطلاعات شما با سرور همگام است."}
-            </p>
-          </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-primary-deep">پروفایل</p>
+                <h1 className="text-xl font-extrabold tracking-tight">
+                  {user.profile.fullName || "حساب کاربری"}
+                </h1>
+                <p className="mt-1 break-words text-xs leading-6 text-muted-fg">
+                  {roleLabel(user.role)}
+                  {" · "}
+                  <span dir="ltr" className="inline break-all">
+                    {user.email}
+                  </span>
+                  {gradeLabel ? ` · ${gradeLabel}` : ""}
+                  {trackLabel ? ` · ${trackLabel}` : ""}
+                  {!user.profile.completed
+                    ? " — قبل از ورود به خانه، پروفایل را کامل کنید."
+                    : " — اطلاعات شما با سرور همگام است."}
+                </p>
+              </div>
+            </div>
+          </DashboardPanel>
+          {isStudent && inviteCode ? <InviteCodeCard code={inviteCode} /> : null}
+          {!isStudent && user.profile.completed ? (
+            <LinkedChildCard child={linkedChild} />
+          ) : null}
         </div>
-      </section>
-
-      <div className="mt-6 space-y-6">
-        {isStudent && inviteCode ? <InviteCodeCard code={inviteCode} /> : null}
-        {!isStudent && user.profile.completed ? (
-          <LinkedChildCard child={linkedChild} />
-        ) : null}
-        <ProfileEditForm key={user.id} user={user} />
+        <div className="lg:col-span-7">
+          <ProfileEditForm key={user.id} user={user} />
+        </div>
       </div>
-    </div>
+    </DashboardPage>
   );
 }

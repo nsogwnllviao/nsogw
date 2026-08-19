@@ -121,7 +121,7 @@ export function RadarChart({ scores, audience = "student" }: RadarChartProps) {
           );
         })}
       </svg>
-      <figcaption className="mt-3 flex flex-wrap items-center justify-center gap-4 text-xs text-muted-fg">
+      <figcaption className="mt-1.5 flex flex-wrap items-center justify-center gap-3 text-[11px] text-muted-fg">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm bg-primary" aria-hidden />
           {audience === "parent" ? "عملکرد فرزند" : "عملکرد تو"}
@@ -257,7 +257,7 @@ export function LineChart({ points, audience = "student" }: LineChartProps) {
           );
         })}
       </svg>
-      <figcaption className="mt-2 text-center text-xs text-muted-fg">
+      <figcaption className="mt-1 text-center text-[11px] text-muted-fg">
         خط ممتد: {audience === "parent" ? "فرزند" : "تو"} · خط‌چین: میانگین هم‌پایه (ناشناس)
       </figcaption>
     </figure>

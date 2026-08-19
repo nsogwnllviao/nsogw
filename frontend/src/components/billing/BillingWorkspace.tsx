@@ -23,6 +23,7 @@ import {
 } from "@/lib/billing/types";
 import type { User } from "@/lib/auth/types";
 import { FormError } from "@/components/auth/FormFields";
+import { DashboardPage, DashboardPanel, PageHero } from "@/components/dashboard/ui";
 
 export function BillingWorkspace() {
   const { user } = useAuth();
@@ -151,7 +152,7 @@ export function BillingWorkspace() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-10 sm:px-4">
+      <DashboardPage>
         <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3">
           <div
             className="h-10 w-10 animate-spin rounded-full border-2 border-soft border-t-primary"
@@ -160,90 +161,82 @@ export function BillingWorkspace() {
           />
           <p className="text-sm text-muted-fg">در حال آماده‌سازی پلن‌ها…</p>
         </div>
-      </div>
+      </DashboardPage>
     );
   }
 
   if (isParent && children.length === 0) {
     return (
-      <div className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-10 sm:px-4">
-        <div className="rounded-[1.75rem] border border-border bg-surface/90 p-8 text-center shadow-[var(--shadow-lift)]">
+      <DashboardPage>
+        <DashboardPanel padding="p-8" className="mx-auto max-w-lg text-center">
           <p className="font-bold text-foreground">هنوز فرزندی به حساب شما متصل نیست.</p>
           <p className="mt-2 text-sm leading-7 text-muted-fg">
             کد دعوت دانش‌آموز را در پروفایل وارد کنید تا بتوانید اشتراک را برای او فعال کنید.
           </p>
-          <Link href="/profile" className="btn-primary mt-6 inline-flex">
+          <Link href="/profile" className="btn-primary mt-5 inline-flex">
             پروفایل و کد دعوت
           </Link>
-        </div>
-      </div>
+        </DashboardPanel>
+      </DashboardPage>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-3 py-8 sm:px-4 sm:py-10">
-      <section className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-surface/90 p-6 shadow-[var(--shadow-lift)] sm:p-8">
-        <div
-          className="pointer-events-none absolute -start-16 -top-20 h-48 w-48 rounded-full bg-primary/15 blur-3xl"
-          aria-hidden
-        />
-        <p className="text-sm font-semibold text-primary-deep">اشتراک دانش‌آموز</p>
-        <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
-          ارتقا سهمیه معلم هوشمند
-        </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-fg sm:text-base">
-          {intro}
-        </p>
-
-        {active && endsLabel ? (
-          <p className="mt-4 inline-flex rounded-xl border border-primary/30 bg-soft/60 px-3 py-2 text-sm font-semibold text-primary-deep">
-            اشتراک فعال تا {endsLabel} · {subscription?.dailyQuestionLimit} سوال در روز
-          </p>
-        ) : (
-          <p className="mt-4 text-sm text-muted-fg">
-            الان روی پلن رایگان هستید: ۱۰ سوال در روز.
-          </p>
-        )}
-
-        {isParent && children.length > 0 ? (
-          <label className="mt-6 block max-w-sm">
-            <span className="mb-1.5 block text-sm font-semibold">فرزند</span>
-            <select
-              className="field-control"
-              value={studentId}
-              onChange={(event) => setStudentId(event.target.value)}
-            >
-              {children.map((child) => (
-                <option key={child.id} value={child.id}>
-                  {child.profile.fullName || "دانش‌آموز"}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-
-        {error ? (
-          <div className="mt-4">
-            <FormError message={error} />
+    <DashboardPage>
+      <PageHero
+        kicker="اشتراک دانش‌آموز"
+        title="ارتقا سهمیه معلم هوشمند"
+        description={intro}
+        meta={
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {active && endsLabel ? (
+              <p className="inline-flex rounded-xl border border-primary/30 bg-soft/60 px-3 py-1.5 text-xs font-semibold text-primary-deep">
+                اشتراک فعال تا {endsLabel} · {subscription?.dailyQuestionLimit} سوال در روز
+              </p>
+            ) : (
+              <p className="text-xs text-muted-fg">الان روی پلن رایگان هستید: ۱۰ سوال در روز.</p>
+            )}
+            {isParent && children.length > 0 ? (
+              <label className="flex items-center gap-2 text-sm">
+                <span className="font-semibold text-muted-fg">فرزند</span>
+                <select
+                  className="field-control min-h-10 w-48"
+                  value={studentId}
+                  onChange={(event) => setStudentId(event.target.value)}
+                >
+                  {children.map((child) => (
+                    <option key={child.id} value={child.id}>
+                      {child.profile.fullName || "دانش‌آموز"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
           </div>
-        ) : null}
-      </section>
+        }
+      />
 
-      <ul className="mt-6 grid gap-4 lg:grid-cols-2">
+      {error ? (
+        <div className="mt-3">
+          <FormError message={error} />
+        </div>
+      ) : null}
+
+      <ul className="mt-4 grid gap-3 lg:grid-cols-2">
         {plans.map((plan) => {
           const current = active && subscription?.planCode === plan.code;
           const pending = pendingCode === plan.code;
           return (
             <li
               key={plan.code}
-              className="rounded-[1.75rem] border border-border/80 bg-surface/90 p-6 shadow-[var(--shadow-lift)]"
+              className="flex h-full flex-col rounded-2xl border border-border/70 bg-surface/92 p-5 shadow-[var(--shadow-card)]"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold text-primary-deep">
+                  <p className="text-[11px] font-semibold text-primary-deep">
                     {intervalLabel(plan.interval)}
                   </p>
-                  <h2 className="mt-1 text-lg font-extrabold">{plan.nameFa}</h2>
+                  <h2 className="mt-0.5 text-lg font-extrabold">{plan.nameFa}</h2>
                 </div>
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-soft text-primary-deep">
                   {plan.interval === "yearly" ? (
@@ -253,10 +246,10 @@ export function BillingWorkspace() {
                   )}
                 </span>
               </div>
-              <p className="mt-4 text-2xl font-extrabold text-primary-deep">
+              <p className="mt-3 text-2xl font-extrabold text-primary-deep">
                 {formatToman(plan.amountToman)}
               </p>
-              <ul className="mt-4 space-y-2 text-sm leading-7 text-muted-fg">
+              <ul className="mt-3 flex-1 space-y-2 text-sm leading-6 text-muted-fg">
                 <li className="flex items-start gap-2">
                   <Check className="mt-1 h-4 w-4 shrink-0 text-primary-deep" aria-hidden />
                   {plan.dailyQuestionLimit} سوال در روز با معلم هوشمند
@@ -271,7 +264,7 @@ export function BillingWorkspace() {
               </ul>
               <button
                 type="button"
-                className="btn-primary mt-6 w-full disabled:cursor-not-allowed disabled:opacity-60"
+                className="btn-primary mt-5 w-full disabled:cursor-not-allowed disabled:opacity-60"
                 disabled={Boolean(pendingCode)}
                 onClick={() => void handleCheckout(plan)}
               >
@@ -286,11 +279,11 @@ export function BillingWorkspace() {
         })}
       </ul>
 
-      <p className="mt-6 text-center text-sm text-muted-fg">
+      <p className="mt-5 text-center text-sm text-muted-fg">
         <Link href={fromChat ? "/chat" : "/home"} className="font-semibold text-primary-deep hover:underline">
           {fromChat ? "بازگشت به گفتگو" : "بازگشت به خانه"}
         </Link>
       </p>
-    </div>
+    </DashboardPage>
   );
 }

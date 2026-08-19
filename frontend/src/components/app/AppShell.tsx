@@ -281,7 +281,7 @@ export function AppShell({ children, variant = "dashboard" }: AppShellProps) {
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex min-h-14 shrink-0 items-center gap-3 border-b border-border/60 bg-surface/75 px-3 backdrop-blur-xl sm:px-5">
+        <header className="sticky top-0 z-30 flex min-h-12 shrink-0 items-center gap-3 border-b border-border/60 bg-surface/80 px-3 backdrop-blur-xl sm:px-5">
           <button
             type="button"
             className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground lg:hidden"

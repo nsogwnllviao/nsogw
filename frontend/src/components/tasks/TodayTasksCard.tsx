@@ -19,7 +19,7 @@ import { DashboardPanel, PanelHeader } from "@/components/dashboard/ui";
 
 export function TodayTasksCard({
   studentId,
-  delay = 0.28,
+  delay = 0.08,
 }: {
   studentId?: string;
   delay?: number;
@@ -37,7 +37,7 @@ export function TodayTasksCard({
         const open = list.items
           .filter((task) => task.status !== "done")
           .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
-          .slice(0, 4);
+          .slice(0, 5);
         setTasks(open);
         setOverdue(list.summary.overdue);
         setError(null);
@@ -66,7 +66,7 @@ export function TodayTasksCard({
   }
 
   return (
-    <DashboardPanel delay={delay}>
+    <DashboardPanel delay={delay} className="flex h-full flex-col">
       <PanelHeader
         icon={ListTodo}
         title="تسک‌های امروز"
@@ -78,7 +78,7 @@ export function TodayTasksCard({
         action={
           <Link
             href="/tasks"
-            className="text-sm font-bold text-primary-deep hover:text-primary"
+            className="text-xs font-bold text-primary-deep hover:text-primary"
           >
             میز کار
           </Link>
@@ -87,17 +87,20 @@ export function TodayTasksCard({
       {error ? (
         <p className="text-sm text-muted-fg">{error}</p>
       ) : tasks.length === 0 ? (
-        <p className="text-sm leading-7 text-muted-fg">
+        <p className="text-sm leading-6 text-muted-fg">
           تسک بازی برای امروز نیست. از میز کار برنامه جدید بسازید.
         </p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="min-h-0 flex-1 space-y-1.5">
           {tasks.map((task) => (
-            <li key={task.id} className="flex items-start gap-2 rounded-2xl border border-border/80 px-3 py-2.5">
+            <li
+              key={task.id}
+              className="flex items-start gap-2 rounded-xl border border-border/70 px-2.5 py-2"
+            >
               <button
                 type="button"
                 onClick={() => void toggle(task)}
-                className={`mt-0.5 inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border ${
+                className={`mt-0.5 inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border ${
                   task.status === "done"
                     ? "border-primary bg-primary text-on-primary"
                     : "border-border"
@@ -107,7 +110,7 @@ export function TodayTasksCard({
                 <Check className="h-3.5 w-3.5" aria-hidden />
               </button>
               <div className="min-w-0 flex-1">
-                <p className={`text-sm font-bold ${task.status === "done" ? "line-through text-muted-fg" : ""}`}>
+                <p className={`text-sm font-bold leading-5 ${task.status === "done" ? "line-through text-muted-fg" : ""}`}>
                   {task.title}
                 </p>
                 <p className="mt-0.5 text-[11px] text-muted-fg">

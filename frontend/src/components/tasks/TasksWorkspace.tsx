@@ -24,6 +24,7 @@ import { getSubjectLabel } from "@/lib/curriculum";
 import type { SubjectId, User } from "@/lib/auth/types";
 import { FormError } from "@/components/auth/FormFields";
 import { TaskForm } from "@/components/tasks/TaskForm";
+import { DashboardPage, DashboardPanel, PageHero } from "@/components/dashboard/ui";
 import {
   JALALI_WEEKDAYS,
   addJalaliMonth,
@@ -264,60 +265,51 @@ export function TasksWorkspace() {
 
   if (isParent && childrenReady && children.length === 0) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 py-10">
-        <div className="rounded-[1.75rem] border border-border bg-surface/90 p-8 text-center shadow-[var(--shadow-lift)]">
+      <DashboardPage>
+        <DashboardPanel padding="p-8" className="mx-auto max-w-lg text-center">
           <p className="font-bold">هنوز فرزندی به حساب شما متصل نیست.</p>
           <p className="mt-2 text-sm leading-7 text-muted-fg">
             کد دعوت دانش‌آموز را در پروفایل وارد کنید تا بتوانید تسک‌های او را تعریف و پیگیری کنید.
           </p>
-          <Link href="/profile" className="btn-primary mt-6 inline-flex">
+          <Link href="/profile" className="btn-primary mt-5 inline-flex">
             پروفایل و کد دعوت
           </Link>
-        </div>
-      </div>
+        </DashboardPanel>
+      </DashboardPage>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl min-w-0 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-      <section className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-surface/90 p-5 shadow-[var(--shadow-lift)] sm:p-7">
-        <div
-          className="pointer-events-none absolute -start-16 -top-20 h-48 w-48 rounded-full bg-primary/15 blur-3xl"
-          aria-hidden
-        />
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold text-primary-deep">میز کار هوشمند</p>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
-              تسک‌های آموزشی
-            </h1>
-            <p className="mt-2 max-w-xl text-sm leading-7 text-muted-fg">
-              تعریف، اولویت‌بندی و پیگیری مطالعه روزانه. نمای تقویم، یادآور تکلیف و آزمون را در یک نگاه نشان می‌دهد.
-            </p>
-          </div>
-          <button type="button" className="btn-primary w-full sm:w-auto" onClick={openCreate}>
+    <DashboardPage>
+      <PageHero
+        kicker="میز کار هوشمند"
+        title="تسک‌های آموزشی"
+        description="تعریف، اولویت‌بندی و پیگیری مطالعه روزانه در فهرست و تقویم شمسی."
+        action={
+          <button type="button" className="btn-primary btn-compact w-full sm:w-auto" onClick={openCreate}>
             <Plus className="h-4 w-4" aria-hidden />
             تسک جدید
           </button>
-        </div>
-
-        {isParent && children.length > 0 ? (
-          <label className="relative mt-5 block max-w-sm">
-            <span className="mb-1.5 block text-sm font-semibold">فرزند</span>
-            <select
-              className="field-control"
-              value={studentId}
-              onChange={(event) => setStudentId(event.target.value)}
-            >
-              {children.map((child) => (
-                <option key={child.id} value={child.id}>
-                  {child.profile.fullName || "دانش‌آموز"}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-      </section>
+        }
+        meta={
+          isParent && children.length > 0 ? (
+            <label className="mt-3 block max-w-xs">
+              <span className="mb-1 block text-xs font-semibold text-muted-fg">فرزند</span>
+              <select
+                className="field-control min-h-10"
+                value={studentId}
+                onChange={(event) => setStudentId(event.target.value)}
+              >
+                {children.map((child) => (
+                  <option key={child.id} value={child.id}>
+                    {child.profile.fullName || "دانش‌آموز"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null
+        }
+      />
 
       <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard label="عقب‌افتاده" value={summary.overdue} tone="accent" />
@@ -329,8 +321,8 @@ export function TasksWorkspace() {
         />
       </ul>
 
-      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex rounded-2xl border border-border bg-surface p-1">
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="inline-flex rounded-xl border border-border bg-surface p-1">
           <ViewButton active={view === "list"} onClick={() => setView("list")} icon={ListTodo}>
             فهرست
           </ViewButton>
@@ -414,7 +406,7 @@ export function TasksWorkspace() {
           onSubmit={handleCreate}
         />
       ) : null}
-    </div>
+    </DashboardPage>
   );
 }
 
@@ -428,10 +420,10 @@ function SummaryCard({
   tone?: "primary" | "accent";
 }) {
   return (
-    <li className="rounded-2xl border border-border/80 bg-surface/90 px-4 py-3 shadow-[var(--shadow-lift)]">
-      <p className="text-xs font-semibold text-muted-fg">{label}</p>
+    <li className="rounded-xl border border-border/70 bg-surface/92 px-3.5 py-3 shadow-[var(--shadow-card)]">
+      <p className="text-[11px] font-semibold text-muted-fg">{label}</p>
       <p
-        className={`mt-1 text-2xl font-extrabold ${
+        className={`mt-0.5 text-2xl font-extrabold leading-none ${
           tone === "accent" && value > 0 ? "text-accent" : "text-primary-deep"
         }`}
       >
@@ -479,7 +471,7 @@ function TaskListView({
 }) {
   if (items.length === 0) {
     return (
-      <div className="mt-6 rounded-[1.75rem] border border-dashed border-border bg-surface/60 px-6 py-12 text-center">
+      <div className="mt-4 rounded-2xl border border-dashed border-border bg-surface/60 px-6 py-10 text-center">
         <p className="font-bold">هنوز تسکی ثبت نشده.</p>
         <p className="mt-1 text-sm text-muted-fg">
           اولین برنامه مطالعه یا تکلیف را با دکمه «تسک جدید» بسازید.
@@ -489,11 +481,11 @@ function TaskListView({
   }
 
   return (
-    <ul className="mt-5 space-y-3">
+    <ul className="mt-4 grid gap-3 xl:grid-cols-2">
       {items.map((task) => (
         <li
           key={task.id}
-          className="rounded-[1.35rem] border border-border/80 bg-surface/90 p-4 shadow-[var(--shadow-lift)]"
+          className="rounded-2xl border border-border/70 bg-surface/92 p-3.5 shadow-[var(--shadow-card)]"
         >
           <div className="flex items-start gap-3">
             <button
@@ -563,7 +555,7 @@ function CalendarView({
   onSelect: (task: Task) => void;
 }) {
   return (
-    <section className="mt-5 overflow-hidden rounded-[1.75rem] border border-border/80 bg-surface/90 shadow-[var(--shadow-lift)]">
+    <section className="mt-4 overflow-hidden rounded-2xl border border-border/70 bg-surface/92 shadow-[var(--shadow-card)]">
       <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-3">
         <button
           type="button"
@@ -594,7 +586,7 @@ function CalendarView({
         {cells.map((day, index) => (
           <div
             key={day?.date ?? `pad-${index}`}
-            className={`min-h-24 border-e border-b border-border/50 p-1.5 last:border-e-0 ${
+            className={`min-h-[6.5rem] border-e border-b border-border/50 p-1.5 last:border-e-0 ${
               day?.isToday ? "bg-soft/50" : ""
             } ${day?.isWeekend ? "bg-background/80" : ""}`}
             title={day ? formatJalaliDay(day.date) : undefined}
