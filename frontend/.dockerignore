@@ -12,3 +12,4 @@ eslint.config.mjs
 AGENTS.md
 CLAUDE.md
 Dockerfile
+Dockerfile.dev

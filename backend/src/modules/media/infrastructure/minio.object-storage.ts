@@ -25,7 +25,10 @@ export type MinioStorageConfig = {
 function origin(endpoint: string, port: number, useSsl: boolean): string {
   const protocol = useSsl ? 'https' : 'http';
   const host = endpoint.includes(':') ? `[${endpoint}]` : endpoint;
-  return `${protocol}://${host}:${port}`;
+  const omitPort = (!useSsl && port === 80) || (useSsl && port === 443);
+  return omitPort
+    ? `${protocol}://${host}`
+    : `${protocol}://${host}:${port}`;
 }
 
 export class MinioObjectStorage implements ObjectStorage {

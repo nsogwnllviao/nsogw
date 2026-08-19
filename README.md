@@ -43,35 +43,34 @@
 
 بیشتر مسیرهای پروفایل، معلم هوشمند، تحلیل و گزارش به هدر `Authorization: Bearer <access-jwt>` نیاز دارند.
 
-## Docker (development — infra only)
+## Docker (development)
 
-PostgreSQL، Redis و MinIO را اجرا می‌کند. API و وب را روی میزبان اجرا کنید.
-
-```bash
-cp .env.example .env
-docker compose -f docker-compose.dev.yml up -d
-```
-
-سپس در دو ترمینال جدا:
+وب، API، PostgreSQL، Redis و MinIO داخل Docker اجرا می‌شوند. Nginx تنها پورت منتشرشده روی میزبان است و فرانت‌اند و بک‌اند با watch به‌روز می‌شوند.
 
 ```bash
-# API — http://localhost:3001
-cd backend && cp .env.example .env && npm install && npm run prisma:generate && npm run prisma:migrate && npm run start:dev
-
-# Web — http://localhost:3000
-cd frontend && cp .env.example .env.local && npm install && npm run dev
+cp .env.dev.example .env.dev
+docker compose --env-file .env.dev -f docker-compose.dev.yml up --build
 ```
 
-| Service | URL |
+| مسیر | سرویس |
 |---|---|
-| Web (local) | http://localhost:3000 |
-| API (local) | http://localhost:3001 |
-| Swagger | http://localhost:3001/docs |
-| MinIO console | http://localhost:9001 |
+| http://localhost/ | وب (Next.js) |
+| http://localhost/api/v1/... | API |
+| http://localhost/docs | Swagger |
+| http://localhost/health | سلامت API |
+| http://localhost/novis/... | فایل‌های MinIO |
 
-## Docker (full stack)
+اگر `HTTP_PORT` را در `.env.dev` عوض کردید، `CORS_ORIGIN`، `API_PUBLIC_URL`، `APP_PUBLIC_URL` و `MINIO_PUBLIC_PORT` را هم با همان پورت هم‌خوان کنید.
 
-وب، API، PostgreSQL، Redis و MinIO را با هم اجرا می‌کند.
+اجرای اختیاری روی میزبان (بدون Nginx): زیرساخت را با `backend/docker-compose.yml` بالا بیاورید و از `backend/.env.example` و `frontend/.env.example` استفاده کنید.
+
+## Docker (production)
+
+وب، API، PostgreSQL، Redis و MinIO را با هم اجرا می‌کند. Nginx تنها ورودی عمومی است:
+
+- `http://localhost/` برای فرانت‌اند
+- `http://localhost/api/v1/...` برای بک‌اند
+- پورت‌های داخلی API، وب، PostgreSQL، Redis و MinIO روی میزبان منتشر نمی‌شوند.
 
 ```bash
 cp .env.example .env

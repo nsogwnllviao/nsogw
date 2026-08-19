@@ -1,7 +1,8 @@
+name: novis-infra
+
 services:
   postgres:
     image: pgvector/pgvector:pg16
-    container_name: novis-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-novis}
@@ -19,7 +20,6 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: novis-redis
     restart: unless-stopped
     command: ['redis-server', '--appendonly', 'yes']
     ports:
@@ -34,7 +34,6 @@ services:
 
   minio:
     image: minio/minio:latest
-    container_name: novis-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
@@ -48,7 +47,6 @@ services:
 
   minio-init:
     image: minio/mc:latest
-    container_name: novis-minio-init
     depends_on:
       minio:
         condition: service_started

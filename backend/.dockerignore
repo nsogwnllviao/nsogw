@@ -17,4 +17,5 @@ test
 **/*.spec.ts
 **/__tests__
 Dockerfile
+Dockerfile.dev
 docker-compose.yml
