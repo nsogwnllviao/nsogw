@@ -74,7 +74,8 @@ export type ChatErrorCode =
   | "DAILY_LIMIT"
   | "EMPTY"
   | "LLM_UNAVAILABLE"
-  | "STORAGE_UNAVAILABLE";
+  | "STORAGE_UNAVAILABLE"
+  | "RATE_LIMIT";
 
 export class ChatError extends Error {
   code: ChatErrorCode;

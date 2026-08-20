@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend lint, test, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://novis:novis@127.0.0.1:5432/novis?schema=public
+      JWT_ACCESS_SECRET: ci-access-secret-16
+      JWT_REFRESH_SECRET: ci-refresh-secret-16
+      MINIO_ROOT_PASSWORD: ci_minio_secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      # Full-tree lint still reports pre-existing prettier debt outside this wave.
+      # These paths cover the rate-limit work and stay clean on PR.
+      - run: npx eslint "src/common/http/**/*.ts" "src/app.module.ts" "src/main.ts" "src/modules/identity/identity.controller.ts" "src/modules/ai-tutor/ai-tutor.controller.ts" "src/modules/health/health.controller.ts" "src/modules/billing/billing-webhook.controller.ts"
+      - run: npm test
+      - run: npm run build
+
+  frontend:
+    name: Frontend lint, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_PUBLIC_API_URL: /api/v1
+      NEXT_PUBLIC_API_STREAM_URL: /api/v1
+      API_PROXY_TARGET: http://localhost:3001
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build

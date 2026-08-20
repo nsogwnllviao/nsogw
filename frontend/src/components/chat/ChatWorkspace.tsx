@@ -42,8 +42,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
 
   const [summaries, setSummaries] = useState<ConversationSummary[]>([]);
   const [conversation, setConversation] = useState<Conversation | null>(null);
-  const [subject, setSubject] = useState<SubjectId>("math");
-  const [draftPrompt, setDraftPrompt] = useState("");
+  const [pickedSubject, setPickedSubject] = useState<SubjectId | null>(null);
   const [usage, setUsage] = useState<DailyUsage | null>(null);
   const [loadingList, setLoadingList] = useState(true);
   const [loadingThread, setLoadingThread] = useState(false);
@@ -88,22 +87,16 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     };
   }, [refreshMeta]);
 
-  useEffect(() => {
-    const fromQuery = searchParams.get("subject");
-    if (isSubjectId(fromQuery)) {
-      setSubject(fromQuery);
-    } else if (user?.profile.subjects[0]) {
-      setSubject(user.profile.subjects[0]);
-    }
+  const querySubject = searchParams.get("subject");
+  const draftPrompt = searchParams.get("prompt") ?? "";
+  const fallbackSubject: SubjectId = user?.profile.subjects[0] ?? "math";
+  const subject: SubjectId = pickedSubject
+    ?? (isSubjectId(querySubject) ? querySubject : fallbackSubject);
 
-    const prompt = searchParams.get("prompt");
-    if (prompt) setDraftPrompt(prompt);
-  }, [user, searchParams]);
+  const visibleConversation = conversationId ? conversation : null;
 
   useEffect(() => {
     if (!conversationId) {
-      setConversation(null);
-      setLoadingThread(false);
       return;
     }
 
@@ -271,7 +264,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   }
 
   const subjectLabel =
-    SUBJECTS.find((s) => s.id === conversation?.subject)?.label ?? "درس";
+    SUBJECTS.find((s) => s.id === visibleConversation?.subject)?.label ?? "درس";
 
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -302,14 +295,14 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
               aria-label="در حال بارگذاری گفتگو"
             />
           </div>
-        ) : conversation ? (
+        ) : visibleConversation ? (
           <>
             <ChatThread
-              messages={conversation.messages}
+              messages={visibleConversation.messages}
               pending={pending}
               streamingText={streamingText}
               ocrNotice={ocrNotice}
-              title={conversation.title}
+              title={visibleConversation.title}
               subjectLabel={subjectLabel}
             />
             <ChatComposer
@@ -322,7 +315,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
           <NewChatPanel
             subject={subject}
             subjects={chatSubjects}
-            onSubjectChange={setSubject}
+            onSubjectChange={setPickedSubject}
             pending={pending}
             disabled={limitReached}
             draftPrompt={draftPrompt}

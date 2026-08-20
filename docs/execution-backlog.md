@@ -17,6 +17,7 @@
 - Docker Compose (Postgres + Redis + MinIO)، Swagger، تست واحد ماژول‌ها
 - موج ۱: `BillingModule` (پلن ماهانه/سالانه، checkout، webhook زرین‌پال idempotent، sandbox جعلی) + CTA ارتقا در چت
 - موج ۲: آپلود عکس تکلیف روی MinIO، OCR فارسی (Tesseract / Google Vision)، استریم SSE پاسخ معلم هوشمند
+- موج ۳: محدودسازی نرخ واقعی روی Auth و چت (`ThrottlerGuard`)؛ CI با GitHub Actions
 
 ---
 
@@ -36,29 +37,13 @@
 
 کاربر واقعی روی این موج سوار می‌شود. قبل از دعوت ۲۰ نفر بتا این‌ها را ببندید.
 
-### ۶. محدودسازی نرخ واقعی روی Auth و چت
+### ۶. محدودسازی نرخ واقعی روی Auth و چت (انجام شد)
 
-**چرا:** `ThrottlerModule` ثبت شده ولی `ThrottlerGuard` اعمال نشده. مسیر login و LLM بدون سقف، هدف سوءاستفاده و هزینه API است.
+`ThrottlerBehindProxyGuard` سراسری است. سقف پیش‌فرض ۱۲۰ درخواست در ۶۰ ثانیه است؛ login / register / password reset ده درخواست در دقیقه به‌ازای IP؛ ارسال پیام چت بیست درخواست در دقیقه. سلامت و webhook زرین‌پال از سقف خارج‌اند. پاسخ ۴۲۹ با `code: RATE_LIMIT`. UUID-bearer فقط در `development`/`test` است.
 
-**چه بسازید:**
+### ۷. CI با GitHub Actions (انجام شد)
 
-- سقف سخت‌گیرانه روی `/auth/login` و `/auth/register`
-- سقف جدا روی `/conversations/:id/messages`
-- در production همان UUID-bearer توسعه را خاموش نگه دارید (الان فقط `development`/`test`)
-
-**تمام وقتی:** حمله سادهٔ تکرار درخواست به ۴۲۹ برسد و کاربر عادی در استفادهٔ معمولی گیر نکند.
-
-### ۷. CI با GitHub Actions
-
-**چرا:** اسپرینت ۱ و الزام نگهداری PRD؛ هنوز workflow در ریپو نیست.
-
-**چه بسازید:**
-
-- روی PR: lint بک‌اند و فرانت، `npm test` بک‌اند، build هر دو
-- migrate در CI در کار نباشد مگر job جدا با Postgres سرویس
-- بدون رد شدن تست، merge نشود
-
-**تمام وقتی:** یک PR شکستهٔ تست روی GitHub قرمز شود.
+روی PR و `main`: lint بک‌اند و فرانت، `npm test` بک‌اند، build هر دو. migrate در این workflow نیست.
 
 ### ۸. بازیابی رمز واقعی
 
@@ -164,9 +149,7 @@
 ## ترتیب یک‌خطی برای برد اجرا
 
 ```
-۱–۵ انجام شد (Billing، سهمیه پلن، آپلود MinIO، OCR، SSE)
-۶ Rate limit
-۷ CI
+۱–۷ انجام شد (Billing، سهمیه پلن، آپلود MinIO، OCR، SSE، rate limit، CI)
 ۸ بازیابی رمز
 ۹ Sentry
 ── دعوت بتا ۲۰ نفر ──

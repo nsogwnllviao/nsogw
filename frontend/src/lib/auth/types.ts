@@ -77,7 +77,8 @@ export type AuthErrorCode =
   | "NOT_FOUND"
   | "UNAUTHORIZED"
   | "VALIDATION"
-  | "INACTIVE_ACCOUNT";
+  | "INACTIVE_ACCOUNT"
+  | "RATE_LIMIT";
 
 export class AuthError extends Error {
   code: AuthErrorCode;

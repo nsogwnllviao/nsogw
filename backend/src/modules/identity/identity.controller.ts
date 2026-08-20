@@ -5,11 +5,10 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { AUTH_RATE_LIMIT } from '../../common/http/rate-limit';
 import { IdentityFacade } from './application/identity.facade';
-import {
-  AuthTokensResponseDto,
-  OkResponseDto,
-} from './dto/auth-response.dto';
+import { AuthTokensResponseDto, OkResponseDto } from './dto/auth-response.dto';
 import {
   LoginDto,
   LogoutDto,
@@ -27,6 +26,9 @@ export class IdentityController {
   constructor(private readonly identity: IdentityFacade) {}
 
   @Post('register')
+  @Throttle({
+    default: { limit: AUTH_RATE_LIMIT.limit, ttl: AUTH_RATE_LIMIT.ttl },
+  })
   @ApiOperation({ summary: 'Register a student or parent account' })
   @ApiCreatedResponse({ type: AuthTokensResponseDto })
   async register(@Body() body: RegisterDto) {
@@ -36,6 +38,9 @@ export class IdentityController {
 
   @Post('login')
   @HttpCode(200)
+  @Throttle({
+    default: { limit: AUTH_RATE_LIMIT.limit, ttl: AUTH_RATE_LIMIT.ttl },
+  })
   @ApiOperation({ summary: 'Login with email and password' })
   @ApiOkResponse({ type: AuthTokensResponseDto })
   async login(@Body() body: LoginDto) {
@@ -45,7 +50,9 @@ export class IdentityController {
 
   @Post('refresh')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Rotate refresh token and issue a new access token' })
+  @ApiOperation({
+    summary: 'Rotate refresh token and issue a new access token',
+  })
   @ApiOkResponse({ type: AuthTokensResponseDto })
   async refresh(@Body() body: RefreshDto) {
     const result = await this.identity.refresh(body.refreshToken);
@@ -62,7 +69,12 @@ export class IdentityController {
 
   @Post('password/reset')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Request a password reset (MVP: no email sent yet)' })
+  @Throttle({
+    default: { limit: AUTH_RATE_LIMIT.limit, ttl: AUTH_RATE_LIMIT.ttl },
+  })
+  @ApiOperation({
+    summary: 'Request a password reset (MVP: no email sent yet)',
+  })
   @ApiOkResponse({ type: OkResponseDto })
   async requestPasswordReset(@Body() body: PasswordResetRequestDto) {
     return this.identity.requestPasswordReset(body.email);

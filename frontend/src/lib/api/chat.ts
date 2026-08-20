@@ -30,6 +30,7 @@ const CHAT_ERROR_CODES: ChatErrorCode[] = [
   "EMPTY",
   "LLM_UNAVAILABLE",
   "STORAGE_UNAVAILABLE",
+  "RATE_LIMIT",
 ];
 
 function isChatErrorCode(value: string | undefined): value is ChatErrorCode {

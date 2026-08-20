@@ -101,7 +101,7 @@ flowchart TB
 | اعتبارسنجی env | Zod | `backend/src/common/config/env.validation.ts` |
 | مستند API | Swagger / OpenAPI در `/docs` | Bearer JWT |
 | لاگ | Pino (`nestjs-pino`)، redact هدر Authorization | سطح از `LOG_LEVEL` |
-| محدودسازی نرخ | `@nestjs/throttler` ثبت شده (۱۲۰ req / ۶۰s) | **Guard سراسری هنوز وصل نیست** |
+| محدودسازی نرخ | `@nestjs/throttler` + `ThrottlerBehindProxyGuard` سراسری؛ Auth ۱۰/دقیقه، چت ۲۰/دقیقه، بقیه ۱۲۰/دقیقه؛ `trustProxy` برای Nginx |
 | آپلود فایل | `@fastify/multipart` سقف ۵ MiB؛ jpeg/png/webp | `backend/src/common/http/register-multipart.ts` |
 
 ### ۳.۲ داده و جانبی
@@ -878,7 +878,7 @@ Swagger: `http://localhost:3001/docs` با `addBearerAuth()`.
 | CORS | لیست origin از env، `credentials: true` |
 | ValidationPipe | فیلد اضافه ممنوع |
 | لاگ | `authorization` و `cookie` redact |
-| Rate limit | ماژول Throttler ثبت شده؛ **APP_GUARD اعمال نشده** |
+| Rate limit | Guard سراسری؛ Auth ۱۰/۶۰s، پیام چت ۲۰/۶۰s، پیش‌فرض ۱۲۰/۶۰s؛ سلامت و webhook پرداخت بدون سقف |
 | داده کودک | حداقل فیلد؛ بدون فروش داده؛ سرور هدف داخل ایران (عملیاتی، نه در کد) |
 | توکن در کلاینت | localStorage — XSS به نشست دسترسی دارد؛ کوکی HttpOnly برای access هنوز نیست |
 | UUID Bearer | فقط development/test |
@@ -956,9 +956,9 @@ Jest روی `backend/src/**/*.spec.ts` و e2e با `test/app.e2e-spec.ts`.
 | RAG + pgvector | ایمیج هست، ایندکس محتوا نیست |
 | OpenAPI مشترک با فرانت | Swagger هست؛ پکیج تایپ مشترک نیست |
 | Event bus دامنه | نیست — فراخوانی همزمان Facade |
-| Throttler روی AI/Auth | ماژول هست، گارد سراسری نیست |
+| Throttler روی AI/Auth | پیاده شده؛ ۴۲۹ با `RATE_LIMIT` |
 
-این فاصله‌ها مسیر اسکوپ ۱ باقی‌مانده (rate limit، CI، بازیابی رمز واقعی، Sentry، Redis session) را نشان می‌دهند، نه نقص مدل ماژولار فعلی.
+این فاصله‌ها مسیر اسکوپ ۱ باقی‌مانده (بازیابی رمز واقعی، Sentry، Redis session) را نشان می‌دهند، نه نقص مدل ماژولار فعلی.
 
 ---
 
@@ -995,7 +995,7 @@ Jest روی `backend/src/**/*.spec.ts` و e2e با `test/app.e2e-spec.ts`.
 
 | موضوع | فایل |
 |---|---|
-| ترکیب ماژول‌ها | `backend/src/app.module.ts` |
+| محدودسازی نرخ | `backend/src/common/http/throttler-behind-proxy.guard.ts` |
 | Bootstrap HTTP | `backend/src/main.ts` |
 | اسکیما DB | `backend/prisma/schema.prisma` |
 | گارد JWT | `backend/src/common/auth/auth.guard.ts` |

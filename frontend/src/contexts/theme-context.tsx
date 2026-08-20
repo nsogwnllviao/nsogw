@@ -5,14 +5,12 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useEffectEvent,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import {
   THEME_STORAGE_KEY,
   applyThemeClass,
-  getSystemTheme,
   isThemePreference,
   resolveTheme,
   type ResolvedTheme,
@@ -28,6 +26,13 @@ type ThemeContextValue = {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+const listeners = new Set<() => void>();
+let memoryPreference: ThemePreference | null = null;
+
+function emit() {
+  listeners.forEach((listener) => listener());
+}
+
 function readStoredPreference(): ThemePreference {
   try {
     const stored = localStorage.getItem(THEME_STORAGE_KEY);
@@ -38,34 +43,33 @@ function readStoredPreference(): ThemePreference {
   return "system";
 }
 
+function getClientPreference(): ThemePreference {
+  if (memoryPreference) return memoryPreference;
+  memoryPreference = readStoredPreference();
+  return memoryPreference;
+}
+
+function subscribe(onStoreChange: () => void) {
+  listeners.add(onStoreChange);
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  media.addEventListener("change", onStoreChange);
+  return () => {
+    listeners.delete(onStoreChange);
+    media.removeEventListener("change", onStoreChange);
+  };
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [preference, setPreferenceState] = useState<ThemePreference>("system");
-  const [resolved, setResolved] = useState<ResolvedTheme>("light");
-
-  const syncFromPreference = useEffectEvent((next: ThemePreference) => {
-    const nextResolved = resolveTheme(next);
-    setPreferenceState(next);
-    setResolved(nextResolved);
-    applyThemeClass(nextResolved);
-  });
+  const preference = useSyncExternalStore(
+    subscribe,
+    getClientPreference,
+    () => "system",
+  );
+  const resolved = resolveTheme(preference);
 
   useEffect(() => {
-    syncFromPreference(readStoredPreference());
-  }, []);
-
-  useEffect(() => {
-    if (preference !== "system") return;
-
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => {
-      const nextResolved = getSystemTheme();
-      setResolved(nextResolved);
-      applyThemeClass(nextResolved);
-    };
-
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, [preference]);
+    applyThemeClass(resolved);
+  }, [resolved]);
 
   const setPreference = useCallback((next: ThemePreference) => {
     try {
@@ -73,7 +77,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
-    syncFromPreference(next);
+    memoryPreference = next;
+    emit();
   }, []);
 
   const toggle = useCallback(() => {

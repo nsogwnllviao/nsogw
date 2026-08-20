@@ -1,10 +1,17 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import configuration from './common/config/configuration';
 import { validateEnv } from './common/config/env.validation';
+import {
+  DEFAULT_RATE_LIMIT,
+  RATE_LIMIT_MESSAGE,
+} from './common/http/rate-limit';
+import { ThrottlerBehindProxyGuard } from './common/http/throttler-behind-proxy.guard';
+import { ThrottlerExceptionFilter } from './common/http/throttler-exception.filter';
 import { HealthModule } from './modules/health/health.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { ProfileModule } from './modules/profile/profile.module';
@@ -41,12 +48,16 @@ import { WorkspaceModule } from './modules/workspace/workspace.module';
         redact: ['req.headers.authorization', 'req.headers.cookie'],
       },
     }),
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60_000,
-        limit: 120,
-      },
-    ]),
+    ThrottlerModule.forRoot({
+      errorMessage: RATE_LIMIT_MESSAGE,
+      throttlers: [
+        {
+          name: 'default',
+          ttl: DEFAULT_RATE_LIMIT.ttl,
+          limit: DEFAULT_RATE_LIMIT.limit,
+        },
+      ],
+    }),
     PrismaModule,
     HealthModule,
     IdentityModule,
@@ -56,6 +67,16 @@ import { WorkspaceModule } from './modules/workspace/workspace.module';
     AiTutorModule,
     AnalyticsModule,
     WorkspaceModule,
+  ],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerBehindProxyGuard,
+    },
+    {
+      provide: APP_FILTER,
+      useClass: ThrottlerExceptionFilter,
+    },
   ],
 })
 export class AppModule {}

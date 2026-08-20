@@ -15,6 +15,7 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
 import type { FastifyReply } from 'fastify';
 import { BillingFacade } from './application/billing.facade';
 import { serializeComplete } from './billing.controller';
@@ -24,6 +25,7 @@ import { PaymentCompleteResponseDto } from './dto/billing-response.dto';
 import { ZarinpalWebhookDto } from './dto/billing.dto';
 
 @ApiTags('billing')
+@SkipThrottle()
 @UseFilters(BillingExceptionFilter)
 @Controller('billing')
 export class BillingWebhookController {

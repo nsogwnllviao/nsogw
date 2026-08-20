@@ -13,7 +13,7 @@ import { registerMultipart } from './common/http/register-multipart';
 async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter({ logger: false }),
+    new FastifyAdapter({ logger: false, trustProxy: true }),
     { bufferLogs: true },
   );
 

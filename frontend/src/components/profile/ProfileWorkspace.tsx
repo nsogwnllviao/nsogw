@@ -457,12 +457,12 @@ function ProfileEditForm({ user }: { user: User }) {
 export function ProfileWorkspace() {
   const { user } = useAuth();
   const [linkedChild, setLinkedChild] = useState<User | null>(null);
+  const canLoadChild = Boolean(
+    user && user.role === "parent" && user.profile.completed,
+  );
 
   useEffect(() => {
-    if (!user || user.role !== "parent" || !user.profile.completed) {
-      setLinkedChild(null);
-      return;
-    }
+    if (!canLoadChild) return;
 
     let cancelled = false;
     void fetchMyChildren()
@@ -476,9 +476,11 @@ export function ProfileWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [canLoadChild, user]);
 
   if (!user) return null;
+
+  const child = canLoadChild ? linkedChild : null;
 
   const isStudent = user.role === "student";
   const gradeLabel = GRADES.find((g) => g.value === user.profile.grade)?.label;
@@ -516,7 +518,7 @@ export function ProfileWorkspace() {
           </DashboardPanel>
           {isStudent && inviteCode ? <InviteCodeCard code={inviteCode} /> : null}
           {!isStudent && user.profile.completed ? (
-            <LinkedChildCard child={linkedChild} />
+            <LinkedChildCard child={child} />
           ) : null}
         </div>
         <div className="lg:col-span-7">

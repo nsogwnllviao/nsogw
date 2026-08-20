@@ -22,6 +22,7 @@ const ERROR_MESSAGES: Partial<Record<AuthErrorCode, string>> = {
   UNAUTHORIZED: "لطفاً دوباره وارد شوید.",
   VALIDATION: "اطلاعات وارد شده معتبر نیست.",
   INACTIVE_ACCOUNT: "این حساب غیرفعال است.",
+  RATE_LIMIT: "تعداد تلاش‌ها زیاد است. کمی بعد دوباره تلاش کنید.",
 };
 
 function toAuthError(error: unknown, fallback: string): AuthError {

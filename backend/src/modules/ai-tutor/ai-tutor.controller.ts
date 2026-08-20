@@ -22,6 +22,8 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { CHAT_RATE_LIMIT } from '../../common/http/rate-limit';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuthGuard, CurrentUser, type AuthUser } from '../../common/auth';
 import { AiTutorFacade } from './application/ai-tutor.facade';
@@ -122,6 +124,9 @@ export class AiTutorController {
 
   @Post(':id/messages')
   @HttpCode(200)
+  @Throttle({
+    default: { limit: CHAT_RATE_LIMIT.limit, ttl: CHAT_RATE_LIMIT.ttl },
+  })
   @ApiOperation({
     summary: 'Send a student message and receive the tutor reply (JSON or SSE)',
   })

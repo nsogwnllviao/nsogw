@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -39,15 +38,12 @@ export function ChatComposer({
   const [fileError, setFileError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (!file) {
-      setPreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+  function revokePreview() {
+    setPreview((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return null;
+    });
+  }
 
   async function submit() {
     const content = value.trim();
@@ -55,6 +51,7 @@ export function ChatComposer({
     setValue("");
     const selected = file;
     setFile(null);
+    revokePreview();
     await onSend({ content, file: selected });
   }
 
@@ -84,6 +81,10 @@ export function ChatComposer({
       return;
     }
     setFile(next);
+    setPreview((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return URL.createObjectURL(next);
+    });
   }
 
   const canSend = Boolean(value.trim() || file);
@@ -105,7 +106,10 @@ export function ChatComposer({
             <button
               type="button"
               className="rounded-full p-1 text-muted-fg hover:bg-surface"
-              onClick={() => setFile(null)}
+              onClick={() => {
+                setFile(null);
+                revokePreview();
+              }}
               aria-label="حذف عکس"
             >
               <X className="h-4 w-4" />
