@@ -77,10 +77,7 @@ export class ExamController {
     summary: 'Generate an exam by randomly picking from filtered bank items',
   })
   @ApiCreatedResponse({ type: ExamResponseDto })
-  async generate(
-    @CurrentUser() user: AuthUser,
-    @Body() body: GenerateExamDto,
-  ) {
+  async generate(@CurrentUser() user: AuthUser, @Body() body: GenerateExamDto) {
     const exam = await this.exams.generateExam(user, body);
     return serializeExam(exam, user);
   }

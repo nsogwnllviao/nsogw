@@ -58,7 +58,10 @@ export class UploadAttachmentUseCase {
       });
     } catch (error) {
       if (error instanceof MediaDomainError) {
-        throw new AiTutorDomainError(error.code === 'VALIDATION' ? 'VALIDATION' : 'STORAGE_UNAVAILABLE', error.message);
+        throw new AiTutorDomainError(
+          error.code === 'VALIDATION' ? 'VALIDATION' : 'STORAGE_UNAVAILABLE',
+          error.message,
+        );
       }
       throw error;
     }

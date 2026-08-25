@@ -104,10 +104,17 @@ export interface ProfileRepository {
     excludeStudentId: string,
   ): Promise<string[]>;
   ensureRoleShell(userId: string, role: string): Promise<void>;
-  saveStudentProfile(input: PersistStudentProfileInput): Promise<ProfileUserRecord>;
-  saveParentProfile(input: PersistParentProfileInput): Promise<ProfileUserRecord>;
+  saveStudentProfile(
+    input: PersistStudentProfileInput,
+  ): Promise<ProfileUserRecord>;
+  saveParentProfile(
+    input: PersistParentProfileInput,
+  ): Promise<ProfileUserRecord>;
   saveBasicProfile(input: PersistBasicProfileInput): Promise<ProfileUserRecord>;
-  inviteCodeExists(inviteCode: string, excludeUserId?: string): Promise<boolean>;
+  inviteCodeExists(
+    inviteCode: string,
+    excludeUserId?: string,
+  ): Promise<boolean>;
 }
 
 export function toProfileView(record: ProfileUserRecord): UserProfileView {

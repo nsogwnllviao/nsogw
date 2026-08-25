@@ -8,7 +8,9 @@ export class AuthTokensResponseDto {
   @ApiProperty()
   refreshToken!: string;
 
-  @ApiProperty({ description: 'Access token expiry as unix epoch milliseconds' })
+  @ApiProperty({
+    description: 'Access token expiry as unix epoch milliseconds',
+  })
   expiresAt!: number;
 
   @ApiProperty({ type: ProfileResponseDto })

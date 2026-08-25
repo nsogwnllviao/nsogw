@@ -18,11 +18,13 @@ export class ProfileExceptionFilter implements ExceptionFilter {
     const status = httpError.getStatus();
     const body = httpError.getResponse();
 
-    void response.status(status).send(
-      typeof body === 'string'
-        ? { statusCode: status, message: body, code: exception.code }
-        : { ...(body as object), code: exception.code },
-    );
+    void response
+      .status(status)
+      .send(
+        typeof body === 'string'
+          ? { statusCode: status, message: body, code: exception.code }
+          : { ...body, code: exception.code },
+      );
   }
 
   private toHttpException(error: ProfileDomainError) {

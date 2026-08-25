@@ -49,7 +49,13 @@ export class UpdateMyProfileUseCase {
     await this.profiles.ensureRoleShell(authUser.id, authUser.role);
 
     if (authUser.role === 'student') {
-      return this.updateStudent(authUser.id, existing, command, fullName, phone);
+      return this.updateStudent(
+        authUser.id,
+        existing,
+        command,
+        fullName,
+        phone,
+      );
     }
 
     if (authUser.role === 'parent') {
@@ -68,7 +74,9 @@ export class UpdateMyProfileUseCase {
 
   private async updateStudent(
     userId: string,
-    existing: NonNullable<Awaited<ReturnType<ProfileRepository['findByUserId']>>>,
+    existing: NonNullable<
+      Awaited<ReturnType<ProfileRepository['findByUserId']>>
+    >,
     command: UpdateProfileCommand,
     fullName: string,
     phone: string | null,
@@ -121,7 +129,9 @@ export class UpdateMyProfileUseCase {
 
   private async updateParent(
     userId: string,
-    existing: NonNullable<Awaited<ReturnType<ProfileRepository['findByUserId']>>>,
+    existing: NonNullable<
+      Awaited<ReturnType<ProfileRepository['findByUserId']>>
+    >,
     command: UpdateProfileCommand,
     fullName: string,
     phone: string | null,

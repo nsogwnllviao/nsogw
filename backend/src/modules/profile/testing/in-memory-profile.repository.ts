@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/require-await */
 import type {
   LinkedChildRecord,
   PersistBasicProfileInput,
@@ -42,7 +43,11 @@ export class InMemoryProfileRepository implements ProfileRepository {
   async listChildren(parentId: string): Promise<LinkedChildRecord[]> {
     return this.links
       .filter((link) => link.parentId === parentId)
-      .map(({ parentId: _parentId, ...child }) => structuredClone(child));
+      .map((link) => {
+        const { parentId: unusedParentId, ...child } = link;
+        void unusedParentId;
+        return structuredClone(child);
+      });
   }
 
   async findLinkedChild(
@@ -53,7 +58,8 @@ export class InMemoryProfileRepository implements ProfileRepository {
       (item) => item.parentId === parentId && item.studentId === studentId,
     );
     if (!link) return null;
-    const { parentId: _parentId, ...child } = link;
+    const { parentId: unusedParentId, ...child } = link;
+    void unusedParentId;
     return structuredClone(child);
   }
 

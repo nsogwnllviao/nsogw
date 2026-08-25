@@ -39,15 +39,16 @@ function teacherAuth(): AuthUser {
 
 function makeBilling(planCode: string) {
   return {
-    getEntitlement: async (userId: string): Promise<BillingEntitlement> => ({
-      beneficiaryUserId: userId,
-      planCode,
-      status: planCode === FREE_PLAN_CODE ? 'free' : 'active',
-      startsAt: null,
-      endsAt: null,
-      dailyQuestionLimit: planCode === FREE_PLAN_CODE ? 10 : 50,
-      provider: null,
-    }),
+    getEntitlement: (userId: string): Promise<BillingEntitlement> =>
+      Promise.resolve({
+        beneficiaryUserId: userId,
+        planCode,
+        status: planCode === FREE_PLAN_CODE ? 'free' : 'active',
+        startsAt: null,
+        endsAt: null,
+        dailyQuestionLimit: planCode === FREE_PLAN_CODE ? 10 : 50,
+        provider: null,
+      }),
   };
 }
 
@@ -88,7 +89,7 @@ describe('CreateExamUseCase quota', () => {
         title: `آزمون ${i + 1}`,
         grade: 9,
         subject: 'math',
-        questionIds: [questions[0]!],
+        questionIds: [questions[0]],
       });
     }
     await expect(
@@ -96,7 +97,7 @@ describe('CreateExamUseCase quota', () => {
         title: 'آزمون ۴',
         grade: 9,
         subject: 'math',
-        questionIds: [questions[0]!],
+        questionIds: [questions[0]],
       }),
     ).rejects.toMatchObject({ code: 'EXAM_QUOTA' });
   });
@@ -108,7 +109,7 @@ describe('CreateExamUseCase quota', () => {
         title: `آزمون معلم ${i + 1}`,
         grade: 9,
         subject: 'math',
-        questionIds: [questions[i % questions.length]!],
+        questionIds: [questions[i % questions.length]],
       });
       expect(exam.ownerStudentId).toBeNull();
     }
@@ -121,7 +122,7 @@ describe('CreateExamUseCase quota', () => {
         title: `آزمون پولی ${i + 1}`,
         grade: 9,
         subject: 'math',
-        questionIds: [questions[0]!],
+        questionIds: [questions[0]],
       });
     }
     const list = await exams.list({ creatorUserId: STUDENT_ID });
@@ -140,12 +141,7 @@ describe('GenerateExamUseCase', () => {
       quotas,
       makeBilling(FREE_PLAN_CODE) as never,
     );
-    const useCase = new GenerateExamUseCase(
-      exams,
-      bank,
-      makeProfiles(),
-      quota,
-    );
+    const useCase = new GenerateExamUseCase(exams, bank, makeProfiles(), quota);
 
     await expect(
       useCase.execute(studentAuth(), {

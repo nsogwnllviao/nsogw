@@ -53,7 +53,10 @@ export class IdentityFacade {
 
     const existing = await this.prisma.user.findUnique({ where: { email } });
     if (existing) {
-      throw new IdentityDomainError('EMAIL_TAKEN', 'Email is already registered');
+      throw new IdentityDomainError(
+        'EMAIL_TAKEN',
+        'Email is already registered',
+      );
     }
 
     const passwordHash = await hashPassword(command.password);
@@ -66,9 +69,7 @@ export class IdentityFacade {
         role: command.role,
         status: 'active',
         student:
-          command.role === 'student'
-            ? { create: { subjects: [] } }
-            : undefined,
+          command.role === 'student' ? { create: { subjects: [] } } : undefined,
         parent: command.role === 'parent' ? { create: {} } : undefined,
       },
       select: { id: true, role: true, email: true },
@@ -129,7 +130,7 @@ export class IdentityFacade {
     const tokens = await this.tokens.rotateRefreshToken(refreshToken, user);
     const profile = await this.profiles.getProfile({
       id: user.id,
-      role: user.role as AuthUser['role'],
+      role: user.role,
       email: user.email,
       status: 'active',
     });
@@ -151,7 +152,10 @@ export class IdentityFacade {
     });
 
     if (!user) {
-      throw new IdentityDomainError('NOT_FOUND', 'No account found for this email');
+      throw new IdentityDomainError(
+        'NOT_FOUND',
+        'No account found for this email',
+      );
     }
 
     // MVP: no email delivery yet — accept the request so the UI can show success.

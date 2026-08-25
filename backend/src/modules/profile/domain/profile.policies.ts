@@ -19,7 +19,9 @@ export function isAcademicTrack(value: string): value is AcademicTrack {
   return (ACADEMIC_TRACKS as readonly string[]).includes(value);
 }
 
-export function normalizePhone(phone: string | null | undefined): string | null {
+export function normalizePhone(
+  phone: string | null | undefined,
+): string | null {
   if (phone == null) return null;
   const trimmed = phone.trim();
   if (!trimmed) return null;
@@ -55,15 +57,16 @@ export function assertValidGrade(grade: number): void {
   }
 }
 
-export function assertStudentCompletion(
-  command: UpdateProfileCommand,
-): {
+export function assertStudentCompletion(command: UpdateProfileCommand): {
   grade: number;
   track: AcademicTrack | null;
   subjects: string[];
 } {
   if (command.grade == null) {
-    throw new ProfileDomainError('VALIDATION', 'Grade is required for students');
+    throw new ProfileDomainError(
+      'VALIDATION',
+      'Grade is required for students',
+    );
   }
   assertValidGrade(command.grade);
 

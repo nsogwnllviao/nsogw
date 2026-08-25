@@ -45,13 +45,11 @@ describe('mapPrismaUniqueConflict', () => {
 
   it('wraps async operations', async () => {
     await expect(
-      withProfileUniqueConflict(async () => {
-        throw uniqueError(['phone']);
-      }),
+      withProfileUniqueConflict(() => Promise.reject(uniqueError(['phone']))),
     ).rejects.toMatchObject({ code: 'CONFLICT' });
 
     await expect(
-      withProfileUniqueConflict(async () => 'ok'),
+      withProfileUniqueConflict(() => Promise.resolve('ok')),
     ).resolves.toBe('ok');
   });
 });

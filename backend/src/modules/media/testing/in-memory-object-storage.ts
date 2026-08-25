@@ -1,6 +1,9 @@
 /* eslint-disable @typescript-eslint/require-await */
 import { MediaDomainError } from '../domain/media.errors';
-import type { ObjectStorage, PutObjectInput } from '../infrastructure/object-storage';
+import type {
+  ObjectStorage,
+  PutObjectInput,
+} from '../infrastructure/object-storage';
 
 export class InMemoryObjectStorage implements ObjectStorage {
   readonly objects = new Map<string, { body: Uint8Array; mime: string }>();

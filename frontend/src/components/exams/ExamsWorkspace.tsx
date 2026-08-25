@@ -26,6 +26,7 @@ import {
 export function ExamsWorkspace() {
   const { user } = useAuth();
   const [children, setChildren] = useState<User[]>([]);
+  const [childrenReady, setChildrenReady] = useState(false);
   const [studentId, setStudentId] = useState("");
   const [items, setItems] = useState<Exam[]>([]);
   const [quota, setQuota] = useState<ExamQuota | null>(null);
@@ -35,7 +36,8 @@ export function ExamsWorkspace() {
   const isParent = user?.role === "parent";
 
   useEffect(() => {
-    if (!user || user.role !== "parent") return;
+    if (!user) return;
+    if (user.role !== "parent") return;
     let cancelled = false;
     void fetchMyChildren()
       .then((next) => {
@@ -53,6 +55,9 @@ export function ExamsWorkspace() {
             err instanceof ExamError ? err.message : "بارگذاری فرزندان ناموفق بود.",
           );
         }
+      })
+      .finally(() => {
+        if (!cancelled) setChildrenReady(true);
       });
     return () => {
       cancelled = true;
@@ -61,10 +66,7 @@ export function ExamsWorkspace() {
 
   useEffect(() => {
     if (!user) return;
-    if (isParent && !studentId) {
-      setLoading(false);
-      return;
-    }
+    if (isParent && !studentId) return;
     let cancelled = false;
     (async () => {
       setLoading(true);
@@ -108,6 +110,23 @@ export function ExamsWorkspace() {
     : quota
       ? `${quota.used} از ${quota.limit} در ماه ${quota.month}`
       : "—";
+  const showLoading = isParent && !childrenReady ? true : loading;
+
+  if (isParent && childrenReady && children.length === 0) {
+    return (
+      <DashboardPage>
+        <DashboardPanel padding="p-8" className="mx-auto max-w-lg text-center">
+          <p className="font-bold">هنوز فرزندی به حساب شما متصل نیست.</p>
+          <p className="mt-2 text-sm leading-7 text-muted-fg">
+            کد دعوت دانش‌آموز را در پروفایل وارد کنید تا بتوانید آزمون بسازید.
+          </p>
+          <Link href="/profile" className="btn-primary mt-5 inline-flex">
+            پروفایل و کد دعوت
+          </Link>
+        </DashboardPanel>
+      </DashboardPage>
+    );
+  }
 
   return (
     <DashboardPage>
@@ -167,7 +186,7 @@ export function ExamsWorkspace() {
       <FormError message={error} />
 
       <div className="mt-4 grid gap-3">
-        {loading ? (
+        {showLoading ? (
           <DashboardPanel>
             <p className="text-sm text-muted-fg">در حال بارگذاری…</p>
           </DashboardPanel>

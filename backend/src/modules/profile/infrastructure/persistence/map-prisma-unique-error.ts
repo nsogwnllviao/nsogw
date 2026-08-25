@@ -24,10 +24,7 @@ export function mapPrismaUniqueConflict(error: unknown): never {
       );
     }
     if (joined.includes('invite_code') || joined.includes('invitecode')) {
-      throw new ProfileDomainError(
-        'CONFLICT',
-        'Invite code is already in use',
-      );
+      throw new ProfileDomainError('CONFLICT', 'Invite code is already in use');
     }
     throw new ProfileDomainError('CONFLICT', 'Unique constraint violated');
   }

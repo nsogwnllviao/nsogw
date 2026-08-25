@@ -12,12 +12,12 @@ export class InMemoryRefreshTokenStore implements RefreshTokenStore {
 
   constructor(private readonly clock: () => number = Date.now) {}
 
-  async create(
+  create(
     userId: string,
     ttlMs: number,
     familyId?: string,
   ): Promise<RefreshSessionRecord> {
-    return this.createSync(userId, ttlMs, familyId);
+    return Promise.resolve(this.createSync(userId, ttlMs, familyId));
   }
 
   async consume(
@@ -59,10 +59,7 @@ export class InMemoryRefreshTokenStore implements RefreshTokenStore {
       };
     }
 
-    if (
-      isWithinReuseGrace(session.consumedAt, now) &&
-      session.replacedByJti
-    ) {
+    if (isWithinReuseGrace(session.consumedAt, now) && session.replacedByJti) {
       const replacement = this.sessions.get(session.replacedByJti);
       if (
         replacement &&
@@ -88,16 +85,18 @@ export class InMemoryRefreshTokenStore implements RefreshTokenStore {
     if (session) await this.revokeFamily(session.familyId);
   }
 
-  async revokeFamily(familyId: string): Promise<void> {
+  revokeFamily(familyId: string): Promise<void> {
     for (const [key, session] of this.sessions) {
       if (session.familyId === familyId) this.sessions.delete(key);
     }
+    return Promise.resolve();
   }
 
-  async revokeAllForUser(userId: string): Promise<void> {
+  revokeAllForUser(userId: string): Promise<void> {
     for (const [key, session] of this.sessions) {
       if (session.userId === userId) this.sessions.delete(key);
     }
+    return Promise.resolve();
   }
 
   private createSync(

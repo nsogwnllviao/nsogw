@@ -42,9 +42,9 @@ export class GoogleVisionOcrProvider implements OcrProvider {
       },
     );
 
-    const payload = (await response.json().catch(() => null)) as
-      | VisionResponse
-      | null;
+    const payload = (await response
+      .json()
+      .catch(() => null)) as VisionResponse | null;
     if (!response.ok) {
       this.logger.warn(
         `Vision HTTP ${response.status}: ${payload?.error?.message ?? 'unknown'}`,

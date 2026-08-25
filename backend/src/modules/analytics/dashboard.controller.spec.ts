@@ -78,7 +78,7 @@ const STUDENT_ID = '11111111-1111-1111-1111-111111111111';
 const PARENT_ID = '22222222-2222-2222-2222-222222222222';
 const STUDENT_HEADER = `Bearer ${STUDENT_ID}:student`;
 const PARENT_HEADER = `Bearer ${PARENT_ID}:parent`;
-const NOW = new Date('2026-08-15T10:00:00.000Z');
+const NOW = new Date();
 
 describe('Analytics HTTP', () => {
   let app: NestFastifyApplication;

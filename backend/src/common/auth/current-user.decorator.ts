@@ -8,7 +8,9 @@ import { AUTH_USER_KEY } from './auth-user';
  */
 export const CurrentUser = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): AuthUser => {
-    const request = ctx.switchToHttp().getRequest<{ [AUTH_USER_KEY]?: AuthUser }>();
+    const request = ctx
+      .switchToHttp()
+      .getRequest<{ [AUTH_USER_KEY]?: AuthUser }>();
     const user = request[AUTH_USER_KEY];
     if (!user) {
       throw new Error('CurrentUser used without AuthGuard');

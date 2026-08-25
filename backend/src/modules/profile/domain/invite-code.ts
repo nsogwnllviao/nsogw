@@ -29,7 +29,7 @@ function defaultRandomInt(max: number): number {
   if (typeof crypto !== 'undefined' && 'getRandomValues' in crypto) {
     const buf = new Uint32Array(1);
     crypto.getRandomValues(buf);
-    return buf[0]! % max;
+    return buf[0] % max;
   }
   return Math.floor(Math.random() * max);
 }

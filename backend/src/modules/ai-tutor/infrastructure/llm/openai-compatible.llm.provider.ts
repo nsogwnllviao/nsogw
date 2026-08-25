@@ -91,9 +91,9 @@ export class OpenAiCompatibleLlmProvider implements LlmProvider {
     }
 
     if (!response.ok || !response.body) {
-      const payload = (await response.json().catch(() => null)) as
-        | OpenAiChatResponse
-        | null;
+      const payload = (await response
+        .json()
+        .catch(() => null)) as OpenAiChatResponse | null;
       this.logger.warn(
         `LLM HTTP ${response.status}: ${payload?.error?.message ?? 'unknown'}`,
       );

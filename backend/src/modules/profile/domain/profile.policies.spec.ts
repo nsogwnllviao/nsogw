@@ -48,9 +48,9 @@ describe('profile.policies', () => {
 
   describe('assertStudentCompletion', () => {
     it('requires grade, subjects, and track for upper secondary', () => {
-      expect(() =>
-        assertStudentCompletion({ subjects: ['math'] }),
-      ).toThrow(ProfileDomainError);
+      expect(() => assertStudentCompletion({ subjects: ['math'] })).toThrow(
+        ProfileDomainError,
+      );
 
       expect(() =>
         assertStudentCompletion({ grade: 11, subjects: ['math'] }),
@@ -81,7 +81,9 @@ describe('profile.policies', () => {
     it('validates invite format', () => {
       expect(assertParentChildInviteCode('novis-9a2k')).toBe('NOVIS-9A2K');
       expect(() => assertParentChildInviteCode('')).toThrow(ProfileDomainError);
-      expect(() => assertParentChildInviteCode('BAD')).toThrow(ProfileDomainError);
+      expect(() => assertParentChildInviteCode('BAD')).toThrow(
+        ProfileDomainError,
+      );
     });
   });
 });

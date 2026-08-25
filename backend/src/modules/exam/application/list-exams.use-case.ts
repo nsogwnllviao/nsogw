@@ -77,7 +77,7 @@ export class GetExamUseCase {
     if (!exam) {
       throw new ExamDomainError('NOT_FOUND', 'آزمون پیدا نشد.');
     }
-    await assertCanAccessExam(this.profiles, authUser, exam);
+    assertCanAccessExam(this.profiles, authUser, exam);
 
     if (!canSeeAnswerKey(authUser.role) && exam.questions) {
       return {
@@ -116,9 +116,12 @@ export class UpdateExamUseCase {
       throw new ExamDomainError('NOT_FOUND', 'آزمون پیدا نشد.');
     }
     if (exam.creatorUserId !== authUser.id) {
-      throw new ExamDomainError('FORBIDDEN', 'فقط سازنده می‌تواند آزمون را ویرایش کند.');
+      throw new ExamDomainError(
+        'FORBIDDEN',
+        'فقط سازنده می‌تواند آزمون را ویرایش کند.',
+      );
     }
-    await assertCanAccessExam(this.profiles, authUser, exam);
+    assertCanAccessExam(this.profiles, authUser, exam);
     const valid = validateUpdateExam(input);
     return this.exams.update(examId, valid);
   }
@@ -137,9 +140,12 @@ export class DeleteExamUseCase {
       throw new ExamDomainError('NOT_FOUND', 'آزمون پیدا نشد.');
     }
     if (exam.creatorUserId !== authUser.id) {
-      throw new ExamDomainError('FORBIDDEN', 'فقط سازنده می‌تواند آزمون را حذف کند.');
+      throw new ExamDomainError(
+        'FORBIDDEN',
+        'فقط سازنده می‌تواند آزمون را حذف کند.',
+      );
     }
-    await assertCanAccessExam(this.profiles, authUser, exam);
+    assertCanAccessExam(this.profiles, authUser, exam);
     await this.exams.delete(examId);
   }
 }

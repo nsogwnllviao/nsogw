@@ -20,6 +20,7 @@ export class FakeLlmProvider implements LlmProvider {
     input: LlmCompletionInput,
     options?: LlmStreamOptions,
   ): AsyncIterable<string> {
+    await Promise.resolve();
     this.calls.push(input);
     if (this.failWith) {
       throw this.failWith;

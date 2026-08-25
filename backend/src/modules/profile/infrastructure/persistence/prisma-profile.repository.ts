@@ -59,7 +59,7 @@ export class PrismaProfileRepository implements ProfileRepository {
         parent: { include: { _count: { select: { children: true } } } },
       },
     });
-    return user ? this.mapUser(user as UserWithRelations) : null;
+    return user ? this.mapUser(user) : null;
   }
 
   async findUserIdByPhone(phone: string): Promise<string | null> {
@@ -222,9 +222,7 @@ export class PrismaProfileRepository implements ProfileRepository {
             schoolName: input.schoolName,
             birthYear: input.birthYear,
             inviteCode: input.inviteCode,
-            ...(input.markCompleted
-              ? { profileCompletedAt: new Date() }
-              : {}),
+            ...(input.markCompleted ? { profileCompletedAt: new Date() } : {}),
           },
         });
       });

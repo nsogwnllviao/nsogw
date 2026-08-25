@@ -59,11 +59,11 @@ export async function resolveExamOwner(
   throw new ExamDomainError('FORBIDDEN', 'نقش شما مجاز به ساخت آزمون نیست.');
 }
 
-export async function assertCanAccessExam(
+export function assertCanAccessExam(
   profiles: ProfileFacade,
   authUser: AuthUser,
   exam: { creatorUserId: string; ownerStudentId: string | null },
-): Promise<void> {
+): void {
   if (exam.creatorUserId === authUser.id) return;
 
   if (
@@ -77,12 +77,7 @@ export async function assertCanAccessExam(
 
   if (authUser.role === 'student' && exam.ownerStudentId === authUser.id) {
     // Student may open exams created for them (e.g. by parent).
-    try {
-      // no extra check — ownership is the student id
-      return;
-    } catch (error) {
-      rethrowProfileError(error);
-    }
+    return;
   }
 
   void profiles;
@@ -101,8 +96,6 @@ export function rethrowProfileError(error: unknown): never {
 
 export function canSeeAnswerKey(role: AuthUser['role']): boolean {
   return (
-    role === 'teacher' ||
-    role === 'school_admin' ||
-    role === 'platform_admin'
+    role === 'teacher' || role === 'school_admin' || role === 'platform_admin'
   );
 }

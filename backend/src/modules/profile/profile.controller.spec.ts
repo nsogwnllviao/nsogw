@@ -125,11 +125,14 @@ describe('ProfileController (http)', () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(JSON.parse(response.payload)).toMatchObject({
-      id: '11111111-1111-1111-1111-111111111111',
-      role: 'student',
-      student: expect.objectContaining({ completed: false }),
-    });
+    const me = JSON.parse(response.payload) as {
+      id: string;
+      role: string;
+      student: { completed: boolean };
+    };
+    expect(me.id).toBe('11111111-1111-1111-1111-111111111111');
+    expect(me.role).toBe('student');
+    expect(me.student.completed).toBe(false);
   });
 
   it('PATCH /me completes student onboarding', async () => {
@@ -148,7 +151,9 @@ describe('ProfileController (http)', () => {
     });
 
     expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.payload);
+    const body = JSON.parse(response.payload) as {
+      student: { completed: boolean; inviteCode: string };
+    };
     expect(body.student.completed).toBe(true);
     expect(body.student.inviteCode).toMatch(/^NOVIS-/);
   });
@@ -176,9 +181,9 @@ describe('ProfileController (http)', () => {
     });
 
     expect(children.statusCode).toBe(200);
-    const list = JSON.parse(children.payload);
+    const list = JSON.parse(children.payload) as Array<{ inviteCode: string }>;
     expect(list).toHaveLength(1);
-    expect(list[0].inviteCode).toBe('NOVIS-9A2K');
+    expect(list[0]?.inviteCode).toBe('NOVIS-9A2K');
   });
 
   it('GET /me/children forbids students', async () => {

@@ -1,8 +1,5 @@
 import { FREE_MONTHLY_EXAM_LIMIT, PAID_MONTHLY_EXAM_LIMIT } from './exam-quota';
-import {
-  validateCreateExam,
-  validateGenerateExam,
-} from './exam';
+import { validateCreateExam, validateGenerateExam } from './exam';
 import { ExamDomainError } from './exam.errors';
 
 describe('exam domain', () => {

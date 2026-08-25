@@ -1,10 +1,6 @@
 /** Authenticated principal attached to the request (Identity contract). */
 export type AuthUserRole =
-  | 'student'
-  | 'parent'
-  | 'teacher'
-  | 'school_admin'
-  | 'platform_admin';
+  'student' | 'parent' | 'teacher' | 'school_admin' | 'platform_admin';
 
 export type AuthUser = {
   id: string;

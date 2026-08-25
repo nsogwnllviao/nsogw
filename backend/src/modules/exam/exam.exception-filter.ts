@@ -5,10 +5,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import {
-  ExamDomainError,
-  type ExamErrorCode,
-} from './domain/exam.errors';
+import { ExamDomainError, type ExamErrorCode } from './domain/exam.errors';
 
 const STATUS_BY_CODE: Record<ExamErrorCode, number> = {
   VALIDATION: HttpStatus.BAD_REQUEST,

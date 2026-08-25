@@ -5,10 +5,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import PDFDocument = require('pdfkit');
 import type { AuthUser } from '../../../common/auth';
 import { subjectLabel } from '../../ai-tutor/domain/subjects';
-import {
-  DIFFICULTY_LABELS_FA,
-  TYPE_LABELS_FA,
-} from '../domain/question';
+import { DIFFICULTY_LABELS_FA, TYPE_LABELS_FA } from '../domain/question';
 import { ExamDomainError } from '../domain/exam.errors';
 import {
   EXAM_REPOSITORY,
@@ -29,10 +26,9 @@ export class ExportExamPdfUseCase {
     if (!exam?.questions) {
       throw new ExamDomainError('NOT_FOUND', 'آزمون پیدا نشد.');
     }
-    await assertCanAccessExam(this.profiles, authUser, exam);
+    assertCanAccessExam(this.profiles, authUser, exam);
 
-    const showKey =
-      canSeeAnswerKey(authUser.role) || exam.includeAnswerKey;
+    const showKey = canSeeAnswerKey(authUser.role) || exam.includeAnswerKey;
 
     return renderExamPdf(
       {
@@ -50,6 +46,7 @@ export class ExportExamPdfUseCase {
 
 function resolveFontPath(): string {
   const candidates = [
+    join(__dirname, '../../analytics/assets/NotoNaskhArabic-Regular.ttf'),
     join(
       process.cwd(),
       'src/modules/analytics/assets/NotoNaskhArabic-Regular.ttf',

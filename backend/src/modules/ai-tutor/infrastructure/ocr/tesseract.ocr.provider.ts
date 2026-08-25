@@ -1,6 +1,10 @@
 import { Logger } from '@nestjs/common';
 import type { Worker } from 'tesseract.js';
-import type { OcrProvider, OcrRecognizeInput, OcrRecognizeResult } from './ocr.provider';
+import type {
+  OcrProvider,
+  OcrRecognizeInput,
+  OcrRecognizeResult,
+} from './ocr.provider';
 
 export class TesseractOcrProvider implements OcrProvider {
   private readonly logger = new Logger(TesseractOcrProvider.name);

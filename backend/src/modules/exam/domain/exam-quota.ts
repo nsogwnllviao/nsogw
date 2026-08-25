@@ -19,9 +19,7 @@ export function tehranMonthKey(now = new Date()): string {
 
 export function roleHasUnlimitedExamQuota(role: AuthUserRole): boolean {
   return (
-    role === 'teacher' ||
-    role === 'school_admin' ||
-    role === 'platform_admin'
+    role === 'teacher' || role === 'school_admin' || role === 'platform_admin'
   );
 }
 

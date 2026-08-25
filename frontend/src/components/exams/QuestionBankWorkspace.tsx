@@ -57,13 +57,13 @@ export function QuestionBankWorkspace() {
   }, [user, allowed, router]);
 
   useEffect(() => {
-    const handle = window.setTimeout(() => setQ(searchInput.trim()), 300);
+    const handle = window.setTimeout(() => {
+      const next = searchInput.trim();
+      setQ(next);
+      setPage(1);
+    }, 300);
     return () => window.clearTimeout(handle);
   }, [searchInput]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [scope, grade, subject, type, difficulty, q, includeInactive]);
 
   useEffect(() => {
     if (!user || !allowed) return;
@@ -136,7 +136,10 @@ export function QuestionBankWorkspace() {
             <button
               key={item.id}
               type="button"
-              onClick={() => setScope(item.id)}
+              onClick={() => {
+                setScope(item.id);
+                setPage(1);
+              }}
               className={`min-h-10 rounded-xl border px-3 text-sm font-bold ${
                 scope === item.id
                   ? "border-primary bg-soft text-primary-deep"
@@ -152,9 +155,10 @@ export function QuestionBankWorkspace() {
             <select
               className="field-control"
               value={grade}
-              onChange={(e) =>
-                setGrade(e.target.value ? Number(e.target.value) : "")
-              }
+              onChange={(e) => {
+                setGrade(e.target.value ? Number(e.target.value) : "");
+                setPage(1);
+              }}
             >
               <option value="">همه پایه‌ها</option>
               {GRADES.map((item) => (
@@ -168,7 +172,10 @@ export function QuestionBankWorkspace() {
             <select
               className="field-control"
               value={subject}
-              onChange={(e) => setSubject(e.target.value)}
+              onChange={(e) => {
+                setSubject(e.target.value);
+                setPage(1);
+              }}
             >
               <option value="">همه درس‌ها</option>
               {SUBJECTS.map((item) => (
@@ -182,7 +189,10 @@ export function QuestionBankWorkspace() {
             <select
               className="field-control"
               value={type}
-              onChange={(e) => setType(e.target.value as QuestionType | "")}
+              onChange={(e) => {
+                setType(e.target.value as QuestionType | "");
+                setPage(1);
+              }}
             >
               <option value="">همه انواع</option>
               {(Object.keys(TYPE_LABELS) as QuestionType[]).map((item) => (
@@ -196,9 +206,10 @@ export function QuestionBankWorkspace() {
             <select
               className="field-control"
               value={difficulty}
-              onChange={(e) =>
-                setDifficulty(e.target.value as QuestionDifficulty | "")
-              }
+              onChange={(e) => {
+                setDifficulty(e.target.value as QuestionDifficulty | "");
+                setPage(1);
+              }}
             >
               <option value="">همه سطوح</option>
               {(Object.keys(DIFFICULTY_LABELS) as QuestionDifficulty[]).map(
@@ -222,7 +233,10 @@ export function QuestionBankWorkspace() {
           <input
             type="checkbox"
             checked={includeInactive}
-            onChange={(e) => setIncludeInactive(e.target.checked)}
+            onChange={(e) => {
+              setIncludeInactive(e.target.checked);
+              setPage(1);
+            }}
           />
           نمایش سوالات غیرفعال
         </label>

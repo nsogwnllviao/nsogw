@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../generated/prisma-client/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
-import type { ExamQuestionLink, ExamRecord, ExamStatus } from '../../domain/exam';
+import type {
+  ExamQuestionLink,
+  ExamRecord,
+  ExamStatus,
+} from '../../domain/exam';
 import type {
   QuestionBankRecord,
   QuestionChoice,

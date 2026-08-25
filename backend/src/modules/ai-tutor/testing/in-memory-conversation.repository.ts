@@ -267,10 +267,7 @@ export class InMemoryConversationRepository implements ConversationRepository {
   private hydrate(row: ConversationRecord): ConversationRecord {
     const byMessage = new Map<string, MessageAttachmentRecord[]>();
     for (const attachment of this.attachments.values()) {
-      if (
-        attachment.conversationId !== row.id ||
-        !attachment.messageId
-      ) {
+      if (attachment.conversationId !== row.id || !attachment.messageId) {
         continue;
       }
       const list = byMessage.get(attachment.messageId) ?? [];

@@ -147,7 +147,10 @@ export class SendMessageUseCase {
     const limit = entitlement.dailyQuestionLimit;
     assertQuotaAvailable({ ...usage, limit }, canUpgrade);
 
-    const recognized = await this.recognizeAttachments(attachments, options.emit);
+    const recognized = await this.recognizeAttachments(
+      attachments,
+      options.emit,
+    );
     const ocrText =
       recognized.find((item) => item.ocrStatus === 'ok' && item.ocrText)
         ?.ocrText ?? null;

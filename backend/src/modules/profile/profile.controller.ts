@@ -1,4 +1,11 @@
-import { Body, Controller, Get, Patch, UseFilters, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Patch,
+  UseFilters,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -32,12 +39,11 @@ export class ProfileController {
   }
 
   @Patch()
-  @ApiOperation({ summary: 'Update current user profile / complete onboarding' })
+  @ApiOperation({
+    summary: 'Update current user profile / complete onboarding',
+  })
   @ApiOkResponse({ type: ProfileResponseDto })
-  async patchMe(
-    @CurrentUser() user: AuthUser,
-    @Body() body: UpdateProfileDto,
-  ) {
+  async patchMe(@CurrentUser() user: AuthUser, @Body() body: UpdateProfileDto) {
     const profile = await this.profiles.updateProfile(user, body);
     return serializeProfile(profile);
   }
