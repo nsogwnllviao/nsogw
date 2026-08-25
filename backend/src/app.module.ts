@@ -21,6 +21,7 @@ import { BillingModule } from './modules/billing/billing.module';
 import { MediaModule } from './modules/media/media.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { WorkspaceModule } from './modules/workspace/workspace.module';
+import { ExamModule } from './modules/exam/exam.module';
 
 @Module({
   imports: [
@@ -67,6 +68,7 @@ import { WorkspaceModule } from './modules/workspace/workspace.module';
     AiTutorModule,
     AnalyticsModule,
     WorkspaceModule,
+    ExamModule,
   ],
   providers: [
     {

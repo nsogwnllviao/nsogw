@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, type InputHTMLAttributes, type ReactNode } from "react";
+import type { UserRole } from "@/lib/auth/types";
 
 type FieldProps = {
   label: string;
@@ -81,9 +82,16 @@ export function FormSuccess({ message }: { message?: string | null }) {
 }
 
 type RoleToggleProps = {
-  value: "student" | "parent";
-  onChange: (value: "student" | "parent") => void;
+  value: UserRole;
+  onChange: (value: UserRole) => void;
 };
+
+const REGISTER_ROLES: Array<{ id: UserRole; label: string }> = [
+  { id: "student", label: "دانش‌آموز" },
+  { id: "parent", label: "ولی" },
+  { id: "teacher", label: "معلم" },
+  { id: "school_admin", label: "مدیر" },
+];
 
 export function RoleToggle({ value, onChange }: RoleToggleProps) {
   const id = useId();
@@ -94,12 +102,7 @@ export function RoleToggle({ value, onChange }: RoleToggleProps) {
         <span id={id} className="sr-only">
           نقش شما
         </span>
-        {(
-          [
-            { id: "student", label: "دانش‌آموز" },
-            { id: "parent", label: "ولی" },
-          ] as const
-        ).map((role) => {
+        {REGISTER_ROLES.map((role) => {
           const selected = value === role.id;
           return (
             <button

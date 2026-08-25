@@ -3,7 +3,7 @@
 
 generator client {
   provider     = "prisma-client"
-  output       = "../src/generated/prisma"
+  output       = "../src/generated/prisma-client"
   moduleFormat = "cjs"
 }
 
@@ -67,6 +67,9 @@ model User {
   paymentsAsPayer       Payment[]       @relation("PaymentPayer")
   paymentsAsBeneficiary Payment[]       @relation("PaymentBeneficiary")
   tasksCreated          Task[]          @relation("TaskCreator")
+  examsCreated          Exam[]          @relation("ExamCreator")
+  examCreationQuotas    ExamCreationQuota[]
+  questionBankItems     QuestionBankItem[]
 
   @@map("users")
 }
@@ -88,6 +91,7 @@ model Student {
   parentLinks   ParentStudentLink[]
   conversations Conversation[]
   tasks         Task[]
+  exams         Exam[]
 
   @@map("students")
 }
@@ -298,4 +302,112 @@ model Task {
   @@index([studentId, status])
   @@index([createdByUserId])
   @@map("tasks")
+}
+
+enum QuestionType {
+  multiple_choice
+  essay
+}
+
+enum QuestionDifficulty {
+  easy
+  medium
+  hard
+  konkoor
+}
+
+enum ExamStatus {
+  draft
+  ready
+  archived
+}
+
+enum QuestionVisibility {
+  catalog
+  shared
+  private
+}
+
+model QuestionBankItem {
+  id          String              @id @default(uuid()) @db.Uuid
+  type        QuestionType
+  difficulty  QuestionDifficulty
+  grade       Int
+  subject     String
+  topic       String
+  stem        String
+  choicesJson Json?               @map("choices_json")
+  correctKey  String?             @map("correct_key")
+  essayRubric String?             @map("essay_rubric")
+  source      String
+  year        Int?
+  isActive    Boolean             @default(true) @map("is_active")
+  ownerUserId String?             @map("owner_user_id") @db.Uuid
+  visibility  QuestionVisibility  @default(catalog)
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+
+  owner         User?          @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+  examQuestions ExamQuestion[]
+
+  @@index([subject, grade, difficulty])
+  @@index([type])
+  @@index([topic])
+  @@index([isActive])
+  @@index([ownerUserId])
+  @@index([visibility])
+  @@map("question_bank_items")
+}
+
+model Exam {
+  id              String             @id @default(uuid()) @db.Uuid
+  creatorUserId   String             @map("creator_user_id") @db.Uuid
+  ownerStudentId  String?            @map("owner_student_id") @db.Uuid
+  title           String
+  grade           Int
+  subject         String
+  topic           String?
+  difficulty      QuestionDifficulty?
+  status          ExamStatus         @default(ready)
+  questionCount   Int                @map("question_count")
+  includeAnswerKey Boolean           @default(false) @map("include_answer_key")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+
+  creator  User             @relation("ExamCreator", fields: [creatorUserId], references: [id], onDelete: Cascade)
+  owner    Student?         @relation(fields: [ownerStudentId], references: [userId], onDelete: SetNull)
+  questions ExamQuestion[]
+
+  @@index([creatorUserId, createdAt])
+  @@index([ownerStudentId])
+  @@index([subject, grade])
+  @@map("exams")
+}
+
+model ExamQuestion {
+  id         String @id @default(uuid()) @db.Uuid
+  examId     String @map("exam_id") @db.Uuid
+  questionId String @map("question_id") @db.Uuid
+  sortOrder  Int    @map("sort_order")
+  points     Int    @default(1)
+
+  exam     Exam             @relation(fields: [examId], references: [id], onDelete: Cascade)
+  question QuestionBankItem @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([examId, questionId])
+  @@index([examId, sortOrder])
+  @@map("exam_questions")
+}
+
+model ExamCreationQuota {
+  userId        String   @map("user_id") @db.Uuid
+  month         String
+  examsCreated  Int      @default(0) @map("exams_created")
+  examsLimit    Int      @map("exams_limit")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, month])
+  @@map("exam_creation_quotas")
 }

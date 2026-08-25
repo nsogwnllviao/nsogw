@@ -16,7 +16,7 @@ export type RegisterCommand = {
   email: string;
   password: string;
   fullName: string;
-  role: 'student' | 'parent';
+  role: 'student' | 'parent' | 'teacher' | 'school_admin';
 };
 
 export type LoginCommand = {
@@ -41,7 +41,13 @@ export class IdentityFacade {
       throw new IdentityDomainError('VALIDATION', 'Full name is required');
     }
 
-    if (command.role !== 'student' && command.role !== 'parent') {
+    const allowedRoles = new Set([
+      'student',
+      'parent',
+      'teacher',
+      'school_admin',
+    ]);
+    if (!allowedRoles.has(command.role)) {
       throw new IdentityDomainError('VALIDATION', 'Invalid role');
     }
 

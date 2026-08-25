@@ -25,9 +25,11 @@ export class RegisterDto {
   @MaxLength(120)
   fullName!: string;
 
-  @ApiProperty({ enum: ['student', 'parent'] })
-  @IsIn(['student', 'parent'])
-  role!: 'student' | 'parent';
+  @ApiProperty({
+    enum: ['student', 'parent', 'teacher', 'school_admin'],
+  })
+  @IsIn(['student', 'parent', 'teacher', 'school_admin'])
+  role!: 'student' | 'parent' | 'teacher' | 'school_admin';
 }
 
 export class LoginDto {

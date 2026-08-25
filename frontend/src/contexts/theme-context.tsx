@@ -60,10 +60,10 @@ function subscribe(onStoreChange: () => void) {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const preference = useSyncExternalStore(
+  const preference = useSyncExternalStore<ThemePreference>(
     subscribe,
     getClientPreference,
-    () => "system",
+    (): ThemePreference => "system",
   );
   const resolved = resolveTheme(preference);
 

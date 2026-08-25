@@ -29,7 +29,9 @@ export class IdentityController {
   @Throttle({
     default: { limit: AUTH_RATE_LIMIT.limit, ttl: AUTH_RATE_LIMIT.ttl },
   })
-  @ApiOperation({ summary: 'Register a student or parent account' })
+  @ApiOperation({
+    summary: 'Register a student, parent, teacher, or school admin account',
+  })
   @ApiCreatedResponse({ type: AuthTokensResponseDto })
   async register(@Body() body: RegisterDto) {
     const result = await this.identity.register(body);

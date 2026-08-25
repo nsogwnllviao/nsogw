@@ -37,7 +37,11 @@ import {
 import { DashboardPage, DashboardPanel } from "@/components/dashboard/ui";
 
 function roleLabel(role: User["role"]) {
-  return role === "student" ? "دانش‌آموز" : "ولی";
+  if (role === "parent") return "ولی";
+  if (role === "teacher") return "معلم";
+  if (role === "school_admin") return "مدیر مدرسه";
+  if (role === "platform_admin") return "مدیر پلتفرم";
+  return "دانش‌آموز";
 }
 
 function InviteCodeCard({ code }: { code: string }) {
@@ -171,6 +175,7 @@ function ProfileEditForm({ user }: { user: User }) {
   const { updateProfile } = useAuth();
   const router = useRouter();
   const isStudent = user.role === "student";
+  const isParent = user.role === "parent";
   const isFirstSetup = !user.profile.completed;
 
   const [fullName, setFullName] = useState(user.profile.fullName);
@@ -277,7 +282,9 @@ function ProfileEditForm({ user }: { user: User }) {
       <p className="mt-1 text-sm leading-7 text-muted-fg">
         {isStudent
           ? `${GRADE_COVERAGE_LABEL}، رشته (متوسطه دوم) و دروس تمرکز را مطابق کتاب درسی وزارت تنظیم کنید.`
-          : "کد دعوت فرزند را وارد کنید تا پیشرفت او در خانه ولی دیده شود."}
+          : isParent
+            ? "کد دعوت فرزند را وارد کنید تا پیشرفت او در خانه ولی دیده شود."
+            : "نام نمایشی و شماره تماس خود را برای پنل معلم یا مدیر به‌روز کنید."}
       </p>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -425,7 +432,7 @@ function ProfileEditForm({ user }: { user: User }) {
               </section>
             ) : null}
           </>
-        ) : (
+        ) : isParent ? (
           <div className="sm:col-span-2">
             <Field
               label="کد دعوت فرزند"
@@ -442,7 +449,7 @@ function ProfileEditForm({ user }: { user: User }) {
             />
             </Field>
           </div>
-        )}
+        ) : null}
 
         <div className="sm:col-span-2">
           <SubmitButton loading={loading}>

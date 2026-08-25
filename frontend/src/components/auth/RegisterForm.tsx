@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
-import { AuthError, type UserRole } from "@/lib/auth/types";
+import { AuthError, isStaffRole, type UserRole } from "@/lib/auth/types";
 import {
   Field,
   FormError,
@@ -29,7 +29,8 @@ export function RegisterForm() {
     setLoading(true);
     try {
       await register({ role, fullName, email, password });
-      router.replace("/profile");
+      const next = isStaffRole(role) ? "/home" : "/profile";
+      router.replace(next);
     } catch (err) {
       setError(err instanceof AuthError ? err.message : "ثبت‌نام ناموفق بود.");
     } finally {

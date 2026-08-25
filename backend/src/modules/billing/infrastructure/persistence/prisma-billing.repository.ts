@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
-import { Prisma } from '../../../../generated/prisma/client';
+import { Prisma } from '../../../../generated/prisma-client/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { extendSubscriptionEnd } from '../../domain/subscription-period';
 import type {

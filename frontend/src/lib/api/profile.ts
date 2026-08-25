@@ -50,7 +50,7 @@ export async function updateMyProfile(
     body.grade = input.grade;
     body.track = input.track ?? null;
     body.subjects = input.subjects;
-  } else {
+  } else if (session.user.role === "parent") {
     body.childInviteCode = input.childInviteCode?.trim().toUpperCase();
   }
 

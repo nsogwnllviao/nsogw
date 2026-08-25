@@ -7,8 +7,10 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ChevronsLeft,
   ChevronsRight,
+  ClipboardList,
   CreditCard,
   LayoutDashboard,
+  Library,
   ListTodo,
   LogOut,
   Menu,
@@ -20,7 +22,7 @@ import {
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { useAuth } from "@/contexts/auth-context";
-import type { UserRole } from "@/lib/auth/types";
+import { isStaffRole, type UserRole } from "@/lib/auth/types";
 
 type AppShellProps = {
   children: ReactNode;
@@ -41,6 +43,10 @@ const titles: Record<string, string> = {
   "/billing/result": "نتیجه پرداخت",
   "/chat": "معلم هوشمند",
   "/tasks": "تسک‌ها",
+  "/exams": "آزمون‌ساز",
+  "/exams/new": "ساخت آزمون",
+  "/question-bank": "بانک سوال",
+  "/question-bank/new": "سوال جدید",
 };
 
 function navItemsFor(role: UserRole | undefined, profileComplete: boolean): NavItem[] {
@@ -51,7 +57,16 @@ function navItemsFor(role: UserRole | undefined, profileComplete: boolean): NavI
     return [
       { href: "/home", label: "خانه", icon: LayoutDashboard },
       { href: "/tasks", label: "تسک‌ها", shortLabel: "تسک", icon: ListTodo },
+      { href: "/exams", label: "آزمون‌ساز", shortLabel: "آزمون", icon: ClipboardList },
       { href: "/billing", label: "اشتراک", icon: CreditCard },
+      { href: "/profile", label: "پروفایل", icon: UserRound },
+    ];
+  }
+  if (isStaffRole(role)) {
+    return [
+      { href: "/home", label: "خانه", icon: LayoutDashboard },
+      { href: "/exams", label: "آزمون‌ساز", shortLabel: "آزمون", icon: ClipboardList },
+      { href: "/question-bank", label: "بانک سوال", shortLabel: "بانک", icon: Library },
       { href: "/profile", label: "پروفایل", icon: UserRound },
     ];
   }
@@ -59,6 +74,7 @@ function navItemsFor(role: UserRole | undefined, profileComplete: boolean): NavI
     { href: "/home", label: "خانه", icon: LayoutDashboard },
     { href: "/chat", label: "معلم هوشمند", shortLabel: "معلم", icon: MessageCircle },
     { href: "/tasks", label: "تسک‌ها", shortLabel: "تسک", icon: ListTodo },
+    { href: "/exams", label: "آزمون‌ساز", shortLabel: "آزمون", icon: ClipboardList },
     { href: "/billing", label: "اشتراک", icon: CreditCard },
     { href: "/profile", label: "پروفایل", icon: UserRound },
   ];
@@ -125,7 +141,26 @@ export function AppShell({ children, variant = "dashboard" }: AppShellProps) {
 
   const title = pageTitle(pathname);
   const homeHref = user?.profile.completed ? "/home" : "/profile";
-  const roleLabel = user?.role === "parent" ? "ولی" : "دانش‌آموز";
+  const roleLabel =
+    user?.role === "parent"
+      ? "ولی"
+      : user?.role === "teacher"
+        ? "معلم"
+        : user?.role === "school_admin"
+          ? "مدیر"
+          : user?.role === "platform_admin"
+            ? "مدیر پلتفرم"
+            : "دانش‌آموز";
+  const panelLabel =
+    user?.role === "parent"
+      ? "پنل اولیاء"
+      : user?.role === "teacher"
+        ? "پنل معلم"
+        : user?.role === "school_admin"
+          ? "پنل مدیر"
+          : user?.role === "platform_admin"
+            ? "پنل پلتفرم"
+            : "پنل دانش‌آموز";
 
   return (
     <div className="mesh-light flex h-dvh min-h-0 w-full overflow-hidden">
@@ -172,7 +207,7 @@ export function AppShell({ children, variant = "dashboard" }: AppShellProps) {
                 Novis
               </span>
               <span className="mt-1 block text-[11px] font-medium text-muted-fg">
-                {user?.role === "parent" ? "پنل اولیاء" : "پنل دانش‌آموز"}
+                {panelLabel}
               </span>
             </span>
           </Link>

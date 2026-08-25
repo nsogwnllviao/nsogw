@@ -53,11 +53,13 @@ export type AuthTokensResponse = {
 };
 
 export function mapApiProfileToUser(profile: ApiProfile): User {
-  const role: UserRole = profile.role === "parent" ? "parent" : "student";
+  const role = normalizeRole(profile.role);
   const completed =
     role === "student"
       ? Boolean(profile.student?.completed)
-      : Boolean(profile.parent?.completed);
+      : role === "parent"
+        ? Boolean(profile.parent?.completed)
+        : Boolean(profile.fullName);
 
   return {
     id: profile.id,
@@ -74,6 +76,14 @@ export function mapApiProfileToUser(profile: ApiProfile): User {
       completed,
     },
   };
+}
+
+function normalizeRole(role: string): UserRole {
+  if (role === "parent") return "parent";
+  if (role === "teacher") return "teacher";
+  if (role === "school_admin") return "school_admin";
+  if (role === "platform_admin") return "platform_admin";
+  return "student";
 }
 
 export function mapChildToUser(child: ApiChildSummary): User {

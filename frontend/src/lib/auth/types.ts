@@ -20,7 +20,12 @@ export {
 
 import type { AcademicTrack, Grade, SubjectId } from "@/lib/curriculum";
 
-export type UserRole = "student" | "parent";
+export type UserRole =
+  | "student"
+  | "parent"
+  | "teacher"
+  | "school_admin"
+  | "platform_admin";
 
 export type UserProfile = {
   fullName: string;
@@ -88,4 +93,10 @@ export class AuthError extends Error {
     this.name = "AuthError";
     this.code = code;
   }
+}
+
+export function isStaffRole(role: UserRole | string | undefined): boolean {
+  return (
+    role === "teacher" || role === "school_admin" || role === "platform_admin"
+  );
 }
