@@ -923,7 +923,9 @@ Swagger: `http://localhost:3001/docs` با `addBearerAuth()`.
 
 Jest روی `backend/src/**/*.spec.ts` و e2e با `test/app.e2e-spec.ts`.
 
-الگوی غالب: Use Case + in-memory repository / Fake LLM؛ بدون Postgres در واحد.
+GitHub Actions روی PR و `main`: lint و build هر دو سمت؛ تست واحد بک‌اند با پوشش؛ Postgres pgvector ۱۶ + `migrate deploy` + e2e؛ اعتبار Compose/Nginx و build ایمیج‌های Docker.
+
+الگوی غالب واحد: Use Case + in-memory repository / Fake LLM؛ بدون Postgres در واحد. e2e AppModule واقعی را با migrate بالا می‌آورد.
 
 | حوزه | نمونه |
 |---|---|

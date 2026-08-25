@@ -43,7 +43,12 @@
 
 ### ۷. CI با GitHub Actions (انجام شد)
 
-روی PR و `main`: lint بک‌اند و فرانت، `npm test` بک‌اند، build هر دو. migrate در این workflow نیست.
+روی PR و `main` چهار job موازی، به‌علاوه یک job جمع‌بندی:
+
+- بک‌اند: lint کامل، تست واحد با پوشش، Prisma validate/generate، build، فونت PDF
+- فرانت: lint و `next build` (standalone)
+- یکپارچگی: Postgres `pgvector/pgvector:pg16`، `prisma migrate deploy`، e2e سلامت/ready و دود هویت/چت/بیلینگ/آزمون/تسک
+- Docker: `compose config` برای prod/dev/infra، `nginx -t`، build ایمیج api و web (بدون push)
 
 ### ۸. بازیابی رمز واقعی
 
