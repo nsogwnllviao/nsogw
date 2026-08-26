@@ -51,6 +51,8 @@ describe('Novis API (e2e)', () => {
         password: 'ci-pass-1234',
         fullName: 'آوا آزمون',
         role: 'student',
+        acceptedTerms: true,
+        parentalConsent: true,
       },
     });
     if (registered.statusCode !== 201) {
@@ -188,7 +190,7 @@ describe('Novis API (e2e)', () => {
 
     const blocked = await inject('POST', `${API}/billing/checkout`, {
       token: accessToken,
-      payload: { planCode: 'student_monthly' },
+      payload: { planCode: 'student_monthly', acceptedTerms: true },
     });
     expect(blocked.statusCode).toBe(403);
     expect(JSON.parse(blocked.payload)).toMatchObject({
@@ -202,7 +204,7 @@ describe('Novis API (e2e)', () => {
 
     const checkout = await inject('POST', `${API}/billing/checkout`, {
       token: accessToken,
-      payload: { planCode: 'student_monthly' },
+      payload: { planCode: 'student_monthly', acceptedTerms: true },
     });
     expect(checkout.statusCode).toBe(201);
     const checkoutBody = JSON.parse(checkout.payload) as { paymentId: string };
@@ -269,6 +271,45 @@ describe('Novis API (e2e)', () => {
       payload: { email, password: 'ci-pass-5678' },
     });
     expect(newLogin.statusCode).toBe(200);
+  });
+
+  it('refuses register and checkout without legal consent', async () => {
+    const denied = await inject('POST', `${API}/auth/register`, {
+      payload: {
+        email: `e2e-legal-${randomUUID()}@novis.test`,
+        password: 'ci-pass-1234',
+        fullName: 'بدون رضایت',
+        role: 'student',
+        acceptedTerms: true,
+      },
+    });
+    expect(denied.statusCode).toBe(403);
+    expect(JSON.parse(denied.payload)).toMatchObject({
+      code: 'PARENTAL_CONSENT_REQUIRED',
+    });
+
+    const noTerms = await inject('POST', `${API}/auth/register`, {
+      payload: {
+        email: `e2e-legal-${randomUUID()}@novis.test`,
+        password: 'ci-pass-1234',
+        fullName: 'بدون قوانین',
+        role: 'parent',
+        acceptedTerms: false,
+      },
+    });
+    expect(noTerms.statusCode).toBe(403);
+    expect(JSON.parse(noTerms.payload)).toMatchObject({
+      code: 'TERMS_NOT_ACCEPTED',
+    });
+
+    const checkout = await inject('POST', `${API}/billing/checkout`, {
+      token: accessToken,
+      payload: { planCode: 'student_monthly', acceptedTerms: false },
+    });
+    expect(checkout.statusCode).toBe(403);
+    expect(JSON.parse(checkout.payload)).toMatchObject({
+      code: 'TERMS_NOT_ACCEPTED',
+    });
   });
 });
 

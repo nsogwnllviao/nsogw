@@ -6,6 +6,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import configuration from './common/config/configuration';
 import { validateEnv } from './common/config/env.validation';
+import { resolvePinoTransport } from './common/logging/pino-transport';
 import {
   DEFAULT_RATE_LIMIT,
   RATE_LIMIT_MESSAGE,
@@ -42,10 +43,7 @@ import { ExamModule } from './modules/exam/exam.module';
     LoggerModule.forRoot({
       pinoHttp: {
         level: process.env.LOG_LEVEL ?? 'info',
-        transport:
-          process.env.NODE_ENV !== 'production'
-            ? { target: 'pino-pretty', options: { singleLine: true } }
-            : undefined,
+        transport: resolvePinoTransport(),
         autoLogging: true,
         redact: ['req.headers.authorization', 'req.headers.cookie'],
       },

@@ -33,8 +33,8 @@ describe('expiry reminder window', () => {
   it('does not resend for the same endsAt', () => {
     expect(alreadySentExpiryReminder(null, endsAt)).toBe(false);
     expect(alreadySentExpiryReminder(endsAt, endsAt)).toBe(true);
-    expect(
-      alreadySentExpiryReminder(addCalendarDays(endsAt, -1), endsAt),
-    ).toBe(false);
+    expect(alreadySentExpiryReminder(addCalendarDays(endsAt, -1), endsAt)).toBe(
+      false,
+    );
   });
 });

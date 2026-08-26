@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -22,6 +23,13 @@ export class CheckoutDto {
   @IsString()
   @IsIn([STUDENT_MONTHLY_PLAN_CODE, STUDENT_YEARLY_PLAN_CODE])
   planCode!: string;
+
+  @ApiProperty({
+    example: true,
+    description: 'Must be true; payer accepts /terms and /privacy',
+  })
+  @IsBoolean()
+  acceptedTerms!: boolean;
 
   @ApiPropertyOptional({
     description: 'Required when a parent pays for a linked child',

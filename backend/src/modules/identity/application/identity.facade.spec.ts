@@ -184,6 +184,8 @@ describe('IdentityFacade.register', () => {
       password: 'password1',
       fullName: 'New Student',
       role: 'student',
+      acceptedTerms: true,
+      parentalConsent: true,
     });
 
     expect(result.accessToken).toBe('access');
@@ -196,6 +198,65 @@ describe('IdentityFacade.register', () => {
     const verifyMail = sendMail.mock.calls[0]?.[0];
     expect(verifyMail?.to).toBe('new@novis.app');
     expect(verifyMail?.text).toContain('/verify-email?token=');
+  });
+
+  it('refuses a student register without parental consent and does not create a user', async () => {
+    const { facade, prisma } = setup(null);
+    prisma.user.findUnique.mockResolvedValue(null);
+
+    await expect(
+      facade.register({
+        email: 'new@novis.app',
+        password: 'password1',
+        fullName: 'New Student',
+        role: 'student',
+        acceptedTerms: true,
+      }),
+    ).rejects.toMatchObject({ code: 'PARENTAL_CONSENT_REQUIRED' });
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses register without accepted terms', async () => {
+    const { facade, prisma } = setup(null);
+    prisma.user.findUnique.mockResolvedValue(null);
+
+    await expect(
+      facade.register({
+        email: 'parent@novis.app',
+        password: 'password1',
+        fullName: 'Parent User',
+        role: 'parent',
+        acceptedTerms: false,
+      }),
+    ).rejects.toMatchObject({ code: 'TERMS_NOT_ACCEPTED' });
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it('stores terms and parental consent timestamps for a student', async () => {
+    const { facade, prisma } = setup(null);
+    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.user.create.mockResolvedValue({
+      id: USER_ID,
+      role: 'student',
+      email: 'new@novis.app',
+      fullName: 'New Student',
+    });
+
+    await facade.register({
+      email: 'new@novis.app',
+      password: 'password1',
+      fullName: 'New Student',
+      role: 'student',
+      acceptedTerms: true,
+      parentalConsent: true,
+    });
+
+    const createMock = prisma.user.create as unknown as {
+      mock: { calls: Array<[{ data: Record<string, unknown> }]> };
+    };
+    const data = createMock.mock.calls[0][0].data;
+    expect(data.termsAcceptedAt).toBeInstanceOf(Date);
+    expect(data.parentalConsentAt).toBeInstanceOf(Date);
   });
 });
 

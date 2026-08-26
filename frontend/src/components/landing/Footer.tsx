@@ -1,4 +1,5 @@
 import { Sparkles } from "lucide-react";
+import Link from "next/link";
 
 export function Footer() {
   return (
@@ -19,30 +20,30 @@ export function Footer() {
           aria-label="لینک‌های پایین صفحه"
           className="flex flex-wrap gap-x-8 gap-y-3 text-sm"
         >
-          <a
-            href="#features"
+          <Link
+            href="/#features"
             className="cursor-pointer text-muted-fg transition-colors duration-200 hover:text-primary"
           >
             قابلیت‌ها
-          </a>
-          <a
-            href="#how"
+          </Link>
+          <Link
+            href="/#how"
             className="cursor-pointer text-muted-fg transition-colors duration-200 hover:text-primary"
           >
             مسیر شروع
-          </a>
-          <a
-            href="#roles"
+          </Link>
+          <Link
+            href="/terms"
             className="cursor-pointer text-muted-fg transition-colors duration-200 hover:text-primary"
           >
-            نقش‌ها
-          </a>
-          <a
-            href="#cta"
+            قوانین استفاده
+          </Link>
+          <Link
+            href="/privacy"
             className="cursor-pointer text-muted-fg transition-colors duration-200 hover:text-primary"
           >
-            شروع کنید
-          </a>
+            حریم خصوصی
+          </Link>
         </nav>
       </div>
       <div className="border-t border-border/60">

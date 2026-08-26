@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { AuthError, isStaffRole, type UserRole } from "@/lib/auth/types";
+import { LegalInlineLinks } from "@/components/legal/LegalLinks";
 import {
+  ConsentCheckbox,
   Field,
   FormError,
   RoleToggle,
@@ -20,15 +22,36 @@ export function RegisterForm() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [parentalConsent, setParentalConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const needsParentalConsent = role === "student";
+  const canSubmit =
+    acceptedTerms && (!needsParentalConsent || parentalConsent);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!acceptedTerms) {
+      setError("برای ساخت حساب باید قوانین استفاده و حریم خصوصی را بپذیرید.");
+      return;
+    }
+    if (needsParentalConsent && !parentalConsent) {
+      setError("برای حساب دانش‌آموز باید تأیید کنید که ولی از حساب مطلع است.");
+      return;
+    }
     setLoading(true);
     try {
-      await register({ role, fullName, email, password });
+      await register({
+        role,
+        fullName,
+        email,
+        password,
+        acceptedTerms: true,
+        parentalConsent: needsParentalConsent ? true : undefined,
+      });
       const next = isStaffRole(role) ? "/home" : "/profile";
       router.replace(next);
     } catch (err) {
@@ -87,7 +110,20 @@ export function RegisterForm() {
         />
       </Field>
 
-      <SubmitButton loading={loading}>ساخت حساب</SubmitButton>
+      <div className="space-y-3 rounded-xl border border-border/70 bg-soft/30 px-3.5 py-3">
+        <ConsentCheckbox checked={acceptedTerms} onChange={setAcceptedTerms}>
+          <LegalInlineLinks /> را خواندم و می‌پذیرم.
+        </ConsentCheckbox>
+        {needsParentalConsent ? (
+          <ConsentCheckbox checked={parentalConsent} onChange={setParentalConsent}>
+            ولی از ساخت این حساب مطلع است و با پردازش دادهٔ آموزشی من (از جمله برای زیر ۱۸ سال) موافق است.
+          </ConsentCheckbox>
+        ) : null}
+      </div>
+
+      <SubmitButton loading={loading} disabled={!canSubmit}>
+        ساخت حساب
+      </SubmitButton>
     </form>
   );
 }

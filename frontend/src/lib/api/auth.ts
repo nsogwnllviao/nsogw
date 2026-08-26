@@ -25,6 +25,9 @@ const ERROR_MESSAGES: Partial<Record<AuthErrorCode, string>> = {
   RATE_LIMIT: "تعداد تلاش‌ها زیاد است. کمی بعد دوباره تلاش کنید.",
   TOKEN_INVALID: "این پیوند نامعتبر یا منقضی است. دوباره درخواست کنید.",
   EMAIL_NOT_VERIFIED: "ابتدا ایمیل حساب را تأیید کنید. تا آن زمان خرید اشتراک ممکن نیست.",
+  TERMS_NOT_ACCEPTED: "برای ادامه باید قوانین استفاده و حریم خصوصی را بپذیرید.",
+  PARENTAL_CONSENT_REQUIRED:
+    "برای حساب دانش‌آموز باید تأیید کنید که ولی از حساب مطلع است.",
 };
 
 function toAuthError(error: unknown, fallback: string): AuthError {
@@ -59,6 +62,8 @@ export async function registerApi(input: RegisterInput): Promise<Session> {
       password: input.password,
       fullName: input.fullName.trim(),
       role: input.role,
+      acceptedTerms: input.acceptedTerms,
+      parentalConsent: input.parentalConsent,
     });
     return persistAuth(data);
   } catch (error) {

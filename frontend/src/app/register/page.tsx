@@ -21,6 +21,15 @@ export default function RegisterPage() {
             <Link href="/login" className="font-semibold text-primary-deep hover:underline">
               ورود
             </Link>
+            <span className="mt-2 block text-xs">
+              <Link href="/terms" className="font-semibold text-primary-deep hover:underline">
+                قوانین استفاده
+              </Link>
+              {" · "}
+              <Link href="/privacy" className="font-semibold text-primary-deep hover:underline">
+                حریم خصوصی
+              </Link>
+            </span>
           </>
         }
       >

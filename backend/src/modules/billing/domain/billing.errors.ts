@@ -6,7 +6,8 @@ export type BillingErrorCode =
   | 'PAYMENT_FAILED'
   | 'GATEWAY_UNAVAILABLE'
   | 'SANDBOX_DISABLED'
-  | 'EMAIL_NOT_VERIFIED';
+  | 'EMAIL_NOT_VERIFIED'
+  | 'TERMS_NOT_ACCEPTED';
 
 export class BillingDomainError extends Error {
   constructor(

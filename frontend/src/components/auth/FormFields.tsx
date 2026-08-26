@@ -87,6 +87,28 @@ export function FormSuccess({ message }: { message?: string | null }) {
   );
 }
 
+type ConsentCheckboxProps = {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  children: ReactNode;
+};
+
+export function ConsentCheckbox({ checked, onChange, children }: ConsentCheckboxProps) {
+  const id = useId();
+  return (
+    <label htmlFor={id} className="flex cursor-pointer items-start gap-2.5 text-sm leading-6">
+      <input
+        id={id}
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-border text-primary accent-primary"
+      />
+      <span className="text-muted-fg">{children}</span>
+    </label>
+  );
+}
+
 type RoleToggleProps = {
   value: UserRole;
   onChange: (value: UserRole) => void;

@@ -8,10 +8,10 @@ import { useAuth } from "@/contexts/auth-context";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 const links = [
-  { href: "#features", label: "قابلیت‌ها" },
-  { href: "#how", label: "مسیر شروع" },
-  { href: "#roles", label: "برای چه کسانی" },
-  { href: "#cta", label: "شروع کنید" },
+  { href: "/#features", label: "قابلیت‌ها" },
+  { href: "/#how", label: "مسیر شروع" },
+  { href: "/#roles", label: "برای چه کسانی" },
+  { href: "/#cta", label: "شروع کنید" },
 ];
 
 export function Header() {
@@ -52,7 +52,7 @@ export function Header() {
             : "nav-idle"
         }`}
       >
-        <a href="#top" className="group flex min-w-0 items-center gap-2 cursor-pointer sm:gap-2.5">
+        <Link href="/" className="group flex min-w-0 items-center gap-2 cursor-pointer sm:gap-2.5">
           <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-deep text-on-primary shadow-[0_8px_20px_rgba(13,148,136,0.35)]">
             <Sparkles className="h-4 w-4" aria-hidden />
           </span>
@@ -62,7 +62,7 @@ export function Header() {
             </span>
             <span className="mt-0.5 text-[11px] font-medium text-muted-fg">نوویس</span>
           </span>
-        </a>
+        </Link>
 
         <nav className="hidden items-center gap-1 md:flex" aria-label="ناوبری اصلی">
           {links.map((link) => (

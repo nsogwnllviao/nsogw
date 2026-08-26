@@ -19,6 +19,7 @@ const STATUS_BY_CODE: Record<BillingErrorCode, number> = {
   GATEWAY_UNAVAILABLE: HttpStatus.BAD_GATEWAY,
   SANDBOX_DISABLED: HttpStatus.NOT_FOUND,
   EMAIL_NOT_VERIFIED: HttpStatus.FORBIDDEN,
+  TERMS_NOT_ACCEPTED: HttpStatus.FORBIDDEN,
 };
 
 @Catch(BillingDomainError)

@@ -36,6 +36,12 @@ export class StartCheckoutUseCase {
     command: CheckoutCommand,
   ): Promise<CheckoutResult> {
     const plan = requirePurchasablePlan(command.planCode);
+    if (command.acceptedTerms !== true) {
+      throw new BillingDomainError(
+        'TERMS_NOT_ACCEPTED',
+        'Accept the terms and privacy policy before checkout',
+      );
+    }
     const payer = await this.profiles.getProfile(authUser);
     if (!payer.emailVerifiedAt) {
       throw new BillingDomainError(

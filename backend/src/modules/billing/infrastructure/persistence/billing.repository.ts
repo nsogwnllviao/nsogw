@@ -82,8 +82,5 @@ export interface BillingRepository {
     now: Date,
     until: Date,
   ): Promise<SubscriptionRecord[]>;
-  markExpiryReminderSent(
-    subscriptionId: string,
-    endsAt: Date,
-  ): Promise<void>;
+  markExpiryReminderSent(subscriptionId: string, endsAt: Date): Promise<void>;
 }

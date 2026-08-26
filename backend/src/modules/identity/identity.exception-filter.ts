@@ -19,6 +19,8 @@ const STATUS_BY_CODE: Record<IdentityErrorCode, number> = {
   NOT_FOUND: HttpStatus.NOT_FOUND,
   INACTIVE_ACCOUNT: HttpStatus.FORBIDDEN,
   TOKEN_INVALID: HttpStatus.BAD_REQUEST,
+  TERMS_NOT_ACCEPTED: HttpStatus.FORBIDDEN,
+  PARENTAL_CONSENT_REQUIRED: HttpStatus.FORBIDDEN,
 };
 
 @Catch(IdentityDomainError)

@@ -65,6 +65,8 @@ export type AuthCredentials = {
 export type RegisterInput = AuthCredentials & {
   role: UserRole;
   fullName: string;
+  acceptedTerms: boolean;
+  parentalConsent?: boolean;
 };
 
 export type UpdateProfileInput = {
@@ -86,7 +88,9 @@ export type AuthErrorCode =
   | "INACTIVE_ACCOUNT"
   | "RATE_LIMIT"
   | "TOKEN_INVALID"
-  | "EMAIL_NOT_VERIFIED";
+  | "EMAIL_NOT_VERIFIED"
+  | "TERMS_NOT_ACCEPTED"
+  | "PARENTAL_CONSENT_REQUIRED";
 
 export class AuthError extends Error {
   code: AuthErrorCode;

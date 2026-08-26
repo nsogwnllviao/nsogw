@@ -19,6 +19,7 @@ export type BillingEntitlement = {
 export type CheckoutCommand = {
   planCode: string;
   studentId?: string;
+  acceptedTerms: boolean;
 };
 
 export type CheckoutResult = {

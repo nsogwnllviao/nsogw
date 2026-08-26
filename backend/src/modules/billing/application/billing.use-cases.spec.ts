@@ -171,6 +171,7 @@ describe('Billing use cases', () => {
   it('lets a student checkout and activate a monthly plan via sandbox', async () => {
     const checkout = await facade.checkout(studentAuth(), {
       planCode: 'student_monthly',
+      acceptedTerms: true,
     });
     expect(checkout.amountToman).toBe(700_000);
     expect(checkout.provider).toBe('fake');
@@ -208,6 +209,7 @@ describe('Billing use cases', () => {
   it('does not extend the subscription twice for the same authority', async () => {
     const checkout = await facade.checkout(studentAuth(), {
       planCode: 'student_monthly',
+      acceptedTerms: true,
     });
     const first = await facade.completePayment({
       authority: checkout.authority,
@@ -231,6 +233,7 @@ describe('Billing use cases', () => {
   it('marks a cancelled gateway return as failed and keeps the free quota', async () => {
     const checkout = await facade.checkout(studentAuth(), {
       planCode: 'student_monthly',
+      acceptedTerms: true,
     });
     const cancelled = await facade.completePayment({
       authority: checkout.authority,
@@ -267,6 +270,7 @@ describe('Billing use cases', () => {
     );
     const checkout = await failingFacade.checkout(studentAuth(), {
       planCode: 'student_monthly',
+      acceptedTerms: true,
     });
     const failed = await failingFacade.completePayment({
       authority: checkout.authority,
@@ -299,6 +303,7 @@ describe('Billing use cases', () => {
     const checkout = await facade.checkout(parentAuth(), {
       planCode: 'student_yearly',
       studentId: STUDENT_ID,
+      acceptedTerms: true,
     });
     await facade.completeSandbox(parentAuth(), {
       paymentId: checkout.paymentId,
@@ -314,6 +319,7 @@ describe('Billing use cases', () => {
   it('issues an in-app and email receipt only after a successful settle', async () => {
     const checkout = await facade.checkout(studentAuth(), {
       planCode: 'student_monthly',
+      acceptedTerms: true,
     });
     const paid = await facade.completePayment({
       authority: checkout.authority,
@@ -342,6 +348,7 @@ describe('Billing use cases', () => {
       facade.checkout(parentAuth(), {
         planCode: 'student_monthly',
         studentId: STUDENT_ID,
+        acceptedTerms: true,
       }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
@@ -351,6 +358,7 @@ describe('Billing use cases', () => {
       facade.checkout(studentAuth(), {
         planCode: 'student_monthly',
         studentId: OTHER_ID,
+        acceptedTerms: true,
       }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
@@ -385,13 +393,26 @@ describe('Billing use cases', () => {
     );
 
     await expect(
-      facade.checkout(studentAuth(), { planCode: 'student_monthly' }),
+      facade.checkout(studentAuth(), {
+        planCode: 'student_monthly',
+        acceptedTerms: true,
+      }),
     ).rejects.toMatchObject({ code: 'EMAIL_NOT_VERIFIED' });
+  });
+
+  it('blocks checkout until terms are accepted', async () => {
+    await expect(
+      facade.checkout(studentAuth(), {
+        planCode: 'student_monthly',
+        acceptedTerms: false,
+      }),
+    ).rejects.toMatchObject({ code: 'TERMS_NOT_ACCEPTED' });
   });
 
   it('drops to the free quota after endsAt and extends a live period from the current end', async () => {
     const firstCheckout = await facade.checkout(studentAuth(), {
       planCode: 'student_monthly',
+      acceptedTerms: true,
     });
     const first = await facade.completePayment({
       authority: firstCheckout.authority,
@@ -401,6 +422,7 @@ describe('Billing use cases', () => {
 
     const secondCheckout = await facade.checkout(studentAuth(), {
       planCode: 'student_monthly',
+      acceptedTerms: true,
     });
     const second = await facade.completePayment({
       authority: secondCheckout.authority,
@@ -411,7 +433,7 @@ describe('Billing use cases', () => {
     );
 
     const stored = [...repo.subscriptions.values()][0];
-    stored!.endsAt = new Date('2020-01-01T00:00:00.000Z');
+    stored.endsAt = new Date('2020-01-01T00:00:00.000Z');
     expect(await facade.getDailyQuestionLimit(STUDENT_ID)).toBe(10);
     expect((await facade.getSubscription(studentAuth())).status).toBe(
       'expired',
@@ -424,12 +446,13 @@ describe('Billing use cases', () => {
   it('sends one expiry reminder a few days before endsAt', async () => {
     const checkout = await facade.checkout(studentAuth(), {
       planCode: 'student_monthly',
+      acceptedTerms: true,
     });
     await facade.completePayment({
       authority: checkout.authority,
       status: 'OK',
     });
-    const stored = [...repo.subscriptions.values()][0]!;
+    const stored = [...repo.subscriptions.values()][0];
     const now = new Date('2026-08-26T09:00:00.000Z');
     stored.endsAt = addCalendarDays(now, 2);
     mailer.clear();

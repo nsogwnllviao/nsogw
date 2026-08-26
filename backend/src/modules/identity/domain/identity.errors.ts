@@ -6,7 +6,9 @@ export type IdentityErrorCode =
   | 'UNAUTHORIZED'
   | 'NOT_FOUND'
   | 'INACTIVE_ACCOUNT'
-  | 'TOKEN_INVALID';
+  | 'TOKEN_INVALID'
+  | 'TERMS_NOT_ACCEPTED'
+  | 'PARENTAL_CONSENT_REQUIRED';
 
 export class IdentityDomainError extends Error {
   constructor(

@@ -20,6 +20,8 @@ function requireSession() {
 const BILLING_ERROR_MESSAGES: Record<string, string> = {
   EMAIL_NOT_VERIFIED:
     "ابتدا ایمیل حساب را تأیید کنید. تا آن زمان خرید اشتراک ممکن نیست.",
+  TERMS_NOT_ACCEPTED:
+    "برای پرداخت باید قوانین استفاده و حریم خصوصی را بپذیرید.",
 };
 
 function toBillingError(error: unknown, fallback: string): BillingError {
@@ -57,12 +59,14 @@ export async function getSubscription(
 export async function startCheckout(input: {
   planCode: string;
   studentId?: string;
+  acceptedTerms: boolean;
 }): Promise<CheckoutResult> {
   requireSession();
   try {
     const { data } = await api.post<CheckoutResult>("/billing/checkout", {
       planCode: input.planCode,
       studentId: input.studentId,
+      acceptedTerms: input.acceptedTerms,
     });
     return data;
   } catch (error) {

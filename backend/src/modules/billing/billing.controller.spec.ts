@@ -193,7 +193,7 @@ describe('BillingController (http)', () => {
       method: 'POST',
       url: '/billing/checkout',
       headers: { authorization: STUDENT_HEADER },
-      payload: { planCode: 'student_monthly' },
+      payload: { planCode: 'student_monthly', acceptedTerms: true },
     });
     expect(checkout.statusCode).toBe(201);
     const checkoutBody = JSON.parse(checkout.payload) as {
@@ -278,7 +278,7 @@ describe('BillingController (http)', () => {
       method: 'POST',
       url: '/billing/checkout',
       headers: { authorization: STUDENT_HEADER },
-      payload: { planCode: 'student_monthly' },
+      payload: { planCode: 'student_monthly', acceptedTerms: true },
     });
     const checkoutBody = JSON.parse(checkout.payload) as { authority: string };
 
@@ -316,7 +316,7 @@ describe('BillingController (http)', () => {
       method: 'POST',
       url: '/billing/checkout',
       headers: { authorization: STUDENT_HEADER },
-      payload: { planCode: 'student_yearly' },
+      payload: { planCode: 'student_yearly', acceptedTerms: true },
     });
     const paidBody = JSON.parse(paidCheckout.payload) as { authority: string };
     await app.inject({
@@ -339,7 +339,7 @@ describe('BillingController (http)', () => {
       method: 'POST',
       url: '/billing/checkout',
       headers: { authorization: STUDENT_HEADER },
-      payload: { planCode: 'student_yearly' },
+      payload: { planCode: 'student_yearly', acceptedTerms: true },
     });
     const body = JSON.parse(checkout.payload) as { paymentId: string };
 
@@ -444,10 +444,32 @@ describe('BillingController (http)', () => {
       headers: { authorization: PARENT_HEADER },
       payload: {
         planCode: 'student_monthly',
+        acceptedTerms: true,
         studentId: '11111111-1111-1111-1111-111111111111',
       },
     });
     expect(response.statusCode).toBe(404);
     expect(JSON.parse(response.payload)).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('rejects checkout without accepted terms', async () => {
+    const missing = await app.inject({
+      method: 'POST',
+      url: '/billing/checkout',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { planCode: 'student_monthly' },
+    });
+    expect(missing.statusCode).toBe(400);
+
+    const refused = await app.inject({
+      method: 'POST',
+      url: '/billing/checkout',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { planCode: 'student_monthly', acceptedTerms: false },
+    });
+    expect(refused.statusCode).toBe(403);
+    expect(JSON.parse(refused.payload)).toMatchObject({
+      code: 'TERMS_NOT_ACCEPTED',
+    });
   });
 });

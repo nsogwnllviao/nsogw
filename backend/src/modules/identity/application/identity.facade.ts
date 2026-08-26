@@ -15,6 +15,7 @@ import {
   joinAppUrl,
 } from '../domain/email-token';
 import { IdentityDomainError } from '../domain/identity.errors';
+import { assertRegisterLegalConsent } from '../domain/legal-consent';
 import { hashPassword, verifyPassword } from '../domain/password';
 import { EmailTokenService } from '../infrastructure/email-token.service';
 import type { IssuedTokens } from '../infrastructure/token.service';
@@ -29,6 +30,8 @@ export type RegisterCommand = {
   password: string;
   fullName: string;
   role: 'student' | 'parent' | 'teacher' | 'school_admin';
+  acceptedTerms: boolean;
+  parentalConsent?: boolean;
 };
 
 export type LoginCommand = {
@@ -68,6 +71,12 @@ export class IdentityFacade {
       throw new IdentityDomainError('VALIDATION', 'Invalid role');
     }
 
+    assertRegisterLegalConsent({
+      role: command.role,
+      acceptedTerms: command.acceptedTerms,
+      parentalConsent: command.parentalConsent,
+    });
+
     const existing = await this.prisma.user.findUnique({ where: { email } });
     if (existing) {
       throw new IdentityDomainError(
@@ -85,6 +94,8 @@ export class IdentityFacade {
         fullName,
         role: command.role,
         status: 'active',
+        termsAcceptedAt: new Date(),
+        parentalConsentAt: command.role === 'student' ? new Date() : undefined,
         student:
           command.role === 'student' ? { create: { subjects: [] } } : undefined,
         parent: command.role === 'parent' ? { create: {} } : undefined,

@@ -1,5 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsEmail,
   IsIn,
   IsOptional,
@@ -30,6 +31,21 @@ export class RegisterDto {
   })
   @IsIn(['student', 'parent', 'teacher', 'school_admin'])
   role!: 'student' | 'parent' | 'teacher' | 'school_admin';
+
+  @ApiProperty({
+    example: true,
+    description: 'Must be true; account creation records terms acceptance',
+  })
+  @IsBoolean()
+  acceptedTerms!: boolean;
+
+  @ApiPropertyOptional({
+    example: true,
+    description: 'Required for student role: parent is informed / consents',
+  })
+  @IsOptional()
+  @IsBoolean()
+  parentalConsent?: boolean;
 }
 
 export class LoginDto {

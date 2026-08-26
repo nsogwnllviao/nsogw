@@ -24,7 +24,8 @@ import {
   type PaymentReceipt,
 } from "@/lib/billing/types";
 import type { User } from "@/lib/auth/types";
-import { FormError } from "@/components/auth/FormFields";
+import { FormError, ConsentCheckbox } from "@/components/auth/FormFields";
+import { LegalInlineLinks } from "@/components/legal/LegalLinks";
 import { PaymentReceiptCard } from "@/components/billing/PaymentReceiptCard";
 import { DashboardPage, DashboardPanel, PageHero } from "@/components/dashboard/ui";
 
@@ -44,6 +45,7 @@ export function BillingWorkspace() {
   const [loading, setLoading] = useState(true);
   const [pendingCode, setPendingCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const isParent = user?.role === "parent";
   const canCheckout = user?.emailVerified !== false;
@@ -141,12 +143,17 @@ export function BillingWorkspace() {
       setError("ابتدا یک فرزند را انتخاب کنید.");
       return;
     }
+    if (!acceptedTerms) {
+      setError("برای پرداخت باید قوانین استفاده و حریم خصوصی را بپذیرید.");
+      return;
+    }
     setError(null);
     setPendingCode(plan.code);
     try {
       const checkout = await startCheckout({
         planCode: plan.code,
         studentId: isParent ? studentId : undefined,
+        acceptedTerms,
       });
       if (checkout.provider === "fake") {
         const completed = await completeSandbox({
@@ -275,6 +282,12 @@ export function BillingWorkspace() {
         <PaymentReceiptCard receipt={receipt} className="mt-4" />
       ) : null}
 
+      <div className="mt-4 rounded-xl border border-border/70 bg-soft/30 px-3.5 py-3">
+        <ConsentCheckbox checked={acceptedTerms} onChange={setAcceptedTerms}>
+          <LegalInlineLinks /> را می‌پذیرم و پرداخت را ادامه می‌دهم.
+        </ConsentCheckbox>
+      </div>
+
       <ul className="mt-4 grid gap-3 lg:grid-cols-2">
         {plans.map((plan) => {
           const current = active && subscription?.planCode === plan.code;
@@ -318,16 +331,18 @@ export function BillingWorkspace() {
               <button
                 type="button"
                 className="btn-primary mt-5 w-full disabled:cursor-not-allowed disabled:opacity-60"
-                disabled={Boolean(pendingCode) || !canCheckout}
+                disabled={Boolean(pendingCode) || !canCheckout || !acceptedTerms}
                 onClick={() => void handleCheckout(plan)}
               >
                 {pending
                   ? "در حال انتقال…"
                   : !canCheckout
                     ? "ابتدا ایمیل را تأیید کنید"
-                    : current || expired
-                      ? "تمدید اشتراک"
-                      : "پرداخت و فعال‌سازی"}
+                    : !acceptedTerms
+                      ? "ابتدا قوانین را بپذیرید"
+                      : current || expired
+                        ? "تمدید اشتراک"
+                        : "پرداخت و فعال‌سازی"}
               </button>
             </li>
           );
