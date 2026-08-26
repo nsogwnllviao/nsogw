@@ -41,15 +41,21 @@ export function TextInput({ invalid, className = "", ...props }: InputProps) {
 
 type SubmitButtonProps = {
   loading?: boolean;
+  disabled?: boolean;
   children: ReactNode;
   className?: string;
 };
 
-export function SubmitButton({ loading, children, className = "" }: SubmitButtonProps) {
+export function SubmitButton({
+  loading,
+  disabled,
+  children,
+  className = "",
+}: SubmitButtonProps) {
   return (
     <button
       type="submit"
-      disabled={loading}
+      disabled={loading || disabled}
       className={`btn-primary w-full justify-center disabled:cursor-not-allowed disabled:opacity-70 ${className}`}
     >
       {loading ? "لطفاً صبر کنید…" : children}

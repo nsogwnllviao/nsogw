@@ -6,6 +6,7 @@ import {
   type BillingSubscription,
   type CheckoutResult,
   type PaymentComplete,
+  type PaymentReceipt,
 } from "@/lib/billing/types";
 
 function requireSession() {
@@ -16,10 +17,16 @@ function requireSession() {
   return session;
 }
 
+const BILLING_ERROR_MESSAGES: Record<string, string> = {
+  EMAIL_NOT_VERIFIED:
+    "ابتدا ایمیل حساب را تأیید کنید. تا آن زمان خرید اشتراک ممکن نیست.",
+};
+
 function toBillingError(error: unknown, fallback: string): BillingError {
   if (error instanceof BillingError) return error;
   const code = getApiErrorCode(error) ?? "VALIDATION";
-  const message = getApiErrorMessage(error) ?? fallback;
+  const message =
+    BILLING_ERROR_MESSAGES[code] ?? getApiErrorMessage(error) ?? fallback;
   return new BillingError(code, message);
 }
 
@@ -60,6 +67,21 @@ export async function startCheckout(input: {
     return data;
   } catch (error) {
     throw toBillingError(error, "شروع پرداخت ناموفق بود.");
+  }
+}
+
+export async function getReceipt(
+  studentId?: string,
+): Promise<PaymentReceipt | null> {
+  requireSession();
+  try {
+    const { data } = await api.get<{ receipt: PaymentReceipt | null }>(
+      "/billing/receipt",
+      { params: studentId ? { studentId } : undefined },
+    );
+    return data.receipt;
+  } catch (error) {
+    throw toBillingError(error, "دریافت رسید پرداخت ناموفق بود.");
   }
 }
 

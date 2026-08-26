@@ -80,6 +80,9 @@ export class AiTutorController {
       used: usage.used,
       limit: usage.limit,
       planCode: usage.planCode ?? 'free',
+      status: usage.status ?? (usage.planCode === 'free' ? 'free' : 'active'),
+      endsAt: usage.endsAt ?? null,
+      expiringSoon: usage.expiringSoon ?? false,
     };
   }
 

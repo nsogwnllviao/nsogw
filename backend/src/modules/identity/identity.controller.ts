@@ -1,17 +1,28 @@
-import { Body, Controller, HttpCode, Post, UseFilters } from '@nestjs/common';
 import {
+  Body,
+  Controller,
+  HttpCode,
+  Post,
+  UseFilters,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { AuthGuard, CurrentUser, type AuthUser } from '../../common/auth';
 import { AUTH_RATE_LIMIT } from '../../common/http/rate-limit';
 import { IdentityFacade } from './application/identity.facade';
 import { AuthTokensResponseDto, OkResponseDto } from './dto/auth-response.dto';
 import {
+  EmailVerifyDto,
   LoginDto,
   LogoutDto,
+  PasswordResetConfirmDto,
   PasswordResetRequestDto,
   RefreshDto,
   RegisterDto,
@@ -75,11 +86,47 @@ export class IdentityController {
     default: { limit: AUTH_RATE_LIMIT.limit, ttl: AUTH_RATE_LIMIT.ttl },
   })
   @ApiOperation({
-    summary: 'Request a password reset (MVP: no email sent yet)',
+    summary:
+      'Request a password-reset email. Always returns ok for a valid email format.',
   })
   @ApiOkResponse({ type: OkResponseDto })
   async requestPasswordReset(@Body() body: PasswordResetRequestDto) {
     return this.identity.requestPasswordReset(body.email);
+  }
+
+  @Post('password/reset/confirm')
+  @HttpCode(200)
+  @Throttle({
+    default: { limit: AUTH_RATE_LIMIT.limit, ttl: AUTH_RATE_LIMIT.ttl },
+  })
+  @ApiOperation({ summary: 'Set a new password with a one-time reset token' })
+  @ApiOkResponse({ type: OkResponseDto })
+  async confirmPasswordReset(@Body() body: PasswordResetConfirmDto) {
+    return this.identity.confirmPasswordReset(body.token, body.password);
+  }
+
+  @Post('email/verify')
+  @HttpCode(200)
+  @Throttle({
+    default: { limit: AUTH_RATE_LIMIT.limit, ttl: AUTH_RATE_LIMIT.ttl },
+  })
+  @ApiOperation({ summary: 'Confirm the account email with a one-time token' })
+  @ApiOkResponse({ type: OkResponseDto })
+  async verifyEmail(@Body() body: EmailVerifyDto) {
+    return this.identity.verifyEmail(body.token);
+  }
+
+  @Post('email/resend')
+  @HttpCode(200)
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+  @Throttle({
+    default: { limit: AUTH_RATE_LIMIT.limit, ttl: AUTH_RATE_LIMIT.ttl },
+  })
+  @ApiOperation({ summary: 'Resend the email verification link' })
+  @ApiOkResponse({ type: OkResponseDto })
+  async resendVerification(@CurrentUser() user: AuthUser) {
+    return this.identity.resendVerification(user);
   }
 }
 
@@ -93,10 +140,15 @@ function serializeAuth(result: {
     accessToken: result.accessToken,
     refreshToken: result.refreshToken,
     expiresAt: result.expiresAt,
-    user: {
-      ...result.user,
-      createdAt: result.user.createdAt.toISOString(),
-      updatedAt: result.user.updatedAt.toISOString(),
-    },
+    user: serializeProfile(result.user),
+  };
+}
+
+function serializeProfile(user: UserProfileView) {
+  return {
+    ...user,
+    emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
+    createdAt: user.createdAt.toISOString(),
+    updatedAt: user.updatedAt.toISOString(),
   };
 }

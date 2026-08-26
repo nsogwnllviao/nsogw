@@ -60,6 +60,7 @@ export class ProfileController {
 function serializeProfile(profile: UserProfileView) {
   return {
     ...profile,
+    emailVerifiedAt: profile.emailVerifiedAt?.toISOString() ?? null,
     createdAt: profile.createdAt.toISOString(),
     updatedAt: profile.updatedAt.toISOString(),
   };

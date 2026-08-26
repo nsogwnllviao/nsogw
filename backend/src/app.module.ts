@@ -13,6 +13,7 @@ import {
 import { ThrottlerBehindProxyGuard } from './common/http/throttler-behind-proxy.guard';
 import { ThrottlerExceptionFilter } from './common/http/throttler-exception.filter';
 import { HealthModule } from './modules/health/health.module';
+import { MailModule } from './modules/mail/mail.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { AiTutorModule } from './modules/ai-tutor/ai-tutor.module';
@@ -61,6 +62,7 @@ import { ExamModule } from './modules/exam/exam.module';
     }),
     PrismaModule,
     HealthModule,
+    MailModule,
     IdentityModule,
     ProfileModule,
     MediaModule,

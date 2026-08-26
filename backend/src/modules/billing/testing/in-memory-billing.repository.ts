@@ -58,6 +58,29 @@ export class InMemoryBillingRepository implements BillingRepository {
     return row ? clonePayment(row) : null;
   }
 
+  async findLatestPaidForBeneficiary(
+    beneficiaryUserId: string,
+  ): Promise<PaymentRecord | null> {
+    return this.latestPaid(
+      (item) => item.beneficiaryUserId === beneficiaryUserId,
+    );
+  }
+
+  async findLatestPaidByPayer(
+    payerUserId: string,
+  ): Promise<PaymentRecord | null> {
+    return this.latestPaid((item) => item.payerUserId === payerUserId);
+  }
+
+  private latestPaid(
+    match: (item: PaymentRecord) => boolean,
+  ): PaymentRecord | null {
+    const matches = [...this.payments.values()]
+      .filter((item) => item.status === 'paid' && match(item))
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+    return matches[0] ? clonePayment(matches[0]) : null;
+  }
+
   async findLiveSubscription(
     userId: string,
     now: Date,
@@ -133,6 +156,7 @@ export class InMemoryBillingRepository implements BillingRepository {
         live.endsAt,
         input.periodDays,
       );
+      live.reminderSentForEndsAt = null;
       live.updatedAt = input.now;
       subscription = live;
     } else {
@@ -154,6 +178,7 @@ export class InMemoryBillingRepository implements BillingRepository {
         startsAt: now,
         endsAt: extendSubscriptionEnd(now, null, input.periodDays),
         provider: input.provider,
+        reminderSentForEndsAt: null,
         createdAt: now,
         updatedAt: now,
       };
@@ -178,5 +203,29 @@ export class InMemoryBillingRepository implements BillingRepository {
     payment.rawPayload = rawPayload;
     payment.updatedAt = new Date();
     return clonePayment(payment);
+  }
+
+  async listLiveSubscriptionsEndingSoon(
+    now: Date,
+    until: Date,
+  ): Promise<SubscriptionRecord[]> {
+    return [...this.subscriptions.values()]
+      .filter(
+        (item) =>
+          item.status === 'active' &&
+          item.endsAt.getTime() > now.getTime() &&
+          item.endsAt.getTime() <= until.getTime(),
+      )
+      .map(cloneSubscription);
+  }
+
+  async markExpiryReminderSent(
+    subscriptionId: string,
+    endsAt: Date,
+  ): Promise<void> {
+    const subscription = this.subscriptions.get(subscriptionId);
+    if (!subscription) return;
+    subscription.reminderSentForEndsAt = endsAt;
+    subscription.updatedAt = new Date();
   }
 }

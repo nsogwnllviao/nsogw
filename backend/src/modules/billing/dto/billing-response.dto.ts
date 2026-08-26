@@ -61,6 +61,9 @@ export class SubscriptionResponseDto {
 
   @ApiPropertyOptional({ nullable: true })
   provider!: string | null;
+
+  @ApiProperty()
+  expiringSoon!: boolean;
 }
 
 export class BillingQuotaResponseDto {
@@ -72,6 +75,46 @@ export class BillingQuotaResponseDto {
 
   @ApiProperty()
   dailyQuestionLimit!: number;
+
+  @ApiProperty({ enum: ['free', 'active', 'expired'] })
+  status!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  endsAt!: string | null;
+
+  @ApiProperty()
+  expiringSoon!: boolean;
+}
+
+export class PaymentReceiptResponseDto {
+  @ApiProperty()
+  paymentId!: string;
+
+  @ApiProperty()
+  planCode!: string;
+
+  @ApiProperty()
+  planNameFa!: string;
+
+  @ApiProperty()
+  amountToman!: number;
+
+  @ApiProperty()
+  paidAt!: string;
+
+  @ApiProperty()
+  authority!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  refId!: string | null;
+
+  @ApiProperty()
+  provider!: string;
+}
+
+export class BillingReceiptResponseDto {
+  @ApiPropertyOptional({ type: PaymentReceiptResponseDto, nullable: true })
+  receipt!: PaymentReceiptResponseDto | null;
 }
 
 export class PaymentCompleteResponseDto {
@@ -84,6 +127,18 @@ export class PaymentCompleteResponseDto {
   @ApiProperty({ enum: ['paid', 'failed'] })
   status!: string;
 
+  @ApiProperty({
+    enum: [
+      'paid',
+      'already_processed',
+      'cancelled',
+      'gateway_failed',
+      'missing_authority',
+      'not_found',
+    ],
+  })
+  outcome!: string;
+
   @ApiProperty()
   paymentId!: string;
 
@@ -92,4 +147,7 @@ export class PaymentCompleteResponseDto {
 
   @ApiPropertyOptional({ type: SubscriptionResponseDto, nullable: true })
   subscription!: SubscriptionResponseDto | null;
+
+  @ApiPropertyOptional({ type: PaymentReceiptResponseDto, nullable: true })
+  receipt!: PaymentReceiptResponseDto | null;
 }

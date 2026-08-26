@@ -42,10 +42,20 @@ export type DailyUsage = {
   used: number;
   limit: number;
   planCode: string;
+  status?: "free" | "active" | "expired";
+  endsAt?: string | null;
+  expiringSoon?: boolean;
 };
 
 export function isFreeQuota(usage: DailyUsage | null): boolean {
-  return !usage || usage.planCode === "free";
+  if (!usage) return true;
+  if (usage.status) return usage.status !== "active";
+  return usage.planCode === "free";
+}
+
+export function needsRenewalCta(usage: DailyUsage | null): boolean {
+  if (!usage) return true;
+  return usage.status === "expired" || usage.expiringSoon === true || usage.planCode === "free";
 }
 
 export type CreateConversationInput = {

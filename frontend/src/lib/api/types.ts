@@ -15,6 +15,7 @@ export type ApiProfile = {
   role: string;
   locale: string;
   status: string;
+  emailVerifiedAt: string | null;
   createdAt: string;
   updatedAt: string;
   student: {
@@ -65,6 +66,7 @@ export function mapApiProfileToUser(profile: ApiProfile): User {
     id: profile.id,
     email: profile.email ?? "",
     role,
+    emailVerified: Boolean(profile.emailVerifiedAt),
     createdAt: profile.createdAt,
     profile: {
       fullName: profile.fullName ?? "",
@@ -91,6 +93,7 @@ export function mapChildToUser(child: ApiChildSummary): User {
     id: child.id,
     email: child.email ?? "",
     role: "student",
+    emailVerified: true,
     createdAt: child.linkedAt,
     profile: {
       fullName: child.fullName ?? "",

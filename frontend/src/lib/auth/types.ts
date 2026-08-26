@@ -45,6 +45,7 @@ export type User = {
   id: string;
   email: string;
   role: UserRole;
+  emailVerified: boolean;
   profile: UserProfile;
   createdAt: string;
 };
@@ -83,7 +84,9 @@ export type AuthErrorCode =
   | "UNAUTHORIZED"
   | "VALIDATION"
   | "INACTIVE_ACCOUNT"
-  | "RATE_LIMIT";
+  | "RATE_LIMIT"
+  | "TOKEN_INVALID"
+  | "EMAIL_NOT_VERIFIED";
 
 export class AuthError extends Error {
   code: AuthErrorCode;

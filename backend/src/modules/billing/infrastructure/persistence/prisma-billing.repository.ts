@@ -43,6 +43,7 @@ type SubscriptionRow = {
   startsAt: Date;
   endsAt: Date;
   provider: string;
+  reminderSentForEndsAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -76,6 +77,26 @@ export class PrismaBillingRepository implements BillingRepository {
     authority: string,
   ): Promise<PaymentRecord | null> {
     const row = await this.prisma.payment.findUnique({ where: { authority } });
+    return row ? this.mapPayment(row) : null;
+  }
+
+  async findLatestPaidForBeneficiary(
+    beneficiaryUserId: string,
+  ): Promise<PaymentRecord | null> {
+    const row = await this.prisma.payment.findFirst({
+      where: { beneficiaryUserId, status: 'paid' },
+      orderBy: { updatedAt: 'desc' },
+    });
+    return row ? this.mapPayment(row) : null;
+  }
+
+  async findLatestPaidByPayer(
+    payerUserId: string,
+  ): Promise<PaymentRecord | null> {
+    const row = await this.prisma.payment.findFirst({
+      where: { payerUserId, status: 'paid' },
+      orderBy: { updatedAt: 'desc' },
+    });
     return row ? this.mapPayment(row) : null;
   }
 
@@ -204,6 +225,29 @@ export class PrismaBillingRepository implements BillingRepository {
     return this.mapPayment(row);
   }
 
+  async listLiveSubscriptionsEndingSoon(
+    now: Date,
+    until: Date,
+  ): Promise<SubscriptionRecord[]> {
+    const rows = await this.prisma.subscription.findMany({
+      where: {
+        status: 'active',
+        endsAt: { gt: now, lte: until },
+      },
+    });
+    return rows.map((row) => this.mapSubscription(row));
+  }
+
+  async markExpiryReminderSent(
+    subscriptionId: string,
+    endsAt: Date,
+  ): Promise<void> {
+    await this.prisma.subscription.update({
+      where: { id: subscriptionId },
+      data: { reminderSentForEndsAt: endsAt },
+    });
+  }
+
   private async activateOrExtend(
     tx: BillingTx,
     userId: string,
@@ -229,6 +273,7 @@ export class PrismaBillingRepository implements BillingRepository {
             live.endsAt,
             input.periodDays,
           ),
+          reminderSentForEndsAt: null,
         },
       });
       return this.mapSubscription(updated);
@@ -271,6 +316,7 @@ export class PrismaBillingRepository implements BillingRepository {
                 existing.endsAt,
                 input.periodDays,
               ),
+              reminderSentForEndsAt: null,
             },
           });
           return this.mapSubscription(updated);
@@ -307,6 +353,7 @@ export class PrismaBillingRepository implements BillingRepository {
       startsAt: row.startsAt,
       endsAt: row.endsAt,
       provider: row.provider,
+      reminderSentForEndsAt: row.reminderSentForEndsAt,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };

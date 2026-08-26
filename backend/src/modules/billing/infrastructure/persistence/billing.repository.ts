@@ -11,6 +11,7 @@ export type SubscriptionRecord = {
   startsAt: Date;
   endsAt: Date;
   provider: string;
+  reminderSentForEndsAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -61,6 +62,10 @@ export interface BillingRepository {
   createPayment(input: CreatePaymentInput): Promise<PaymentRecord>;
   findPaymentById(id: string): Promise<PaymentRecord | null>;
   findPaymentByAuthority(authority: string): Promise<PaymentRecord | null>;
+  findLatestPaidForBeneficiary(
+    beneficiaryUserId: string,
+  ): Promise<PaymentRecord | null>;
+  findLatestPaidByPayer(payerUserId: string): Promise<PaymentRecord | null>;
   findLiveSubscription(
     userId: string,
     now: Date,
@@ -73,4 +78,12 @@ export interface BillingRepository {
     paymentId: string,
     rawPayload: unknown,
   ): Promise<PaymentRecord>;
+  listLiveSubscriptionsEndingSoon(
+    now: Date,
+    until: Date,
+  ): Promise<SubscriptionRecord[]>;
+  markExpiryReminderSent(
+    subscriptionId: string,
+    endsAt: Date,
+  ): Promise<void>;
 }

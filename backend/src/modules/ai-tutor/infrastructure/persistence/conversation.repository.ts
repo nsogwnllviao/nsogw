@@ -54,6 +54,9 @@ export type DailyUsageRecord = {
   used: number;
   limit: number;
   planCode?: string;
+  status?: 'free' | 'active' | 'expired';
+  endsAt?: string | null;
+  expiringSoon?: boolean;
 };
 
 export type QuotaConsumeInput = {

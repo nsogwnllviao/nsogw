@@ -29,6 +29,9 @@ export class GetDailyUsageUseCase {
       used: usage.used,
       limit: entitlement.dailyQuestionLimit,
       planCode: entitlement.status === 'active' ? entitlement.planCode : 'free',
+      status: entitlement.status,
+      endsAt: entitlement.endsAt?.toISOString() ?? null,
+      expiringSoon: entitlement.expiringSoon,
     };
   }
 }

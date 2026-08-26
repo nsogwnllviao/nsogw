@@ -11,6 +11,7 @@ export class FakeBillingFacade {
     endsAt: null,
     dailyQuestionLimit: 10,
     provider: null,
+    expiringSoon: false,
   };
 
   getDailyQuestionLimit(): Promise<number> {

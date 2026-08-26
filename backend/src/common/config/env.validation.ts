@@ -51,10 +51,22 @@ export const envSchema = z
     ZARINPAL_MERCHANT_ID: z.string().optional().default(''),
     ZARINPAL_SANDBOX: z
       .union([z.boolean(), z.string()])
-      .transform((value) => value !== false && value !== 'false')
-      .default(true),
+      .transform((value) => value === true || value === 'true')
+      .optional(),
     API_PUBLIC_URL: z.string().default('http://localhost:3001'),
     APP_PUBLIC_URL: z.string().default('http://localhost:3000'),
+
+    MAIL_DRIVER: z.enum(['console', 'smtp']).optional(),
+    MAIL_HOST: z.string().optional().default(''),
+    MAIL_PORT: z.coerce.number().int().positive().default(587),
+    MAIL_USER: z.string().optional().default(''),
+    MAIL_PASSWORD: z.string().optional().default(''),
+    MAIL_SECURE: z
+      .union([z.boolean(), z.string()])
+      .transform((value) => value === true || value === 'true')
+      .optional()
+      .default(false),
+    MAIL_FROM: z.string().optional().default('Novis <noreply@novis.app>'),
 
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
@@ -63,9 +75,57 @@ export const envSchema = z
   .refine((env) => env.JWT_ACCESS_SECRET !== env.JWT_REFRESH_SECRET, {
     message: 'JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be different',
     path: ['JWT_REFRESH_SECRET'],
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV !== 'production') return;
+
+    if (env.PAYMENT_PROVIDER === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYMENT_PROVIDER'],
+        message: 'PAYMENT_PROVIDER=fake is not allowed in production',
+      });
+    }
+
+    if (!env.ZARINPAL_MERCHANT_ID.trim()) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ZARINPAL_MERCHANT_ID'],
+        message: 'ZARINPAL_MERCHANT_ID is required in production',
+      });
+    }
+
+    if (!isPublicHttpsUrl(env.API_PUBLIC_URL)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['API_PUBLIC_URL'],
+        message:
+          'API_PUBLIC_URL must be https in production (localhost http is allowed for local compose)',
+      });
+    }
+
+    if (!isPublicHttpsUrl(env.APP_PUBLIC_URL)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['APP_PUBLIC_URL'],
+        message:
+          'APP_PUBLIC_URL must be https in production (localhost http is allowed for local compose)',
+      });
+    }
   });
 
 export type Env = z.infer<typeof envSchema>;
+
+function isPublicHttpsUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    const host = parsed.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') return true;
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 export function validateEnv(config: Record<string, unknown>): Env {
   const parsed = envSchema.safeParse(config);

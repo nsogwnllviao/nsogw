@@ -7,6 +7,7 @@ import { Check, CreditCard, Sparkles } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import {
   completeSandbox,
+  getReceipt,
   getSubscription,
   listPlans,
   startCheckout,
@@ -20,9 +21,11 @@ import {
   PAID_DAILY_QUESTION_LIMIT,
   type BillingPlan,
   type BillingSubscription,
+  type PaymentReceipt,
 } from "@/lib/billing/types";
 import type { User } from "@/lib/auth/types";
 import { FormError } from "@/components/auth/FormFields";
+import { PaymentReceiptCard } from "@/components/billing/PaymentReceiptCard";
 import { DashboardPage, DashboardPanel, PageHero } from "@/components/dashboard/ui";
 
 export function BillingWorkspace() {
@@ -35,6 +38,7 @@ export function BillingWorkspace() {
   const [subscription, setSubscription] = useState<BillingSubscription | null>(
     null,
   );
+  const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
   const [children, setChildren] = useState<User[]>([]);
   const [studentId, setStudentId] = useState<string>("");
   const [loading, setLoading] = useState(true);
@@ -42,6 +46,7 @@ export function BillingWorkspace() {
   const [error, setError] = useState<string | null>(null);
 
   const isParent = user?.role === "parent";
+  const canCheckout = user?.emailVerified !== false;
 
   useEffect(() => {
     if (!user) return;
@@ -67,26 +72,33 @@ export function BillingWorkspace() {
           }
           if (!selected) {
             setPlans(await listPlans());
-            if (!cancelled) setSubscription(null);
+            if (!cancelled) {
+              setSubscription(null);
+              setReceipt(null);
+            }
             return;
           }
-          const [nextPlans, nextSubscription] = await Promise.all([
+          const [nextPlans, nextSubscription, nextReceipt] = await Promise.all([
             listPlans(),
             getSubscription(selected),
+            getReceipt(selected),
           ]);
           if (cancelled) return;
           setPlans(nextPlans);
           setSubscription(nextSubscription);
+          setReceipt(nextReceipt);
           return;
         }
 
-        const [nextPlans, nextSubscription] = await Promise.all([
+        const [nextPlans, nextSubscription, nextReceipt] = await Promise.all([
           listPlans(),
           getSubscription(),
+          getReceipt(),
         ]);
         if (cancelled) return;
         setPlans(nextPlans);
         setSubscription(nextSubscription);
+        setReceipt(nextReceipt);
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -106,6 +118,8 @@ export function BillingWorkspace() {
   }, [user, studentId]);
 
   const active = subscription?.status === "active";
+  const expired = subscription?.status === "expired";
+  const expiringSoon = Boolean(subscription?.expiringSoon);
   const endsLabel = formatFaDate(subscription?.endsAt ?? null);
 
   const intro = useMemo(() => {
@@ -117,6 +131,12 @@ export function BillingWorkspace() {
 
   async function handleCheckout(plan: BillingPlan) {
     if (!user) return;
+    if (user.emailVerified === false) {
+      setError(
+        "ابتدا ایمیل حساب را تأیید کنید. تا آن زمان خرید اشتراک ممکن نیست.",
+      );
+      return;
+    }
     if (isParent && !studentId) {
       setError("ابتدا یک فرزند را انتخاب کنید.");
       return;
@@ -134,9 +154,13 @@ export function BillingWorkspace() {
         });
         const params = new URLSearchParams({
           status: completed.status,
+          outcome:
+            completed.outcome ??
+            (completed.alreadyProcessed ? "already_processed" : completed.status),
           planCode: completed.planCode,
         });
         if (fromChat) params.set("from", "chat");
+        if (isParent && studentId) params.set("studentId", studentId);
         router.push(`/billing/result?${params.toString()}`);
         return;
       }
@@ -193,6 +217,10 @@ export function BillingWorkspace() {
               <p className="inline-flex rounded-xl border border-primary/30 bg-soft/60 px-3 py-1.5 text-xs font-semibold text-primary-deep">
                 اشتراک فعال تا {endsLabel} · {subscription?.dailyQuestionLimit} سوال در روز
               </p>
+            ) : expired && endsLabel ? (
+              <p className="inline-flex rounded-xl border border-accent/30 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent">
+                اشتراک در {endsLabel} تمام شد · الان ۱۰ سوال در روز
+              </p>
             ) : (
               <p className="text-xs text-muted-fg">الان روی پلن رایگان هستید: ۱۰ سوال در روز.</p>
             )}
@@ -216,10 +244,35 @@ export function BillingWorkspace() {
         }
       />
 
+      {user.emailVerified === false ? (
+        <p className="mt-3 rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-3 text-sm leading-7 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+          تا تأیید ایمیل، پلن رایگان در دسترس است و خرید اشتراک ممکن نیست.{" "}
+          <Link href="/verify-email" className="font-semibold underline">
+            تأیید ایمیل
+          </Link>
+        </p>
+      ) : null}
+
       {error ? (
         <div className="mt-3">
           <FormError message={error} />
         </div>
+      ) : null}
+
+      {expired ? (
+        <p className="mt-3 rounded-xl border border-accent/30 bg-accent/10 px-3.5 py-3 text-sm leading-7">
+          اشتراک تمام شده و سهمیه چت الان ۱۰ سوال در روز است. با تمدید همان امروز به ۵۰ سوال برمی‌گردید.
+        </p>
+      ) : null}
+
+      {expiringSoon && endsLabel ? (
+        <p className="mt-3 rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-3 text-sm leading-7 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+          اشتراک تا {endsLabel} اعتبار دارد. بعد از آن سهمیه به ۱۰ سوال در روز برمی‌گردد. از همین صفحه تمدید کنید.
+        </p>
+      ) : null}
+
+      {receipt ? (
+        <PaymentReceiptCard receipt={receipt} className="mt-4" />
       ) : null}
 
       <ul className="mt-4 grid gap-3 lg:grid-cols-2">
@@ -265,14 +318,16 @@ export function BillingWorkspace() {
               <button
                 type="button"
                 className="btn-primary mt-5 w-full disabled:cursor-not-allowed disabled:opacity-60"
-                disabled={Boolean(pendingCode)}
+                disabled={Boolean(pendingCode) || !canCheckout}
                 onClick={() => void handleCheckout(plan)}
               >
                 {pending
                   ? "در حال انتقال…"
-                  : current
-                    ? "تمدید اشتراک"
-                    : "پرداخت و فعال‌سازی"}
+                  : !canCheckout
+                    ? "ابتدا ایمیل را تأیید کنید"
+                    : current || expired
+                      ? "تمدید اشتراک"
+                      : "پرداخت و فعال‌سازی"}
               </button>
             </li>
           );

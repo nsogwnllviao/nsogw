@@ -18,6 +18,7 @@ export type ProfileUserRecord = {
   notifyEmail: boolean;
   notifySms: boolean;
   notifyPush: boolean;
+  emailVerifiedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   student: {
@@ -126,6 +127,7 @@ export function toProfileView(record: ProfileUserRecord): UserProfileView {
     role: record.role,
     locale: record.locale,
     status: record.status,
+    emailVerifiedAt: record.emailVerifiedAt,
     notifications: {
       email: record.notifyEmail,
       sms: record.notifySms,

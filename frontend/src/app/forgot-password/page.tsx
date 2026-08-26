@@ -13,7 +13,7 @@ export default function ForgotPasswordPage() {
     <AuthGuard guestOnly>
       <AuthShell
         title="فراموشی رمز عبور"
-        subtitle="ایمیل حساب را وارد کنید. اگر حسابی وجود داشته باشد درخواست ثبت می‌شود؛ ارسال ایمیل هنوز فعال نیست."
+        subtitle="اگر حسابی با این ایمیل وجود داشته باشد و تأیید شده باشد، لینک بازیابی برایتان می‌آید. پیوند تا ۶۰ دقیقه معتبر است."
       >
         <ForgotPasswordForm />
       </AuthShell>

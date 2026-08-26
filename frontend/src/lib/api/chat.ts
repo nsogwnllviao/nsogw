@@ -85,6 +85,9 @@ export async function getDailyUsage(): Promise<DailyUsage> {
       used: data.used,
       limit: data.limit,
       planCode: data.planCode ?? "free",
+      status: data.status,
+      endsAt: data.endsAt ?? null,
+      expiringSoon: data.expiringSoon ?? false,
     };
   } catch (error) {
     throw toChatError(error, "دریافت سهمیه روزانه ناموفق بود.");

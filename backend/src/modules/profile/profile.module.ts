@@ -3,6 +3,7 @@ import { AuthGuard } from '../../common/auth';
 import { GetMyChildrenUseCase } from './application/get-my-children.use-case';
 import { GetMyProfileUseCase } from './application/get-my-profile.use-case';
 import { GetStudentSnapshotUseCase } from './application/get-student-snapshot.use-case';
+import { GetUserContactUseCase } from './application/get-user-contact.use-case';
 import { ListCohortStudentIdsUseCase } from './application/list-cohort-student-ids.use-case';
 import { ProfileFacade } from './application/profile.facade';
 import { RequireLinkedChildUseCase } from './application/require-linked-child.use-case';
@@ -25,8 +26,9 @@ import { ProfileController } from './profile.controller';
     GetStudentSnapshotUseCase,
     ListCohortStudentIdsUseCase,
     RequireLinkedChildUseCase,
+    GetUserContactUseCase,
     ProfileFacade,
   ],
-  exports: [ProfileFacade],
+  exports: [ProfileFacade, GetUserContactUseCase],
 })
 export class ProfileModule {}

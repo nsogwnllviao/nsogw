@@ -7,6 +7,7 @@ import type {
   VerifyGatewayPaymentInput,
   VerifyGatewayPaymentResult,
 } from './payment.gateway';
+import { zarinpalApiBase, zarinpalStartPayBase } from './zarinpal.endpoints';
 
 type ZarinpalEnvelope = {
   data?: {
@@ -27,7 +28,11 @@ export class ZarinpalGateway implements PaymentGateway {
   constructor(
     private readonly merchantId: string,
     private readonly sandbox: boolean,
-  ) {}
+  ) {
+    if (!merchantId.trim()) {
+      throw new Error('ZARINPAL_MERCHANT_ID is required for ZarinpalGateway');
+    }
+  }
 
   async createPayment(
     input: CreateGatewayPaymentInput,
@@ -97,15 +102,11 @@ export class ZarinpalGateway implements PaymentGateway {
   }
 
   private apiBase(): string {
-    return this.sandbox
-      ? 'https://sandbox.zarinpal.com'
-      : 'https://api.zarinpal.com';
+    return zarinpalApiBase(this.sandbox);
   }
 
   private startPayBase(): string {
-    return this.sandbox
-      ? 'https://sandbox.zarinpal.com/pg/StartPay'
-      : 'https://www.zarinpal.com/pg/StartPay';
+    return zarinpalStartPayBase(this.sandbox);
   }
 
   private async postJson(

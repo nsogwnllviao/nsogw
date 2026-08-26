@@ -64,3 +64,25 @@ export class PasswordResetRequestDto {
   @IsEmail()
   email!: string;
 }
+
+export class PasswordResetConfirmDto {
+  @ApiProperty()
+  @IsString()
+  @MinLength(20)
+  @MaxLength(128)
+  token!: string;
+
+  @ApiProperty({ example: 'novis1234', minLength: 8 })
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  password!: string;
+}
+
+export class EmailVerifyDto {
+  @ApiProperty()
+  @IsString()
+  @MinLength(20)
+  @MaxLength(128)
+  token!: string;
+}

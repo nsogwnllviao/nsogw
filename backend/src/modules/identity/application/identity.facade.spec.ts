@@ -3,6 +3,9 @@ import { IdentityDomainError } from '../domain/identity.errors';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import type { ProfileFacade } from '../../profile/application/profile.facade';
 import type { TokenService } from '../infrastructure/token.service';
+import type { EmailTokenService } from '../infrastructure/email-token.service';
+import type { MailMessage } from '../../mail/domain/mailer';
+import type { ConfigService } from '@nestjs/config';
 import type { UserProfileView } from '../../profile/domain/profile.types';
 
 const USER_ID = '11111111-1111-1111-1111-111111111111';
@@ -15,6 +18,7 @@ const profile: UserProfileView = {
   role: 'student',
   locale: 'fa',
   status: 'active',
+  emailVerifiedAt: null,
   notifications: { email: true, sms: true, push: true },
   createdAt: new Date('2026-08-16T00:00:00.000Z'),
   updatedAt: new Date('2026-08-16T00:00:00.000Z'),
@@ -40,8 +44,15 @@ function setup(status: 'active' | 'suspended' | 'inactive' | null) {
               role: 'student',
               email: 'student@novis.app',
               status,
+              fullName: 'Test Student',
+              emailVerifiedAt: new Date('2026-08-01T00:00:00.000Z'),
             }
           : null,
+      ),
+      create: jest.fn(),
+      update: jest.fn(
+        (args: { where: { id: string }; data: Record<string, unknown> }) =>
+          Promise.resolve({ id: args.where.id }),
       ),
     },
   };
@@ -59,20 +70,58 @@ function setup(status: 'active' | 'suspended' | 'inactive' | null) {
       refreshToken: 'refresh',
       expiresAt: Date.now() + 60_000,
     }),
-    issueTokens: jest.fn(),
+    issueTokens: jest.fn().mockResolvedValue({
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      expiresAt: Date.now() + 60_000,
+    }),
+    revokeAllForUser: jest.fn().mockResolvedValue(undefined),
   };
 
   const profiles = {
     getProfile: jest.fn().mockResolvedValue(profile),
   };
 
+  const sendMail = jest.fn((message: MailMessage) => {
+    void message;
+    return Promise.resolve();
+  });
+  const mailer = { send: sendMail };
+
+  const issueToken = jest.fn().mockResolvedValue({
+    token: 'plain-token-value-32bytes-long-aa',
+    expiresAt: new Date(Date.now() + 60_000),
+  });
+  const consumeToken = jest.fn();
+  const emailTokens = {
+    issue: issueToken,
+    consume: consumeToken,
+  };
+
+  const config = {
+    get: jest.fn((key: string) =>
+      key === 'app.billing.appPublicUrl' ? 'http://localhost:3000' : undefined,
+    ),
+  };
+
   const facade = new IdentityFacade(
     prisma as unknown as PrismaService,
     tokens as unknown as TokenService,
     profiles as unknown as ProfileFacade,
+    mailer,
+    emailTokens as unknown as EmailTokenService,
+    config as unknown as ConfigService,
   );
 
-  return { facade, tokens, profiles, prisma };
+  return {
+    facade,
+    tokens,
+    profiles,
+    prisma,
+    sendMail,
+    issueToken,
+    consumeToken,
+  };
 }
 
 describe('IdentityFacade.refresh', () => {
@@ -103,14 +152,166 @@ describe('IdentityFacade.refresh', () => {
 
     const result = await facade.refresh('refresh-jwt');
 
-    expect(tokens.rotateRefreshToken).toHaveBeenCalledWith('refresh-jwt', {
-      id: USER_ID,
-      role: 'student',
-      email: 'student@novis.app',
-      status: 'active',
-    });
+    expect(tokens.rotateRefreshToken).toHaveBeenCalledWith(
+      'refresh-jwt',
+      expect.objectContaining({
+        id: USER_ID,
+        role: 'student',
+        email: 'student@novis.app',
+        status: 'active',
+      }),
+    );
     expect(profiles.getProfile).toHaveBeenCalled();
     expect(result.accessToken).toBe('access');
     expect(result.user.id).toBe(USER_ID);
+  });
+});
+
+describe('IdentityFacade.register', () => {
+  it('sends a verification mail and does not fail if sending throws', async () => {
+    const { facade, prisma, sendMail, issueToken } = setup(null);
+    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.user.create.mockResolvedValue({
+      id: USER_ID,
+      role: 'student',
+      email: 'new@novis.app',
+      fullName: 'New Student',
+    });
+    sendMail.mockRejectedValue(new Error('smtp down'));
+
+    const result = await facade.register({
+      email: 'new@novis.app',
+      password: 'password1',
+      fullName: 'New Student',
+      role: 'student',
+    });
+
+    expect(result.accessToken).toBe('access');
+    expect(issueToken).toHaveBeenCalledWith(
+      USER_ID,
+      'email_verify',
+      expect.any(Number),
+    );
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    const verifyMail = sendMail.mock.calls[0]?.[0];
+    expect(verifyMail?.to).toBe('new@novis.app');
+    expect(verifyMail?.text).toContain('/verify-email?token=');
+  });
+});
+
+describe('IdentityFacade.resendVerification', () => {
+  it('does nothing when the account is already verified', async () => {
+    const { facade, issueToken, sendMail } = setup('active');
+
+    await expect(
+      facade.resendVerification({
+        id: USER_ID,
+        role: 'student',
+        email: 'student@novis.app',
+        status: 'active',
+      }),
+    ).resolves.toEqual({ ok: true });
+    expect(issueToken).not.toHaveBeenCalled();
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+});
+
+describe('IdentityFacade.requestPasswordReset', () => {
+  it('returns ok and does not reveal a missing account', async () => {
+    const { facade, prisma, sendMail, issueToken } = setup(null);
+
+    await expect(
+      facade.requestPasswordReset('missing@novis.app'),
+    ).resolves.toEqual({ ok: true });
+    expect(prisma.user.findUnique).toHaveBeenCalled();
+    expect(issueToken).not.toHaveBeenCalled();
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it('sends a reset mail only for a verified account', async () => {
+    const { facade, sendMail, issueToken } = setup('active');
+
+    await expect(
+      facade.requestPasswordReset('student@novis.app'),
+    ).resolves.toEqual({ ok: true });
+    expect(issueToken).toHaveBeenCalledWith(
+      USER_ID,
+      'password_reset',
+      expect.any(Number),
+    );
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    const resetMail = sendMail.mock.calls[0]?.[0];
+    expect(resetMail?.to).toBe('student@novis.app');
+    expect(resetMail?.subject).toContain('Novis');
+    expect(resetMail?.text).toContain('/reset-password?token=');
+    expect(resetMail?.text).not.toContain('accessToken');
+    expect(resetMail?.text).not.toMatch(/eyJ/);
+  });
+
+  it('does not send a reset mail for an unverified account', async () => {
+    const { facade, prisma, sendMail, issueToken } = setup('active');
+    prisma.user.findUnique.mockResolvedValue({
+      id: USER_ID,
+      email: 'student@novis.app',
+      fullName: 'Test Student',
+      emailVerifiedAt: null,
+    });
+
+    await expect(
+      facade.requestPasswordReset('student@novis.app'),
+    ).resolves.toEqual({ ok: true });
+    expect(issueToken).not.toHaveBeenCalled();
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+});
+
+describe('IdentityFacade.confirmPasswordReset', () => {
+  it('rejects an invalid token', async () => {
+    const { facade, consumeToken, tokens } = setup('active');
+    consumeToken.mockResolvedValue(null);
+
+    await expect(
+      facade.confirmPasswordReset('bad-token-value-32bytes-long', 'new-pass-9'),
+    ).rejects.toMatchObject({ code: 'TOKEN_INVALID' });
+    expect(tokens.revokeAllForUser).not.toHaveBeenCalled();
+  });
+
+  it('updates the password, consumes the token, and revokes sessions', async () => {
+    const { facade, consumeToken, tokens, prisma } = setup('active');
+    consumeToken.mockResolvedValue({ userId: USER_ID });
+
+    await expect(
+      facade.confirmPasswordReset(
+        'plain-token-value-32bytes-long-aa',
+        'new-pass-9',
+      ),
+    ).resolves.toEqual({ ok: true });
+
+    expect(consumeToken).toHaveBeenCalledWith(
+      'plain-token-value-32bytes-long-aa',
+      'password_reset',
+    );
+    expect(prisma.user.update).toHaveBeenCalledTimes(1);
+    expect(prisma.user.update.mock.calls[0][0].where.id).toBe(USER_ID);
+    expect(tokens.revokeAllForUser).toHaveBeenCalledWith(USER_ID);
+  });
+});
+
+describe('IdentityFacade.verifyEmail', () => {
+  it('sets emailVerifiedAt when the token is valid', async () => {
+    const { facade, consumeToken, prisma } = setup('active');
+    consumeToken.mockResolvedValue({ userId: USER_ID });
+
+    await expect(
+      facade.verifyEmail('plain-token-value-32bytes-long-aa'),
+    ).resolves.toEqual({ ok: true });
+    expect(consumeToken).toHaveBeenCalledWith(
+      'plain-token-value-32bytes-long-aa',
+      'email_verify',
+    );
+    expect(prisma.user.update).toHaveBeenCalledTimes(1);
+    const updateArg = prisma.user.update.mock.calls[0][0];
+    expect(updateArg.where.id).toBe(USER_ID);
+    expect(updateArg.data.emailVerifiedAt).toBeInstanceOf(Date);
   });
 });

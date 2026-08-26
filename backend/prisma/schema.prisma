@@ -44,25 +44,32 @@ enum OcrStatus {
   failed
 }
 
+enum EmailTokenPurpose {
+  password_reset
+  email_verify
+}
+
 model User {
-  id           String     @id @default(uuid()) @db.Uuid
-  phone        String?    @unique
-  email        String?    @unique
-  passwordHash String?    @map("password_hash")
-  fullName     String?    @map("full_name")
-  role         UserRole
-  status       UserStatus @default(pending)
-  locale       String     @default("fa")
-  notifyEmail  Boolean    @default(true) @map("notify_email")
-  notifySms    Boolean    @default(true) @map("notify_sms")
-  notifyPush   Boolean    @default(true) @map("notify_push")
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @updatedAt @map("updated_at")
+  id              String     @id @default(uuid()) @db.Uuid
+  phone           String?    @unique
+  email           String?    @unique
+  passwordHash    String?    @map("password_hash")
+  fullName        String?    @map("full_name")
+  role            UserRole
+  status          UserStatus @default(pending)
+  locale          String     @default("fa")
+  notifyEmail     Boolean    @default(true) @map("notify_email")
+  notifySms       Boolean    @default(true) @map("notify_sms")
+  notifyPush      Boolean    @default(true) @map("notify_push")
+  emailVerifiedAt DateTime?  @map("email_verified_at")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
 
   student               Student?
   parent                Parent?
   usageQuotas           UsageQuota[]
   refreshSessions       RefreshSession[]
+  emailTokens           EmailToken[]
   subscriptions         Subscription[]
   paymentsAsPayer       Payment[]       @relation("PaymentPayer")
   paymentsAsBeneficiary Payment[]       @relation("PaymentBeneficiary")
@@ -72,6 +79,22 @@ model User {
   questionBankItems     QuestionBankItem[]
 
   @@map("users")
+}
+
+model EmailToken {
+  id         String            @id @default(uuid()) @db.Uuid
+  userId     String            @map("user_id") @db.Uuid
+  purpose    EmailTokenPurpose
+  tokenHash  String            @unique @map("token_hash")
+  expiresAt  DateTime          @map("expires_at")
+  consumedAt DateTime?         @map("consumed_at")
+  createdAt  DateTime          @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+  @@map("email_tokens")
 }
 
 model Student {
@@ -209,6 +232,7 @@ model Subscription {
   startsAt  DateTime           @map("starts_at")
   endsAt    DateTime           @map("ends_at")
   provider  String
+  reminderSentForEndsAt DateTime? @map("reminder_sent_for_ends_at")
   createdAt DateTime           @default(now()) @map("created_at")
   updatedAt DateTime           @updatedAt @map("updated_at")
 

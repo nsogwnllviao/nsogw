@@ -21,6 +21,7 @@ import { BillingFacade } from './application/billing.facade';
 import { serializeComplete } from './billing.controller';
 import { BillingExceptionFilter } from './billing.exception-filter';
 import { BillingDomainError } from './domain/billing.errors';
+import type { CompletePaymentResult } from './domain/billing.types';
 import { PaymentCompleteResponseDto } from './dto/billing-response.dto';
 import { ZarinpalWebhookDto } from './dto/billing.dto';
 
@@ -38,37 +39,38 @@ export class BillingWebhookController {
   @ApiOperation({
     summary: 'ZarinPal browser return URL; verifies payment then redirects',
   })
-  @ApiQuery({ name: 'Authority', required: true })
+  @ApiQuery({ name: 'Authority', required: false })
+  @ApiQuery({ name: 'authority', required: false })
   @ApiQuery({ name: 'Status', required: false })
+  @ApiQuery({ name: 'status', required: false })
   async zarinpalCallback(
-    @Query('Authority') authority: string,
-    @Query('Status') status: string | undefined,
-    @Res() reply: FastifyReply,
+    @Query('Authority') authorityUpper: string | undefined,
+    @Query('authority') authorityLower: string | undefined,
+    @Query('Status') statusUpper: string | undefined,
+    @Query('status') statusLower: string | undefined,
+    @Res({ passthrough: false }) reply: FastifyReply,
   ) {
     const appPublicUrl = this.config.getOrThrow<string>(
       'app.billing.appPublicUrl',
     );
     try {
       const result = await this.billing.completePayment({
-        authority,
-        status,
+        authority: authorityUpper || authorityLower,
+        status: statusUpper || statusLower,
       });
-      const params = new URLSearchParams({
-        status: result.status,
-        planCode: result.planCode,
-      });
-      return reply.redirect(
-        `${trimSlash(appPublicUrl)}/billing/result?${params.toString()}`,
-      );
+      void reply.redirect(resultRedirectUrl(appPublicUrl, result), 302);
     } catch (error) {
       if (error instanceof BillingDomainError) {
         const params = new URLSearchParams({
           status: 'failed',
+          outcome: 'gateway_failed',
           code: error.code,
         });
-        return reply.redirect(
+        void reply.redirect(
           `${trimSlash(appPublicUrl)}/billing/result?${params.toString()}`,
+          302,
         );
+        return;
       }
       throw error;
     }
@@ -88,6 +90,18 @@ export class BillingWebhookController {
     });
     return serializeComplete(result);
   }
+}
+
+export function resultRedirectUrl(
+  appPublicUrl: string,
+  result: CompletePaymentResult,
+): string {
+  const params = new URLSearchParams({
+    status: result.status,
+    outcome: result.outcome,
+  });
+  if (result.planCode) params.set('planCode', result.planCode);
+  return `${trimSlash(appPublicUrl)}/billing/result?${params.toString()}`;
 }
 
 function trimSlash(url: string): string {

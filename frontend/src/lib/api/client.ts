@@ -47,7 +47,8 @@ api.interceptors.response.use(
       url.includes("/auth/register") ||
       url.includes("/auth/refresh") ||
       url.includes("/auth/logout") ||
-      url.includes("/auth/password");
+      url.includes("/auth/password") ||
+      url.includes("/auth/email/verify");
 
     if (skipRefresh) {
       return Promise.reject(error);

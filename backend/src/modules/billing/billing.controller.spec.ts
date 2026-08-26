@@ -14,6 +14,7 @@ import { AuthGuard, AUTH_USER_KEY, type AuthUser } from '../../common/auth';
 import { GetMyChildrenUseCase } from '../profile/application/get-my-children.use-case';
 import { GetMyProfileUseCase } from '../profile/application/get-my-profile.use-case';
 import { GetStudentSnapshotUseCase } from '../profile/application/get-student-snapshot.use-case';
+import { GetUserContactUseCase } from '../profile/application/get-user-contact.use-case';
 import { ListCohortStudentIdsUseCase } from '../profile/application/list-cohort-student-ids.use-case';
 import { ProfileFacade } from '../profile/application/profile.facade';
 import { RequireLinkedChildUseCase } from '../profile/application/require-linked-child.use-case';
@@ -27,17 +28,22 @@ import {
 import { BillingFacade } from './application/billing.facade';
 import { CompletePaymentUseCase } from './application/complete-payment.use-case';
 import { CompleteSandboxPaymentUseCase } from './application/complete-sandbox-payment.use-case';
+import { SendExpiryRemindersUseCase } from './application/send-expiry-reminders.use-case';
 import { GetEntitlementUseCase } from './application/get-entitlement.use-case';
+import { GetLatestReceiptUseCase } from './application/get-latest-receipt.use-case';
 import { GetQuotaEntitlementUseCase } from './application/get-quota-entitlement.use-case';
 import { GetSubscriptionUseCase } from './application/get-subscription.use-case';
 import { ListPlansUseCase } from './application/list-plans.use-case';
 import { StartCheckoutUseCase } from './application/start-checkout.use-case';
+import { BillingSandboxController } from './billing-sandbox.controller';
 import { BillingWebhookController } from './billing-webhook.controller';
 import { BillingController } from './billing.controller';
 import { BILLING_REPOSITORY } from './infrastructure/persistence/billing.repository';
 import { FakePaymentGateway } from './infrastructure/payment/fake.gateway';
 import { PAYMENT_GATEWAY } from './infrastructure/payment/payment.gateway';
 import { InMemoryBillingRepository } from './testing/in-memory-billing.repository';
+import { MAILER } from '../mail/domain/mailer';
+import { InMemoryMailer } from '../mail/testing/in-memory.mailer';
 
 class TestAuthGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
@@ -104,7 +110,11 @@ describe('BillingController (http)', () => {
     };
 
     const moduleRef = await Test.createTestingModule({
-      controllers: [BillingController, BillingWebhookController],
+      controllers: [
+        BillingController,
+        BillingWebhookController,
+        BillingSandboxController,
+      ],
       providers: [
         { provide: BILLING_REPOSITORY, useClass: InMemoryBillingRepository },
         {
@@ -119,15 +129,19 @@ describe('BillingController (http)', () => {
         GetStudentSnapshotUseCase,
         ListCohortStudentIdsUseCase,
         RequireLinkedChildUseCase,
+        GetUserContactUseCase,
         ProfileFacade,
         ListPlansUseCase,
         StartCheckoutUseCase,
         GetEntitlementUseCase,
         GetSubscriptionUseCase,
         GetQuotaEntitlementUseCase,
+        GetLatestReceiptUseCase,
         CompletePaymentUseCase,
         CompleteSandboxPaymentUseCase,
+        SendExpiryRemindersUseCase,
         BillingFacade,
+        { provide: MAILER, useClass: InMemoryMailer },
       ],
     })
       .overrideGuard(AuthGuard)
@@ -199,6 +213,7 @@ describe('BillingController (http)', () => {
       ok: true,
       alreadyProcessed: false,
       status: 'paid',
+      outcome: 'paid',
     });
 
     const second = await app.inject({
@@ -210,6 +225,7 @@ describe('BillingController (http)', () => {
     expect(JSON.parse(second.payload)).toMatchObject({
       ok: true,
       alreadyProcessed: true,
+      outcome: 'already_processed',
     });
 
     const subscription = await app.inject({
@@ -231,7 +247,91 @@ describe('BillingController (http)', () => {
     expect(JSON.parse(quota.payload)).toMatchObject({
       planCode: 'student_monthly',
       dailyQuestionLimit: 50,
+      status: 'active',
+      expiringSoon: false,
     });
+
+    const receipt = await app.inject({
+      method: 'GET',
+      url: '/billing/receipt',
+      headers: { authorization: STUDENT_HEADER },
+    });
+    expect(receipt.statusCode).toBe(200);
+    expect(JSON.parse(receipt.payload)).toMatchObject({
+      receipt: {
+        planCode: 'student_monthly',
+        planNameFa: 'پلن دانش‌آموز ماهانه',
+        amountToman: 700_000,
+        authority: checkoutBody.authority,
+        paymentId: checkoutBody.paymentId,
+      },
+    });
+    const receiptBody = JSON.parse(receipt.payload) as {
+      receipt: { refId: string | null; paidAt: string };
+    };
+    expect(receiptBody.receipt.refId).toBeTruthy();
+    expect(receiptBody.receipt.paidAt).toMatch(/^\d{4}-/);
+  });
+
+  it('redirects cancelled, missing-authority, and duplicate callbacks to distinct outcomes', async () => {
+    const checkout = await app.inject({
+      method: 'POST',
+      url: '/billing/checkout',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { planCode: 'student_monthly' },
+    });
+    const checkoutBody = JSON.parse(checkout.payload) as { authority: string };
+
+    const missing = await app.inject({
+      method: 'GET',
+      url: '/billing/callback/zarinpal',
+    });
+    expect(missing.statusCode).toBe(302);
+    expect(String(missing.headers.location)).toContain(
+      'outcome=missing_authority',
+    );
+
+    const unknown = await app.inject({
+      method: 'GET',
+      url: '/billing/callback/zarinpal?Authority=missing-token&Status=OK',
+    });
+    expect(unknown.statusCode).toBe(302);
+    expect(String(unknown.headers.location)).toContain('outcome=not_found');
+
+    const cancelled = await app.inject({
+      method: 'GET',
+      url: `/billing/callback/zarinpal?Authority=${encodeURIComponent(checkoutBody.authority)}&Status=NOK`,
+    });
+    expect(cancelled.statusCode).toBe(302);
+    expect(String(cancelled.headers.location)).toContain('outcome=cancelled');
+
+    const failedReceipt = await app.inject({
+      method: 'GET',
+      url: '/billing/receipt',
+      headers: { authorization: STUDENT_HEADER },
+    });
+    expect(JSON.parse(failedReceipt.payload)).toEqual({ receipt: null });
+
+    const paidCheckout = await app.inject({
+      method: 'POST',
+      url: '/billing/checkout',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { planCode: 'student_yearly' },
+    });
+    const paidBody = JSON.parse(paidCheckout.payload) as { authority: string };
+    await app.inject({
+      method: 'POST',
+      url: '/billing/webhooks/zarinpal',
+      payload: { authority: paidBody.authority, status: 'OK' },
+    });
+    const duplicate = await app.inject({
+      method: 'GET',
+      url: `/billing/callback/zarinpal?Authority=${encodeURIComponent(paidBody.authority)}&Status=OK`,
+    });
+    expect(duplicate.statusCode).toBe(302);
+    expect(String(duplicate.headers.location)).toContain(
+      'outcome=already_processed',
+    );
   });
 
   it('completes a fake payment through sandbox/complete', async () => {
@@ -254,7 +354,87 @@ describe('BillingController (http)', () => {
       ok: true,
       planCode: 'student_yearly',
       subscription: { dailyQuestionLimit: 50, status: 'active' },
+      receipt: {
+        planCode: 'student_yearly',
+        amountToman: 5_000_000,
+        paymentId: body.paymentId,
+      },
     });
+  });
+
+  it('does not expose sandbox/complete when production controllers are loaded', async () => {
+    await app.close();
+    const productionModule = await Test.createTestingModule({
+      controllers: [BillingController, BillingWebhookController],
+      providers: [
+        { provide: BILLING_REPOSITORY, useClass: InMemoryBillingRepository },
+        {
+          provide: PAYMENT_GATEWAY,
+          useValue: new FakePaymentGateway('http://localhost:3001', 'api/v1'),
+        },
+        { provide: PROFILE_REPOSITORY, useValue: profiles },
+        {
+          provide: ConfigService,
+          useValue: {
+            get: (key: string) =>
+              ({
+                'app.nodeEnv': 'production',
+                'app.apiPrefix': 'api/v1',
+                'app.billing.provider': 'zarinpal',
+                'app.billing.apiPublicUrl': 'https://api.novis.app',
+                'app.billing.appPublicUrl': 'https://novis.app',
+              })[key],
+            getOrThrow: (key: string) => {
+              const value = {
+                'app.nodeEnv': 'production',
+                'app.apiPrefix': 'api/v1',
+                'app.billing.provider': 'zarinpal',
+                'app.billing.apiPublicUrl': 'https://api.novis.app',
+                'app.billing.appPublicUrl': 'https://novis.app',
+              }[key];
+              if (value == null) throw new Error(`missing ${key}`);
+              return value;
+            },
+          },
+        },
+        GetMyProfileUseCase,
+        UpdateMyProfileUseCase,
+        GetMyChildrenUseCase,
+        GetStudentSnapshotUseCase,
+        ListCohortStudentIdsUseCase,
+        RequireLinkedChildUseCase,
+        GetUserContactUseCase,
+        ProfileFacade,
+        ListPlansUseCase,
+        StartCheckoutUseCase,
+        GetEntitlementUseCase,
+        GetSubscriptionUseCase,
+        GetQuotaEntitlementUseCase,
+        GetLatestReceiptUseCase,
+        CompletePaymentUseCase,
+        CompleteSandboxPaymentUseCase,
+        SendExpiryRemindersUseCase,
+        BillingFacade,
+        { provide: MAILER, useClass: InMemoryMailer },
+      ],
+    })
+      .overrideGuard(AuthGuard)
+      .useClass(TestAuthGuard)
+      .compile();
+
+    app = productionModule.createNestApplication<NestFastifyApplication>(
+      new FastifyAdapter(),
+    );
+    await app.init();
+    await app.getHttpAdapter().getInstance().ready();
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/billing/sandbox/complete',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { paymentId: '11111111-1111-1111-1111-111111111111' },
+    });
+    expect(response.statusCode).toBe(404);
   });
 
   it('rejects parent checkout without a linked child', async () => {

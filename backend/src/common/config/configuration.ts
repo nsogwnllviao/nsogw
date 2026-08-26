@@ -55,8 +55,23 @@ export default registerAs('app', () => ({
     appPublicUrl: process.env.APP_PUBLIC_URL ?? 'http://localhost:3000',
     zarinpal: {
       merchantId: process.env.ZARINPAL_MERCHANT_ID ?? '',
-      sandbox: process.env.ZARINPAL_SANDBOX !== 'false',
+      sandbox:
+        process.env.ZARINPAL_SANDBOX === undefined ||
+        process.env.ZARINPAL_SANDBOX === ''
+          ? process.env.NODE_ENV !== 'production'
+          : process.env.ZARINPAL_SANDBOX === 'true',
     },
+  },
+  mail: {
+    driver:
+      process.env.MAIL_DRIVER ??
+      (process.env.NODE_ENV === 'production' ? 'smtp' : 'console'),
+    host: process.env.MAIL_HOST ?? '',
+    port: Number(process.env.MAIL_PORT ?? 587),
+    user: process.env.MAIL_USER ?? '',
+    password: process.env.MAIL_PASSWORD ?? '',
+    secure: process.env.MAIL_SECURE === 'true',
+    from: process.env.MAIL_FROM ?? 'Novis <noreply@novis.app>',
   },
   logLevel: process.env.LOG_LEVEL ?? 'info',
 }));

@@ -14,6 +14,7 @@ import {
   type PaymentGateway,
 } from '../infrastructure/payment/payment.gateway';
 import { resolveBillingBeneficiary } from './resolve-beneficiary';
+import { BillingDomainError } from '../domain/billing.errors';
 
 function joinUrl(base: string, path: string): string {
   return `${base.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
@@ -35,6 +36,13 @@ export class StartCheckoutUseCase {
     command: CheckoutCommand,
   ): Promise<CheckoutResult> {
     const plan = requirePurchasablePlan(command.planCode);
+    const payer = await this.profiles.getProfile(authUser);
+    if (!payer.emailVerifiedAt) {
+      throw new BillingDomainError(
+        'EMAIL_NOT_VERIFIED',
+        'Verify your email before checkout',
+      );
+    }
     const beneficiaryUserId = await resolveBillingBeneficiary(
       this.profiles,
       authUser,

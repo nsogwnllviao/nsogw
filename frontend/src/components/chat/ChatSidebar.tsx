@@ -4,6 +4,7 @@ import Link from "next/link";
 import { MessageSquarePlus, Trash2, X } from "lucide-react";
 import { SUBJECTS } from "@/lib/auth/types";
 import type { ConversationSummary, DailyUsage } from "@/lib/chat/types";
+import { needsRenewalCta } from "@/lib/chat/types";
 
 type ChatSidebarProps = {
   items: ConversationSummary[];
@@ -80,11 +81,13 @@ export function ChatSidebar({
           {usage ? (
             <p className="mt-2 text-center text-xs text-muted-fg">
               امروز {usage.used} از {usage.limit} سوال
-              {usage.planCode === "free" ? (
+              {needsRenewalCta(usage) ? (
                 <>
                   {" · "}
                   <Link href="/billing?from=chat" className="font-semibold text-primary-deep hover:underline">
-                    ارتقا
+                    {usage.status === "expired" || usage.expiringSoon
+                      ? "تمدید"
+                      : "ارتقا"}
                   </Link>
                 </>
               ) : null}

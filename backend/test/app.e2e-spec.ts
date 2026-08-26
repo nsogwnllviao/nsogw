@@ -6,6 +6,8 @@ import {
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
 import { AppModule } from '../src/app.module';
+import { MAILER } from '../src/modules/mail/domain/mailer';
+import { InMemoryMailer } from '../src/modules/mail/testing/in-memory.mailer';
 
 const API = '/api/v1';
 
@@ -166,4 +168,117 @@ describe('Novis API (e2e)', () => {
     });
     expect(dashboard.statusCode).toBe(200);
   });
+
+  it('does not reveal whether an email has an account on password reset', async () => {
+    const missing = await inject('POST', `${API}/auth/password/reset`, {
+      payload: { email: `missing-${randomUUID()}@novis.test` },
+    });
+    const existing = await inject('POST', `${API}/auth/password/reset`, {
+      payload: { email },
+    });
+    expect(missing.statusCode).toBe(200);
+    expect(existing.statusCode).toBe(200);
+    expect(JSON.parse(missing.payload)).toEqual({ ok: true });
+    expect(JSON.parse(existing.payload)).toEqual({ ok: true });
+  });
+
+  it('blocks checkout until email is verified, then allows reset after verify', async () => {
+    const mailer = app.get<InMemoryMailer>(MAILER);
+    const verifyToken = tokenFromMail(mailer, '/verify-email');
+
+    const blocked = await inject('POST', `${API}/billing/checkout`, {
+      token: accessToken,
+      payload: { planCode: 'student_monthly' },
+    });
+    expect(blocked.statusCode).toBe(403);
+    expect(JSON.parse(blocked.payload)).toMatchObject({
+      code: 'EMAIL_NOT_VERIFIED',
+    });
+
+    const verified = await inject('POST', `${API}/auth/email/verify`, {
+      payload: { token: verifyToken },
+    });
+    expect(verified.statusCode).toBe(200);
+
+    const checkout = await inject('POST', `${API}/billing/checkout`, {
+      token: accessToken,
+      payload: { planCode: 'student_monthly' },
+    });
+    expect(checkout.statusCode).toBe(201);
+    const checkoutBody = JSON.parse(checkout.payload) as { paymentId: string };
+    const settled = await inject('POST', `${API}/billing/sandbox/complete`, {
+      token: accessToken,
+      payload: { paymentId: checkoutBody.paymentId },
+    });
+    expect(settled.statusCode).toBe(200);
+    const settledBody = JSON.parse(settled.payload) as {
+      receipt: {
+        amountToman: number;
+        authority: string;
+        refId: string;
+        planCode: string;
+      };
+    };
+    expect(settledBody.receipt).toMatchObject({
+      amountToman: 700_000,
+      planCode: 'student_monthly',
+    });
+
+    const receipt = await inject('GET', `${API}/billing/receipt`, {
+      token: accessToken,
+    });
+    expect(receipt.statusCode).toBe(200);
+    const receiptBody = JSON.parse(receipt.payload) as {
+      receipt: {
+        amountToman: number;
+        authority: string;
+        refId: string;
+        planCode: string;
+      };
+    };
+    expect(receiptBody.receipt).toEqual(settledBody.receipt);
+    const receiptMail = mailer.sent.find((item) =>
+      item.subject.includes('رسید پرداخت'),
+    );
+    expect(receiptMail?.text).toContain('۷۰۰٬۰۰۰ تومان');
+    expect(receiptMail?.text).toContain(receiptBody.receipt.authority);
+    expect(receiptMail?.text).toContain(receiptBody.receipt.refId);
+
+    mailer.clear();
+    const resetRequest = await inject('POST', `${API}/auth/password/reset`, {
+      payload: { email },
+    });
+    expect(resetRequest.statusCode).toBe(200);
+    const resetToken = tokenFromMail(mailer, '/reset-password');
+
+    const confirmed = await inject(
+      'POST',
+      `${API}/auth/password/reset/confirm`,
+      {
+        payload: { token: resetToken, password: 'ci-pass-5678' },
+      },
+    );
+    expect(confirmed.statusCode).toBe(200);
+
+    const oldLogin = await inject('POST', `${API}/auth/login`, {
+      payload: { email, password: 'ci-pass-1234' },
+    });
+    expect(oldLogin.statusCode).toBe(401);
+
+    const newLogin = await inject('POST', `${API}/auth/login`, {
+      payload: { email, password: 'ci-pass-5678' },
+    });
+    expect(newLogin.statusCode).toBe(200);
+  });
 });
+
+function tokenFromMail(mailer: InMemoryMailer, path: string): string {
+  const blob = mailer.sent.map((item) => item.text).join('\n');
+  const match = blob.match(new RegExp(`${path}\\?token=([^\\s]+)`));
+  if (!match?.[1]) {
+    throw new Error(
+      `No ${path} token in mailer (${mailer.sent.length} messages)`,
+    );
+  }
+  return decodeURIComponent(match[1]);
+}

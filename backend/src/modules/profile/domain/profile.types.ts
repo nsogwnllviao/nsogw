@@ -40,6 +40,7 @@ export type UserProfileView = {
   role: string;
   locale: string;
   status: string;
+  emailVerifiedAt: Date | null;
   notifications: NotificationPreferences;
   createdAt: Date;
   updatedAt: Date;

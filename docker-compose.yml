@@ -100,11 +100,18 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
       LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-60000}
-      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-fake}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-zarinpal}
       ZARINPAL_MERCHANT_ID: ${ZARINPAL_MERCHANT_ID:-}
-      ZARINPAL_SANDBOX: ${ZARINPAL_SANDBOX:-true}
+      ZARINPAL_SANDBOX: ${ZARINPAL_SANDBOX:-false}
       API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost}
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost}
+      MAIL_DRIVER: ${MAIL_DRIVER:-console}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SECURE: ${MAIL_SECURE:-false}
+      MAIL_FROM: ${MAIL_FROM:-Novis <noreply@novis.app>}
       LOG_LEVEL: ${LOG_LEVEL:-info}
 
   web:

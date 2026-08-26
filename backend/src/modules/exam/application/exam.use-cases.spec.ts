@@ -48,6 +48,7 @@ function makeBilling(planCode: string) {
         endsAt: null,
         dailyQuestionLimit: planCode === FREE_PLAN_CODE ? 10 : 50,
         provider: null,
+        expiringSoon: false,
       }),
   };
 }

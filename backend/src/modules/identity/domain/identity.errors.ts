@@ -5,7 +5,8 @@ export type IdentityErrorCode =
   | 'VALIDATION'
   | 'UNAUTHORIZED'
   | 'NOT_FOUND'
-  | 'INACTIVE_ACCOUNT';
+  | 'INACTIVE_ACCOUNT'
+  | 'TOKEN_INVALID';
 
 export class IdentityDomainError extends Error {
   constructor(

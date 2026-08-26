@@ -23,6 +23,7 @@ type UserWithRelations = {
   notifyEmail: boolean;
   notifySms: boolean;
   notifyPush: boolean;
+  emailVerifiedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   student: {
@@ -349,6 +350,7 @@ export class PrismaProfileRepository implements ProfileRepository {
       notifyEmail: user.notifyEmail,
       notifySms: user.notifySms,
       notifyPush: user.notifyPush,
+      emailVerifiedAt: user.emailVerifiedAt,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
       student: user.student

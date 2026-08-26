@@ -55,7 +55,10 @@ export function RegisterForm() {
         />
       </Field>
 
-      <Field label="ایمیل">
+      <Field
+        label="ایمیل"
+        hint="لینک تأیید به این نشانی می‌آید. تا تأیید، خرید اشتراک ممکن نیست."
+      >
         <TextInput
           type="email"
           name="email"

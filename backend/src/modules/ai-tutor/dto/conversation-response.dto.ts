@@ -89,6 +89,15 @@ export class DailyUsageResponseDto {
 
   @ApiProperty({ example: 'free' })
   planCode!: string;
+
+  @ApiProperty({ enum: ['free', 'active', 'expired'] })
+  status!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  endsAt!: string | null;
+
+  @ApiProperty()
+  expiringSoon!: boolean;
 }
 
 export class UploadedAttachmentResponseDto {

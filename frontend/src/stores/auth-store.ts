@@ -6,6 +6,7 @@ import {
   logoutApi,
   registerApi,
   requestPasswordResetApi,
+  resendVerificationApi,
 } from "@/lib/api/auth";
 import { refreshAccessToken } from "@/lib/api/client";
 import { fetchMyProfile, updateMyProfile } from "@/lib/api/profile";
@@ -35,6 +36,7 @@ type AuthStore = {
   updateProfile: (input: UpdateProfileInput) => Promise<Session>;
   refresh: () => Promise<void>;
   requestPasswordReset: (email: string) => Promise<{ ok: true }>;
+  resendVerification: () => Promise<{ ok: true }>;
 };
 
 function setSessionState(
@@ -121,4 +123,10 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   },
 
   requestPasswordReset: async (email) => requestPasswordResetApi(email),
+
+  resendVerification: async () => {
+    const result = await resendVerificationApi();
+    await get().bootstrap();
+    return result;
+  },
 }));

@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Get,
-  HttpCode,
   Post,
   Query,
   UseFilters,
@@ -20,15 +19,16 @@ import { AuthGuard, CurrentUser, type AuthUser } from '../../common/auth';
 import { BillingFacade } from './application/billing.facade';
 import { BillingExceptionFilter } from './billing.exception-filter';
 import type { BillingEntitlement } from './domain/billing.types';
+import type { PaymentReceipt } from './domain/payment-receipt';
 import type { PlanDefinition } from './domain/plans';
 import {
   CheckoutResponseDto,
   BillingQuotaResponseDto,
-  PaymentCompleteResponseDto,
+  BillingReceiptResponseDto,
   PlanResponseDto,
   SubscriptionResponseDto,
 } from './dto/billing-response.dto';
-import { CheckoutDto, SandboxCompleteDto } from './dto/billing.dto';
+import { CheckoutDto } from './dto/billing.dto';
 
 @ApiTags('billing')
 @ApiBearerAuth()
@@ -70,25 +70,33 @@ export class BillingController {
   })
   @ApiQuery({ name: 'studentId', required: false })
   @ApiOkResponse({ type: BillingQuotaResponseDto })
-  getQuota(
+  async getQuota(
     @CurrentUser() user: AuthUser,
     @Query('studentId') studentId?: string,
   ) {
-    return this.billing.getQuota(user, studentId);
+    const quota = await this.billing.getQuota(user, studentId);
+    return {
+      date: quota.date,
+      planCode: quota.planCode,
+      dailyQuestionLimit: quota.dailyQuestionLimit,
+      status: quota.status,
+      endsAt: quota.endsAt?.toISOString() ?? null,
+      expiringSoon: quota.expiringSoon,
+    };
   }
 
-  @Post('sandbox/complete')
-  @HttpCode(200)
+  @Get('receipt')
   @ApiOperation({
-    summary: 'Complete a fake-gateway payment (development and test only)',
+    summary: 'Get the latest successful payment receipt for the beneficiary',
   })
-  @ApiOkResponse({ type: PaymentCompleteResponseDto })
-  async sandboxComplete(
+  @ApiQuery({ name: 'studentId', required: false })
+  @ApiOkResponse({ type: BillingReceiptResponseDto })
+  async getReceipt(
     @CurrentUser() user: AuthUser,
-    @Body() body: SandboxCompleteDto,
+    @Query('studentId') studentId?: string,
   ) {
-    const result = await this.billing.completeSandbox(user, body);
-    return serializeComplete(result);
+    const receipt = await this.billing.getReceipt(user, studentId);
+    return { receipt: receipt ? serializeReceipt(receipt) : null };
   }
 }
 
@@ -112,24 +120,42 @@ export function serializeSubscription(entitlement: BillingEntitlement) {
     endsAt: entitlement.endsAt?.toISOString() ?? null,
     dailyQuestionLimit: entitlement.dailyQuestionLimit,
     provider: entitlement.provider,
+    expiringSoon: entitlement.expiringSoon,
   };
 }
 
 export function serializeComplete(result: {
   alreadyProcessed: boolean;
   status: 'paid' | 'failed';
+  outcome: string;
   paymentId: string;
   planCode: string;
   subscription: BillingEntitlement | null;
+  receipt: PaymentReceipt | null;
 }) {
   return {
     ok: result.status === 'paid',
     alreadyProcessed: result.alreadyProcessed,
     status: result.status,
+    outcome: result.outcome,
     paymentId: result.paymentId,
     planCode: result.planCode,
     subscription: result.subscription
       ? serializeSubscription(result.subscription)
       : null,
+    receipt: result.receipt ? serializeReceipt(result.receipt) : null,
+  };
+}
+
+export function serializeReceipt(receipt: PaymentReceipt) {
+  return {
+    paymentId: receipt.paymentId,
+    planCode: receipt.planCode,
+    planNameFa: receipt.planNameFa,
+    amountToman: receipt.amountToman,
+    paidAt: receipt.paidAt.toISOString(),
+    authority: receipt.authority,
+    refId: receipt.refId,
+    provider: receipt.provider,
   };
 }

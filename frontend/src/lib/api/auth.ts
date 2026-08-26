@@ -23,6 +23,8 @@ const ERROR_MESSAGES: Partial<Record<AuthErrorCode, string>> = {
   VALIDATION: "اطلاعات وارد شده معتبر نیست.",
   INACTIVE_ACCOUNT: "این حساب غیرفعال است.",
   RATE_LIMIT: "تعداد تلاش‌ها زیاد است. کمی بعد دوباره تلاش کنید.",
+  TOKEN_INVALID: "این پیوند نامعتبر یا منقضی است. دوباره درخواست کنید.",
+  EMAIL_NOT_VERIFIED: "ابتدا ایمیل حساب را تأیید کنید. تا آن زمان خرید اشتراک ممکن نیست.",
 };
 
 function toAuthError(error: unknown, fallback: string): AuthError {
@@ -85,5 +87,38 @@ export async function requestPasswordResetApi(email: string): Promise<{ ok: true
     return data;
   } catch (error) {
     throw toAuthError(error, "درخواست ناموفق بود.");
+  }
+}
+
+export async function confirmPasswordResetApi(
+  token: string,
+  password: string,
+): Promise<{ ok: true }> {
+  try {
+    const { data } = await api.post<{ ok: true }>("/auth/password/reset/confirm", {
+      token,
+      password,
+    });
+    return data;
+  } catch (error) {
+    throw toAuthError(error, "تغییر رمز ناموفق بود.");
+  }
+}
+
+export async function verifyEmailApi(token: string): Promise<{ ok: true }> {
+  try {
+    const { data } = await api.post<{ ok: true }>("/auth/email/verify", { token });
+    return data;
+  } catch (error) {
+    throw toAuthError(error, "تأیید ایمیل ناموفق بود.");
+  }
+}
+
+export async function resendVerificationApi(): Promise<{ ok: true }> {
+  try {
+    const { data } = await api.post<{ ok: true }>("/auth/email/resend");
+    return data;
+  } catch (error) {
+    throw toAuthError(error, "ارسال مجدد ناموفق بود.");
   }
 }

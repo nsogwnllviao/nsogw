@@ -5,6 +5,7 @@ import {
   getPlan,
 } from '../domain/plans';
 import type { BillingEntitlement } from '../domain/billing.types';
+import { isExpiringSoon } from '../domain/expiry-reminder';
 import {
   BILLING_REPOSITORY,
   type BillingRepository,
@@ -30,6 +31,7 @@ export class GetEntitlementUseCase {
         dailyQuestionLimit:
           plan?.dailyQuestionLimit ?? FREE_DAILY_QUESTION_LIMIT,
         provider: live.provider,
+        expiringSoon: isExpiringSoon('active', live.endsAt, now),
       };
     }
 
@@ -43,6 +45,7 @@ export class GetEntitlementUseCase {
         endsAt: latest.endsAt,
         dailyQuestionLimit: FREE_DAILY_QUESTION_LIMIT,
         provider: latest.provider,
+        expiringSoon: false,
       };
     }
 
@@ -54,6 +57,7 @@ export class GetEntitlementUseCase {
       endsAt: null,
       dailyQuestionLimit: FREE_DAILY_QUESTION_LIMIT,
       provider: null,
+      expiringSoon: false,
     };
   }
 }

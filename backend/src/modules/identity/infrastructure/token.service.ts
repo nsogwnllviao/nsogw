@@ -135,6 +135,10 @@ export class TokenService {
     await this.refreshStore.revokeFamily(familyId);
   }
 
+  async revokeAllForUser(userId: string): Promise<void> {
+    await this.refreshStore.revokeAllForUser(userId);
+  }
+
   private async signPair(
     user: TokenUser,
     session: { jti: string; familyId: string; expiresAt: number },

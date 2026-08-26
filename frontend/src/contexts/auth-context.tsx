@@ -34,6 +34,7 @@ export function useAuth() {
       updateProfile: s.updateProfile,
       refresh: s.refresh,
       requestPasswordReset: s.requestPasswordReset,
+      resendVerification: s.resendVerification,
     })),
   );
 }

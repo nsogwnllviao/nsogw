@@ -6,14 +6,17 @@ import type {
   CheckoutResult,
   CompletePaymentInput,
   CompletePaymentResult,
+  PaymentReceipt,
 } from '../domain/billing.types';
 import type { PlanDefinition } from '../domain/plans';
 import { CompletePaymentUseCase } from './complete-payment.use-case';
 import { CompleteSandboxPaymentUseCase } from './complete-sandbox-payment.use-case';
 import { GetEntitlementUseCase } from './get-entitlement.use-case';
+import { GetLatestReceiptUseCase } from './get-latest-receipt.use-case';
 import { GetQuotaEntitlementUseCase } from './get-quota-entitlement.use-case';
 import { GetSubscriptionUseCase } from './get-subscription.use-case';
 import { ListPlansUseCase } from './list-plans.use-case';
+import { SendExpiryRemindersUseCase } from './send-expiry-reminders.use-case';
 import { StartCheckoutUseCase } from './start-checkout.use-case';
 
 /**
@@ -28,8 +31,10 @@ export class BillingFacade {
     private readonly getSubscriptionUseCase: GetSubscriptionUseCase,
     private readonly getQuotaUseCase: GetQuotaEntitlementUseCase,
     private readonly getEntitlementUseCase: GetEntitlementUseCase,
+    private readonly getLatestReceiptUseCase: GetLatestReceiptUseCase,
     private readonly completePaymentUseCase: CompletePaymentUseCase,
     private readonly completeSandboxUseCase: CompleteSandboxPaymentUseCase,
+    private readonly sendExpiryRemindersUseCase: SendExpiryRemindersUseCase,
   ) {}
 
   listPlans(): PlanDefinition[] {
@@ -54,6 +59,13 @@ export class BillingFacade {
     return this.getQuotaUseCase.execute(authUser, studentId);
   }
 
+  getReceipt(
+    authUser: AuthUser,
+    studentId?: string,
+  ): Promise<PaymentReceipt | null> {
+    return this.getLatestReceiptUseCase.execute(authUser, studentId);
+  }
+
   getEntitlement(userId: string): Promise<BillingEntitlement> {
     return this.getEntitlementUseCase.execute(userId);
   }
@@ -73,5 +85,9 @@ export class BillingFacade {
     input: { paymentId?: string; authority?: string },
   ): Promise<CompletePaymentResult> {
     return this.completeSandboxUseCase.execute(authUser, input);
+  }
+
+  sendExpiryReminders(now = new Date()) {
+    return this.sendExpiryRemindersUseCase.execute(now);
   }
 }

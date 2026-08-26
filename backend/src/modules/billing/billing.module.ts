@@ -1,26 +1,28 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuthGuard } from '../../common/auth';
+import { MailModule } from '../mail/mail.module';
 import { ProfileModule } from '../profile/profile.module';
 import { BillingFacade } from './application/billing.facade';
 import { CompletePaymentUseCase } from './application/complete-payment.use-case';
 import { CompleteSandboxPaymentUseCase } from './application/complete-sandbox-payment.use-case';
 import { GetEntitlementUseCase } from './application/get-entitlement.use-case';
+import { GetLatestReceiptUseCase } from './application/get-latest-receipt.use-case';
 import { GetQuotaEntitlementUseCase } from './application/get-quota-entitlement.use-case';
 import { GetSubscriptionUseCase } from './application/get-subscription.use-case';
 import { ListPlansUseCase } from './application/list-plans.use-case';
+import { SendExpiryRemindersUseCase } from './application/send-expiry-reminders.use-case';
 import { StartCheckoutUseCase } from './application/start-checkout.use-case';
-import { BillingWebhookController } from './billing-webhook.controller';
-import { BillingController } from './billing.controller';
+import { billingHttpControllers } from './billing-http.controllers';
+import { ExpiryReminderWorker } from './expiry-reminder.worker';
 import { BILLING_REPOSITORY } from './infrastructure/persistence/billing.repository';
 import { PrismaBillingRepository } from './infrastructure/persistence/prisma-billing.repository';
-import { FakePaymentGateway } from './infrastructure/payment/fake.gateway';
 import { PAYMENT_GATEWAY } from './infrastructure/payment/payment.gateway';
-import { ZarinpalGateway } from './infrastructure/payment/zarinpal.gateway';
+import { createPaymentGateway } from './infrastructure/payment/payment-gateway.factory';
 
 @Module({
-  imports: [ProfileModule],
-  controllers: [BillingController, BillingWebhookController],
+  imports: [ProfileModule, MailModule],
+  controllers: billingHttpControllers(),
   providers: [
     AuthGuard,
     {
@@ -37,19 +39,21 @@ import { ZarinpalGateway } from './infrastructure/payment/zarinpal.gateway';
           config.get<string>('app.billing.zarinpal.merchantId') ?? ''
         ).trim();
         const sandbox =
-          config.get<boolean>('app.billing.zarinpal.sandbox') ?? true;
+          config.get<boolean>('app.billing.zarinpal.sandbox') ??
+          nodeEnv !== 'production';
         const apiPublicUrl =
           config.get<string>('app.billing.apiPublicUrl') ??
           'http://localhost:3001';
         const apiPrefix = config.get<string>('app.apiPrefix') ?? 'api/v1';
 
-        if (
-          provider === 'zarinpal' &&
-          (merchantId || nodeEnv === 'production')
-        ) {
-          return new ZarinpalGateway(merchantId, sandbox);
-        }
-        return new FakePaymentGateway(apiPublicUrl, apiPrefix);
+        return createPaymentGateway({
+          nodeEnv,
+          provider,
+          merchantId,
+          sandbox,
+          apiPublicUrl,
+          apiPrefix,
+        });
       },
     },
     ListPlansUseCase,
@@ -57,8 +61,11 @@ import { ZarinpalGateway } from './infrastructure/payment/zarinpal.gateway';
     GetEntitlementUseCase,
     GetSubscriptionUseCase,
     GetQuotaEntitlementUseCase,
+    GetLatestReceiptUseCase,
     CompletePaymentUseCase,
     CompleteSandboxPaymentUseCase,
+    SendExpiryRemindersUseCase,
+    ExpiryReminderWorker,
     BillingFacade,
   ],
   exports: [BillingFacade],

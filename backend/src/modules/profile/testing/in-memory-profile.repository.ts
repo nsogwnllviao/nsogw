@@ -238,6 +238,7 @@ export function makeStudentUser(
     notifyEmail: true,
     notifySms: true,
     notifyPush: true,
+    emailVerifiedAt: new Date('2026-08-01T10:00:00.000Z'),
     createdAt: now,
     updatedAt: now,
     student: {
@@ -269,6 +270,7 @@ export function makeParentUser(
     notifyEmail: true,
     notifySms: true,
     notifyPush: true,
+    emailVerifiedAt: new Date('2026-08-01T10:00:00.000Z'),
     createdAt: now,
     updatedAt: now,
     student: null,

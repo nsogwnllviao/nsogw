@@ -19,6 +19,7 @@ export type BillingSubscription = {
   endsAt: string | null;
   dailyQuestionLimit: number;
   provider: string | null;
+  expiringSoon?: boolean;
 };
 
 export type CheckoutResult = {
@@ -30,13 +31,34 @@ export type CheckoutResult = {
   provider: string;
 };
 
+export type PaymentOutcome =
+  | "paid"
+  | "already_processed"
+  | "cancelled"
+  | "gateway_failed"
+  | "missing_authority"
+  | "not_found";
+
+export type PaymentReceipt = {
+  paymentId: string;
+  planCode: string;
+  planNameFa: string;
+  amountToman: number;
+  paidAt: string;
+  authority: string;
+  refId: string | null;
+  provider: string;
+};
+
 export type PaymentComplete = {
   ok: boolean;
   alreadyProcessed: boolean;
   status: "paid" | "failed";
+  outcome?: PaymentOutcome;
   paymentId: string;
   planCode: string;
   subscription: BillingSubscription | null;
+  receipt?: PaymentReceipt | null;
 };
 
 export class BillingError extends Error {
@@ -58,9 +80,22 @@ export function formatToman(amount: number): string {
 export function formatFaDate(iso: string | null): string | null {
   if (!iso) return null;
   return new Intl.DateTimeFormat("fa-IR", {
+    timeZone: "Asia/Tehran",
     year: "numeric",
     month: "long",
     day: "numeric",
+  }).format(new Date(iso));
+}
+
+export function formatFaDateTime(iso: string | null): string | null {
+  if (!iso) return null;
+  return new Intl.DateTimeFormat("fa-IR", {
+    timeZone: "Asia/Tehran",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
   }).format(new Date(iso));
 }
 
