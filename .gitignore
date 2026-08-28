@@ -4,3 +4,7 @@
 .env.*.local
 !.env.example
 !.env.dev.example
+
+# Accidental empty files from docker/npm exec at repo root
+/novis-api@*
+/ts-node
