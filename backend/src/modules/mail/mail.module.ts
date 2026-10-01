@@ -31,11 +31,7 @@ import { InMemoryMailer } from './testing/in-memory.mailer';
           });
         }
 
-        if (
-          nodeEnv === 'production' &&
-          driver === 'smtp' &&
-          host.length === 0
-        ) {
+        if (nodeEnv === 'production' && host.length === 0) {
           throw new Error(
             'MAIL_HOST is required when MAIL_DRIVER=smtp in production',
           );

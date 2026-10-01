@@ -1,0 +1,67 @@
+# AGENTS.md — Novis
+
+NestJS modular monolith (`backend/`) + Next.js app (`frontend/`) behind `nginx/` as the only public port. No root workspace; each package has its own `package-lock.json`.
+
+`TASK.md` is the work-order source of truth: items 1–18 run strictly in number order, do not start the next early unless marked parallel, do not rebuild "done" sections, and do not build the explicitly out-of-scope list (teacher plans, `schools`/`classrooms`, SMS/push, microservices, etc.).
+
+## Layout
+
+- `backend/src/main.ts` (Fastify, `trustProxy:true`) → `app.module.ts`: `identity profile media billing ai-tutor analytics workspace exam health mail`.
+- `backend/prisma/schema.prisma`; generated client at `backend/src/generated/prisma-client` (`moduleFormat: cjs`, gitignored + eslint-ignored). Never edit generated output.
+- `frontend/src/lib/{api,auth,curriculum,dashboard,chat,billing,exams,tasks}` + `stores/` (Zustand) + `app/`. Curriculum is duplicated: `frontend/src/lib/curriculum` and `backend/src/modules/ai-tutor/domain/subjects.ts` — keep in sync.
+- `nginx/default.conf`: `/health`, `/ready`, `/docs*`, `/api/` → `api:3001` (do not strip `/api/v1`); `/novis/` → MinIO path-style signed URLs; `/` → `web:3000`. SSE needs buffering off / long timeouts.
+- Persian PDF font must exist in both places (CI asserts): `backend/src/modules/analytics/assets/NotoNaskhArabic-Regular.ttf` and `dist/...` after build.
+
+## Run (pick one stack)
+
+Preferred dev (watch, single host port):
+```bash
+cp .env.dev.example .env.dev
+docker compose --env-file .env.dev -f docker-compose.dev.yml up --build
+```
+Host API + container infra (published ports):
+```bash
+# from backend/
+docker compose -f docker-compose.yml up -d
+cp .env.example .env
+npm run prisma:generate && npm run prisma:migrate
+npm run start:dev   # http://localhost:3001, Swagger /docs, API prefix /api/v1 except /health /ready
+```
+Host web: `cp frontend/.env.example frontend/.env.local` then `npm run dev`.
+Root prod-like: `cp .env.example .env && docker compose up --build`.
+
+Env gotchas (all verified in `env.validation.ts` + `configuration.ts`):
+- If `HTTP_PORT` changes, also update `CORS_ORIGIN`, `API_PUBLIC_URL`, `APP_PUBLIC_URL`, `MINIO_PUBLIC_PORT` to the same port.
+- `NEXT_PUBLIC_*` is baked at Docker build time (build args). In Docker both API vars are same-origin `/api/v1`; on host, stream URL must bypass Next rewrite: `NEXT_PUBLIC_API_STREAM_URL=http://localhost:3001/api/v1` or SSE tokens buffer.
+- Production boot hard-fails on `PAYMENT_PROVIDER=fake`, missing `ZARINPAL_MERCHANT_ID`, non-https public URLs (localhost http exempt), JWT secrets <16 chars or equal.
+- `MAIL_DRIVER` defaults to `console` (dev) / `smtp` (prod); prod without `MAIL_HOST` throws. `LLM_API_KEY` empty → tutor 503 at runtime. `OCR_PROVIDER` defaults to `fake` in `test`, `tesseract` otherwise.
+
+## Verify
+
+Backend (`backend/`, Node >=22.12, CI `NODE_ENV=test`, `TZ=Asia/Tehran`, engine-strict):
+```bash
+npm run lint:check          # CI uses this; `lint` has --fix, don't use in CI
+npm run test:ci             # unit: rootDir src, *.spec.ts
+npm run test:e2e -- --runInBand --forceExit  # needs Postgres; CI: pgvector:pg16 + `npx prisma migrate deploy`
+npm run build
+npx prisma validate && npx prisma migrate status
+npm run prisma:seed:questions  # idempotent (skips dupes); rebuilt into API image before staging use
+```
+Single test: `npx jest src/<path>/<file>.spec.ts` (unit) — e2e suite is one file (`test/app.e2e-spec.ts`).
+Frontend (`frontend/`, Node >=20.9): `npm run lint`, `npm run build`.
+Docker/CI parity (`ci.yml` jobs: backend, frontend, integration, docker — all required):
+```bash
+docker compose -f docker-compose.yml config --quiet
+docker compose -f docker-compose.dev.yml config --quiet
+docker compose -f backend/docker-compose.yml config --quiet
+```
+
+## API / auth conventions
+
+- Global prefix `/api/v1` excluding `GET /health`, `/ready`. Swagger at `/docs` (open locally; must be locked down in prod per TASK 12).
+- Protected routes: `Authorization: Bearer <access-jwt>` (`typ: access`, HS256). `Bearer <user-uuid>` works **only** in `development`/`test` (see `common/auth/auth.guard.ts`) — never depend on it in prod paths or docs.
+- Rate limits: default 120/60s; login/register/password-reset + email resend 10/60s; chat messages 20/60s; health + billing webhook skipped. Shape: `429 { statusCode:429, code:"RATE_LIMIT" }`.
+- `ValidationPipe(whitelist, forbidNonWhitelisted, transform)` — unknown DTO fields 400.
+- Billing: `fake` gateway + `POST /billing/sandbox/complete` exist only non-prod (404 in prod; use-case throws `SANDBOX_DISABLED`). Real flow: `POST /billing/checkout` → `GET /billing/callback/zarinpal` (`outcome=cancelled|gateway_failed|missing_authority|not_found|already_processed|paid`) → `POST /billing/webhooks/zarinpal` (idempotent). Checkout requires `EMAIL_NOT_VERIFIED`-free account + `acceptedTerms`. Plans: `student_monthly` / `student_yearly`.
+- Pino redacts `authorization`/`cookie`; never send tokens, cookies, chat text, or upload contents to logs/error reporting (TASK 11 rule).
+- Frontend `lib/api/client.ts`: single 401 retry with cross-tab refresh lock; no refresh attempt on `/auth/{login,register,refresh,logout,password,email/verify}`.
