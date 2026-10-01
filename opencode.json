@@ -4,7 +4,7 @@
   "small_model": "opencode/space-bunny-free",
   "default_agent": "novis-orchestrator",
   "subagent_depth": 1,
-  "instructions": ["AGENTS.md", "TASK.md"],
+  "instructions": ["AGENTS.md"],
   "formatter": true,
   "lsp": true,
   "permission": {

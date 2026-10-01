@@ -6,12 +6,13 @@ NestJS modular monolith (`backend/`: identity, profile, media, billing,
 ai-tutor, analytics, workspace, exam, health, mail; Fastify; Prisma 7 +
 Postgres pgvector) + Next.js 16 app (`frontend/`: `lib/`, `stores/`,
 `app/`) behind `nginx/` as the only public port. No root workspace.
-`TASK.md` items 1–18 run strictly in number order; the out-of-scope list
+Launch-gate issues #5–#22 (items 1–18, epic #4) run strictly in
+number order; the out-of-scope list
 (teacher plans, `schools`/`classrooms`, SMS/push, microservices, …) is
 never built. CI jobs `backend`, `frontend`, `integration`, `docker` must
-all pass. Full conventions live in `AGENTS.md` + `TASK.md`, which
-`opencode.json` injects as instructions for every agent — agent prompts
-only add role-specific deltas.
+all pass. Full conventions live in `AGENTS.md` + the item issues;
+`opencode.json` injects `AGENTS.md` as instructions for every agent —
+agent prompts only add role-specific deltas.
 
 ## Topology
 
@@ -37,7 +38,7 @@ subtask with a sync check.
 ## Standard flow
 
 ```
-/novis-task <TASK.md item, e.g. "item 9 staging env">
+/novis-task <item or issue, e.g. "item 10" / "#14">
   orchestrator → explorer (scout) → backend + frontend (parallel,
     contract-first) → reviewer → ops → report
 /novis-review [scope]   # read-only gate, VERDICT + fix table
@@ -51,8 +52,7 @@ open questions) — never full file dumps.
 ## Files
 
 - `opencode.json` — default model Spark, `small_model` Bunny,
-  `default_agent: novis-orchestrator`, `instructions: [AGENTS.md,
-  TASK.md]`, safe bash baseline (`ask` default, allowlist for
+  `default_agent: novis-orchestrator`, `instructions: [AGENTS.md]`, safe bash baseline (`ask` default, allowlist for
   lint/test/build/prisma/compose, `rm -rf` denied).
 - `.opencode/agents/novis-*.md` — role prompts with scoped permissions.
 - `.opencode/commands/novis-{task,verify,review}.md` — slash commands.

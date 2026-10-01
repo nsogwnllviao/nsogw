@@ -2,7 +2,7 @@
 
 NestJS modular monolith (`backend/`) + Next.js app (`frontend/`) behind `nginx/` as the only public port. No root workspace; each package has its own `package-lock.json`.
 
-`TASK.md` is the work-order source of truth: items 1–18 run strictly in number order, do not start the next early unless marked parallel, do not rebuild "done" sections, and do not build the explicitly out-of-scope list (teacher plans, `schools`/`classrooms`, SMS/push, microservices, etc.).
+GitHub issues (#4 epic + item issues #5–#22) are the work-order source of truth: items 1–18 run strictly in number order, do not start the next early unless marked parallel, do not rebuild "done" sections, and do not build the explicitly out-of-scope list (teacher plans, `schools`/`classrooms`, SMS/push, microservices, etc.). Former `TASK.md` was removed 2026-10-01; its content lives in the issues.
 
 ## Layout
 
