@@ -68,6 +68,9 @@ export const envSchema = z
       .default(false),
     MAIL_FROM: z.string().optional().default('Novis <noreply@novis.app>'),
 
+    SENTRY_DSN: z.string().optional().default(''),
+    SENTRY_ENVIRONMENT: z.string().optional().default(''),
+
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),

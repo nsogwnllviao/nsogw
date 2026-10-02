@@ -9,6 +9,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { registerMultipart } from './common/http/register-multipart';
+import { initErrorReporting } from './common/logging/error-report';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(
@@ -25,6 +26,11 @@ async function bootstrap() {
   const corsOrigin = configService.getOrThrow<string>('app.corsOrigin');
   const port = configService.getOrThrow<number>('app.port');
   const nodeEnv = configService.getOrThrow<string>('app.nodeEnv');
+
+  initErrorReporting({
+    dsn: configService.get<string>('app.sentry.dsn') ?? '',
+    environment: configService.get<string>('app.sentry.environment') ?? nodeEnv,
+  });
 
   app.enableCors({
     origin: corsOrigin

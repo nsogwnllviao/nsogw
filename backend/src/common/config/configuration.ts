@@ -74,4 +74,9 @@ export default registerAs('app', () => ({
     from: process.env.MAIL_FROM ?? 'Novis <noreply@novis.app>',
   },
   logLevel: process.env.LOG_LEVEL ?? 'info',
+  sentry: {
+    dsn: process.env.SENTRY_DSN ?? '',
+    environment:
+      process.env.SENTRY_ENVIRONMENT ?? process.env.NODE_ENV ?? 'development',
+  },
 }));
