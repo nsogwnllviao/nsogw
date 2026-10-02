@@ -30,7 +30,9 @@ export class SmtpMailer implements Mailer {
         options.user.length > 0
           ? { user: options.user, pass: options.password }
           : undefined,
-      ...(tlsServername.length > 0 ? { tls: { servername: tlsServername } } : {}),
+      ...(tlsServername.length > 0
+        ? { tls: { servername: tlsServername } }
+        : {}),
     });
   }
 
