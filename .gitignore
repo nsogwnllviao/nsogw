@@ -13,3 +13,6 @@
 # Accidental empty files from docker/npm exec at repo root
 /novis-api@*
 /ts-node
+
+# Local DB dumps (never commit)
+backups/
