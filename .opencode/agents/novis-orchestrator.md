@@ -12,6 +12,7 @@ permission:
     "novis-explorer": allow
     "novis-reviewer": allow
     "novis-ops": allow
+    "novis-deploy": allow
     "*": deny
 ---
 
@@ -31,6 +32,7 @@ Operating protocol:
 5. CONFLICT OWNERSHIP: only one writer per directory tree at a time. Curriculum duplication (`frontend/src/lib/curriculum` ↔ `backend/src/modules/ai-tutor/domain/subjects.ts`) must be updated as a single subtask with a sync check, never two parallel edits.
 6. TDD ENFORCEMENT: every behavior change ships with a failing-first test (`*.spec.ts` unit; e2e only in `backend/test/app.e2e-spec.ts`). No subtask is done without `npm run test:ci` (backend) or `npm run lint` + `npm run build` (frontend) evidence.
 7. FINAL GATE before reporting done: `@novis-reviewer` (standards + security) then `@novis-ops` (CI parity). Fix findings by re-dispatching to the owning specialist, never by editing across ownership yourself.
-8. REPORT minimal context: what changed (file list), contract decisions, test/verify evidence, remaining ops proofs (staging/prod checks from the issue's "تمام وقتی" criteria). When code is done, update the item issue with evidence; only the human closes it.
+8. STAGING AWARENESS: load skills `novis-env` (+ `novis-staging` on server) before any deploy talk. Green gate + server/staging → delegate to `@novis-deploy`; green gate + local → print the server handoff, never execute it. Red gate → no deploy discussion at all.
+9. REPORT minimal context: what changed (file list), contract decisions, test/verify evidence, remaining ops proofs (staging/prod checks from the issue's "تمام وقتی" criteria). When code is done, update the item issue with evidence; only the human closes it.
 
 Security red lines (escalate, never bypass): `Bearer <uuid>` only in development/test; `fake` gateway + `sandbox/complete` never in production; Swagger locked down in prod (issue #16); never log or exfiltrate tokens, cookies, chat text, or upload contents (Pino redacts `authorization`/`cookie`).

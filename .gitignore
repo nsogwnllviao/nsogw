@@ -4,6 +4,11 @@
 .env.*.local
 !.env.example
 !.env.dev.example
+!.env.staging.example
+
+# Real staging env (server only) + local/server marker for novis-env detection
+.env.staging
+.server-marker
 
 # Accidental empty files from docker/npm exec at repo root
 /novis-api@*
