@@ -115,6 +115,8 @@ services:
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_SECURE: ${MAIL_SECURE:-false}
       MAIL_FROM: ${MAIL_FROM:-Novis <noreply@novis.app>}
+      # TLS SNI name for a bare-IP MAIL_HOST (mail host behind a CDN proxy).
+      MAIL_TLS_SERVERNAME: ${MAIL_TLS_SERVERNAME:-}
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}

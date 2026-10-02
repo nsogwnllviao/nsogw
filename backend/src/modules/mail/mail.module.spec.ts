@@ -68,6 +68,24 @@ describe('MailModule driver selection (TASK 1)', () => {
     ).rejects.toThrow(/MAIL_HOST is required/);
   });
 
+  it('forwards MAIL_TLS_SERVERNAME to SmtpMailer for CDN-proxied mail hosts', async () => {
+    const mailer = await resolveMailer('production', {
+      driver: 'smtp',
+      host: '185.106.201.62',
+      port: 587,
+      user: 'user',
+      password: 'pass',
+      secure: false,
+      from: 'Novis <noreply@novis.app>',
+      tlsServername: 'mail.example.ir',
+    });
+    expect(mailer).toBeInstanceOf(SmtpMailer);
+    expect(
+      (mailer as unknown as { options: { tlsServername?: string } }).options
+        .tlsServername,
+    ).toBe('mail.example.ir');
+  });
+
   it('throws in production when host is missing regardless of driver', async () => {
     await expect(
       resolveMailer('production', { driver: 'console', host: '' }),

@@ -9,6 +9,11 @@ export type SmtpMailerOptions = {
   password: string;
   secure: boolean;
   from: string;
+  /**
+   * TLS SNI name when `host` is a bare IP (mail host fronted by a CDN proxy).
+   * Certificate validation stays on; only the presented name changes.
+   */
+  tlsServername?: string;
 };
 
 export class SmtpMailer implements Mailer {
@@ -16,6 +21,7 @@ export class SmtpMailer implements Mailer {
   private readonly transporter: nodemailer.Transporter;
 
   constructor(private readonly options: SmtpMailerOptions) {
+    const tlsServername = options.tlsServername?.trim() ?? '';
     this.transporter = nodemailer.createTransport({
       host: options.host,
       port: options.port,
@@ -24,6 +30,7 @@ export class SmtpMailer implements Mailer {
         options.user.length > 0
           ? { user: options.user, pass: options.password }
           : undefined,
+      ...(tlsServername.length > 0 ? { tls: { servername: tlsServername } } : {}),
     });
   }
 

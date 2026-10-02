@@ -72,6 +72,7 @@ export default registerAs('app', () => ({
     password: process.env.MAIL_PASSWORD ?? '',
     secure: process.env.MAIL_SECURE === 'true',
     from: process.env.MAIL_FROM ?? 'Novis <noreply@novis.app>',
+    tlsServername: process.env.MAIL_TLS_SERVERNAME ?? '',
   },
   logLevel: process.env.LOG_LEVEL ?? 'info',
   sentry: {
