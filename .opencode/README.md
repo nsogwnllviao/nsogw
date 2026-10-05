@@ -6,11 +6,12 @@ NestJS modular monolith (`backend/`: identity, profile, media, billing,
 ai-tutor, analytics, workspace, exam, health, mail; Fastify; Prisma 7 +
 Postgres pgvector) + Next.js 16 app (`frontend/`: `lib/`, `stores/`,
 `app/`) behind `nginx/` as the only public port. No root workspace.
-Launch-gate issues #5–#22 (items 1–18, epic #4) run strictly in
-number order; the out-of-scope list
+Launch-gate issues (epic #4) run in number order; manual-verification /
+human-test issues were deleted 2026-10-06, so only technical work remains.
+The out-of-scope list
 (teacher plans, `schools`/`classrooms`, SMS/push, microservices, …) is
 never built. CI jobs `backend`, `frontend`, `integration`, `docker` must
-all pass. Full conventions live in `AGENTS.md` + the item issues;
+all pass. Full conventions live in `AGENTS.md` + the issues;
 `opencode.json` injects `AGENTS.md` as instructions for every agent —
 agent prompts only add role-specific deltas.
 

@@ -2,7 +2,7 @@
 
 NestJS modular monolith (`backend/`) + Next.js app (`frontend/`) behind `nginx/` as the only public port. No root workspace; each package has its own `package-lock.json`.
 
-GitHub issues (#4 epic + item issues #5–#22) are the work-order source of truth: items 1–18 run strictly in number order, do not start the next early unless marked parallel, do not rebuild "done" sections, and do not build the explicitly out-of-scope list (teacher plans, `schools`/`classrooms`, SMS/push, microservices, etc.). Former `TASK.md` was removed 2026-10-01; its content lives in the issues.
+GitHub issues (#4 epic) are the work-order source of truth. **Only technical / implementation work is tracked there.** On 2026-10-06 the owner deleted every manual-verification / human-test issue (#5–#12, #21 — the `ops-verify` label): do not recreate them, and do not wait on them as acceptance criteria. Open items run in number order; do not start the next early unless the issue marks it parallel-safe ("قابل موازی"), do not rebuild "done" sections, and do not build the explicitly out-of-scope list (teacher plans, `schools`/`classrooms`, SMS/push, microservices, etc.). Former `TASK.md` was removed 2026-10-01; its content lives in the issues. Issue numbers are the only valid handle now — the old `item N = issue N+4` mapping is dead, so refer to issues directly.
 
 ## Layout
 
@@ -39,6 +39,7 @@ Env gotchas (all verified in `env.validation.ts` + `configuration.ts`):
 ## Environments (local vs server)
 
 - Default assumption: the assistant runs on a LOCAL machine with NO server access. Sometimes it runs on the server — always detect first via skill `novis-env` (`sh ops/staging/env-detect.sh` → `NOVIS_WHERE=local|server`, `NOVIS_ENV=...`). Never guess production; ambiguous = ask the human.
+- Detection trust order: real env var → `.server-marker` → `NOVIS_WHERE` key in the gitignored `.env` (local machine: `NOVIS_WHERE=local`) or `.env.staging` (server: `NOVIS_WHERE=server`) → running containers as a hint only.
 - On local: never run deploys, remote migrates, or SSH steps — prepare + print the server handoff instead.
 - Staging (server checkout, `NODE_ENV=production`, env from `.env.staging` created from `.env.staging.example`): deploys `main` only, clean tree, CI green, backup-first (`sh ops/postgres/backup.sh`), health via public domain. Full flow: skill `novis-staging`, executor `@novis-deploy`, guide `ops/staging/README.md`.
 - Production mutates only with explicit human `CONFIRM_PROD=yes` per deploy — never automatic. Never commit `.env.staging` / print secrets (`sed 's/=.*/=<redacted>/'`).
@@ -56,6 +57,7 @@ npm run prisma:seed:questions  # idempotent (skips dupes); rebuilt into API imag
 ```
 Single test: `npx jest src/<path>/<file>.spec.ts` (unit) — e2e suite is one file (`test/app.e2e-spec.ts`).
 Frontend (`frontend/`, Node >=20.9): `npm run lint`, `npm run build`.
+Known flake: `npm run build` can die with `TurbopackInternalError: Failed to write app endpoint /page` (`ModuleGraph::from_graphs was canceled`) from a stale `frontend/.next`. Clear that directory (the assistant's `rm -rf` is denied → ask the human) and rebuild; CI builds clean and is unaffected.
 Docker/CI parity (`ci.yml` jobs: backend, frontend, integration, docker — all required):
 ```bash
 docker compose -f docker-compose.yml config --quiet
@@ -65,10 +67,10 @@ docker compose -f backend/docker-compose.yml config --quiet
 
 ## API / auth conventions
 
-- Global prefix `/api/v1` excluding `GET /health`, `/ready`. Swagger at `/docs` (open locally; must be locked down in prod per TASK 12).
+- Global prefix `/api/v1` excluding `GET /health`, `/ready`. Swagger at `/docs` (open locally; must be locked down in prod — issue #16).
 - Protected routes: `Authorization: Bearer <access-jwt>` (`typ: access`, HS256). `Bearer <user-uuid>` works **only** in `development`/`test` (see `common/auth/auth.guard.ts`) — never depend on it in prod paths or docs.
 - Rate limits: default 120/60s; login/register/password-reset + email resend 10/60s; chat messages 20/60s; health + billing webhook skipped. Shape: `429 { statusCode:429, code:"RATE_LIMIT" }`.
 - `ValidationPipe(whitelist, forbidNonWhitelisted, transform)` — unknown DTO fields 400.
 - Billing: `fake` gateway + `POST /billing/sandbox/complete` exist only non-prod (404 in prod; use-case throws `SANDBOX_DISABLED`). Real flow: `POST /billing/checkout` → `GET /billing/callback/zarinpal` (`outcome=cancelled|gateway_failed|missing_authority|not_found|already_processed|paid`) → `POST /billing/webhooks/zarinpal` (idempotent). Checkout requires `EMAIL_NOT_VERIFIED`-free account + `acceptedTerms`. Plans: `student_monthly` / `student_yearly`.
-- Pino redacts `authorization`/`cookie`; never send tokens, cookies, chat text, or upload contents to logs/error reporting (TASK 11 rule).
+- Pino redacts `authorization`/`cookie`; never send tokens, cookies, chat text, or upload contents to logs/error reporting (rule, enforced in #15).
 - Frontend `lib/api/client.ts`: single 401 retry with cross-tab refresh lock; no refresh attempt on `/auth/{login,register,refresh,logout,password,email/verify}`.
