@@ -29,8 +29,25 @@ Staging boots with `NODE_ENV=production`, so production validation applies:
 
 ## Every update (staging)
 
-Backup → up → migrate → seed → public-URL health (full order lives in the
+Backup → up → migrate → seed → public-URL health. This order is scripted, never
+improvised per deploy: `sh ops/staging/deploy.sh` (full order also lives in the
 `novis-staging` skill; `@novis-deploy` executes it after reviewer + ops gates).
+
+```bash
+# manual, from the server checkout
+STAGING_HEALTH_URL=https://<staging-domain> DEPLOY_REF=$(git rev-parse HEAD) \
+  sh ops/staging/deploy.sh
+
+# from GitLab: push to main, then click the `deploy_staging` job (manual, main
+# only, tags: [staging]); it passes DEPLOY_REF=$CI_COMMIT_SHA + the protected
+# STAGING_DIR / STAGING_HEALTH_URL variables and runs the very same script.
+```
+
+The script refuses to run when `ops/staging/env-detect.sh` does not report
+`NOVIS_WHERE=server` + `NOVIS_ENV=staging` (so a local or unknown checkout can
+never compose up), on a dirty tree, on a checkout without `.env.staging`, on a ref
+that is not on `main`, or without a public health URL. It prints the backup file,
+deployed SHA and the rollback/`restore.sh` commands. Raw pieces, for debugging only:
 
 ```bash
 sh ops/postgres/backup.sh   # also: cron `0 2 * * * cd /srv/novis-staging && sh ops/postgres/backup.sh`

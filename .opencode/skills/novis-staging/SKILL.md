@@ -14,7 +14,7 @@ Staging boots with `NODE_ENV=production`, so all production hard-fails apply to 
 1. `novis-env` says `NOVIS_WHERE=server`. On local, only prepare + print the handoff.
 2. Confirm `NOVIS_ENV=staging`. Anything targeting production needs human `CONFIRM_PROD=yes`.
 3. `git status` clean, on `main`, freshly pulled. Staging deploys `main` only.
-4. CI green for the deployed commit (jobs `backend`, `frontend`, `integration`, `docker`).
+4. CI green for the deployed commit (GitLab `.gitlab-ci.yml` jobs `backend`, `frontend`, `integration`, `docker`).
 5. `.env.staging` exists (never committed — only `.env.staging.example` lives in git). Check key presence with redacted values only.
 
 ## Deploy (staging)
@@ -25,6 +25,11 @@ Staging boots with `NODE_ENV=production`, so all production hard-fails apply to 
 4. Seed catalog (idempotent): `docker compose exec -T api npm run prisma:seed:questions`
 5. Health through the PUBLIC domain, never container ports: `GET https://<staging-domain>/health`, `/ready`, one login `POST /api/v1/auth/login`, and the `/billing/result` page for the relevant outcome.
 6. Staging asserts: `PAYMENT_PROVIDER=zarinpal` (sandbox merchant), `MAIL_DRIVER=smtp`, Swagger not publicly reachable, `POST /billing/sandbox/complete` returns 404.
+
+Steps 1–5 are scripted: prefer `sh ops/staging/deploy.sh` (same order, refuses a dirty
+tree / missing `.env.staging` / missing health URL, prints backup + SHA + rollback).
+In GitLab this is the manual `deploy_staging` job (`main` only, `tags: [staging]`).
+Steps 5–6 assertions stay manual — CI only gates `/health` and `/ready`.
 
 ## Rollback
 

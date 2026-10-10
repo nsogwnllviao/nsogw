@@ -1,5 +1,7 @@
 # EDU / Novis
 
+[![pipeline](https://git.poorteghal.ir/poorteghal/novis/badges/main/pipeline.svg)](https://git.poorteghal.ir/poorteghal/novis/-/pipelines)
+
 پلتفرم هوشمند آموزشی **Novis (نوویس)** برای پایه‌های **اول تا دوازدهم** نظام آموزش و پرورش ایران.
 
 ## قابلیت‌های پیاده‌سازی‌شده
@@ -77,3 +79,12 @@ docker compose --env-file .env.dev -f docker-compose.dev.yml up --build
 cp .env.example .env
 docker compose up --build
 ```
+
+## CI/CD
+
+مخزن روی GitLab میزبانی می‌شود و `.gitlab-ci.yml` منبع حقیقت CI است: جاب‌های
+`backend`، `frontend`، `docker` و `integration` روی Merge Request و شاخه `main`
+اجرا می‌شوند و `deploy_staging` (دستی، فقط روی `main`) همان ترتیب
+backup → up → migrate → seed → بررسی سلامت روی دامنهٔ عمومی استیجینگ را اجرا
+می‌کند. استقرار پروداکشن خودکار نیست. راه‌اندازی Runner و متغیرهای لازم:
+`ops/ci/README.md`.

@@ -16,3 +16,7 @@
 
 # Local DB dumps (never commit)
 backups/
+
+# CI/local caches (GitLab npm + buildx cache dirs)
+/.cache/
+/.npm/

@@ -2,7 +2,7 @@
 
 NestJS modular monolith (`backend/`) + Next.js app (`frontend/`) behind `nginx/` as the only public port. No root workspace; each package has its own `package-lock.json`.
 
-GitHub issues (#4 epic + item issues #5–#22) are the work-order source of truth: items 1–18 run strictly in number order, do not start the next early unless marked parallel, do not rebuild "done" sections, and do not build the explicitly out-of-scope list (teacher plans, `schools`/`classrooms`, SMS/push, microservices, etc.). Former `TASK.md` was removed 2026-10-01; its content lives in the issues.
+GitLab (self-hosted `git.poorteghal.ir`) is the remote; CI/CD lives in `.gitlab-ci.yml` (jobs `backend`, `frontend`, `docker`, `integration` + manual `deploy_staging`). Issue tracker issues (#4 epic + item issues #5–#22) are the work-order source of truth: items 1–18 run strictly in number order, do not start the next early unless marked parallel, do not rebuild "done" sections, and do not build the explicitly out-of-scope list (teacher plans, `schools`/`classrooms`, SMS/push, microservices, etc.). Former `TASK.md` was removed 2026-10-01; its content lives in the issues.
 
 ## Layout
 
@@ -40,7 +40,7 @@ Env gotchas (all verified in `env.validation.ts` + `configuration.ts`):
 
 - Default assumption: the assistant runs on a LOCAL machine with NO server access. Sometimes it runs on the server — always detect first via skill `novis-env` (`sh ops/staging/env-detect.sh` → `NOVIS_WHERE=local|server`, `NOVIS_ENV=...`). Never guess production; ambiguous = ask the human.
 - On local: never run deploys, remote migrates, or SSH steps — prepare + print the server handoff instead.
-- Staging (server checkout, `NODE_ENV=production`, env from `.env.staging` created from `.env.staging.example`): deploys `main` only, clean tree, CI green, backup-first (`sh ops/postgres/backup.sh`), health via public domain. Full flow: skill `novis-staging`, executor `@novis-deploy`, guide `ops/staging/README.md`.
+- Staging (server checkout, `NODE_ENV=production`, env from `.env.staging` created from `.env.staging.example`): deploys `main` only, clean tree, CI green, backup-first (`sh ops/postgres/backup.sh`), health via public domain. Full flow: skill `novis-staging`, executor `@novis-deploy`, guide `ops/staging/README.md`. The same order is scripted for CI in `ops/staging/deploy.sh` (job `deploy_staging`, manual, `main` only) — never improvise a different order.
 - Production mutates only with explicit human `CONFIRM_PROD=yes` per deploy — never automatic. Never commit `.env.staging` / print secrets (`sed 's/=.*/=<redacted>/'`).
 
 ## Verify
@@ -56,12 +56,13 @@ npm run prisma:seed:questions  # idempotent (skips dupes); rebuilt into API imag
 ```
 Single test: `npx jest src/<path>/<file>.spec.ts` (unit) — e2e suite is one file (`test/app.e2e-spec.ts`).
 Frontend (`frontend/`, Node >=20.9): `npm run lint`, `npm run build`.
-Docker/CI parity (`ci.yml` jobs: backend, frontend, integration, docker — all required):
+Docker/CI parity (`.gitlab-ci.yml` jobs: backend, frontend, integration, docker — all required):
 ```bash
 docker compose -f docker-compose.yml config --quiet
 docker compose -f docker-compose.dev.yml config --quiet
 docker compose -f backend/docker-compose.yml config --quiet
 ```
+CI runner setup, project settings and required variables: `ops/ci/README.md`.
 
 ## API / auth conventions
 
