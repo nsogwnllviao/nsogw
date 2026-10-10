@@ -115,7 +115,6 @@ backend:
   stage: verify
   variables:
     NODE_ENV: test
-    LOG_LEVEL: silent
   script:
     - cd backend
     - npm ci
@@ -228,7 +227,7 @@ integration:
       alias: postgres
   variables:
     NODE_ENV: test
-    LOG_LEVEL: silent
+    # LOG_LEVEL: silent  -- removed: conflicts with runner's logrus logger
     # GitLab services are reachable by alias on the job network (no published ports).
     DATABASE_URL: postgresql://novis:novis@postgres:5432/novis?schema=public
   script:
