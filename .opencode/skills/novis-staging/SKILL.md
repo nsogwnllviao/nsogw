@@ -5,7 +5,7 @@ description: Bring up and update the Novis staging stack on the server (docker c
 
 # novis-staging — staging bring-up and deploy
 
-Server layout: one checkout per environment (e.g. `/srv/novis-staging` and `/srv/novis`), each running the root `docker-compose.yml` where `nginx` is the only published port and host-level TLS terminates in front of it (item 9, #13). If the real server differs, update `ops/staging/README.md` first — never improvise per-deploy.
+Server layout: one checkout per environment (e.g. `/srv/novis-staging` and `/srv/novis`), each running the root `docker-compose.yml` where `nginx` is the only published port and host-level TLS terminates in front of it (item 9, #2). If the real server differs, update `ops/staging/README.md` first — never improvise per-deploy.
 
 Staging boots with `NODE_ENV=production`, so all production hard-fails apply to it too: no `fake` gateway, real `ZARINPAL_MERCHANT_ID`, https public URLs, JWT secrets ≥16 chars and different.
 

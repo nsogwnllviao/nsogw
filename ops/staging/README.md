@@ -1,8 +1,8 @@
-# Staging server (item 9+, issues #5–#22 need staging proofs)
+# Staging server (item 9+, launch-gate issues #2–#10 need staging proofs)
 
 One checkout per environment (example: `/srv/novis-staging`, `/srv/novis` for
 prod), each running the root `docker-compose.yml`. `nginx` is the only
-published port; host-level TLS terminates in front of it (item 9 / #13 —
+published port; host-level TLS terminates in front of it (item 9 / #2 —
 do NOT add `:443` to the compose file). The assistant usually has NO server
 access: default to preparing locally + printing the handoff. On the server,
 `novis-env` detection decides.

@@ -1,4 +1,4 @@
-// PII-safe client error reporter (item 11 / issue #15).
+// PII-safe client error reporter (item 11 / issue #4).
 // No vendor SDK is bundled yet: when NEXT_PUBLIC_SENTRY_DSN is empty
 // (local/test/CI) reporting is a no-op. Never pass chat text, upload
 // contents, tokens, or cookies to reportClientError.

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Daily Postgres backup for Novis (item 10 / issue #14).
+# Daily Postgres backup for Novis (item 10 / issue #3).
 # Run from the repo root against docker-compose.yml:
 #   sh ops/postgres/backup.sh
 # cro daily: 0 2 * * * cd /srv/novis && sh ops/postgres/backup.sh

@@ -6,10 +6,13 @@ NestJS modular monolith (`backend/`: identity, profile, media, billing,
 ai-tutor, analytics, workspace, exam, health, mail; Fastify; Prisma 7 +
 Postgres pgvector) + Next.js 16 app (`frontend/`: `lib/`, `stores/`,
 `app/`) behind `nginx/` as the only public port. No root workspace.
-Launch-gate issues #5–#22 (items 1–18, epic #4) run strictly in
-number order; the out-of-scope list
+Launch-gate items 9–16 and 18 (GitLab issues #2–#10, epic #1; item 17
+has no issue, items 1–8 predate the tracker) run strictly in number order;
+the out-of-scope list
 (teacher plans, `schools`/`classrooms`, SMS/push, microservices, …) is
-never built. CI jobs `backend`, `frontend`, `integration`, `docker` must
+never built. Issues live on GitLab and are read with `glab` (never `gh`);
+old GitHub numbers map via `ops/issues-mapping.md`. CI jobs `backend`,
+`frontend`, `integration`, `docker` must
 all pass. Full conventions live in `AGENTS.md` + the item issues;
 `opencode.json` injects `AGENTS.md` as instructions for every agent —
 agent prompts only add role-specific deltas.
@@ -39,7 +42,7 @@ subtask with a sync check.
 ## Standard flow
 
 ```
-/novis-task <item or issue, e.g. "item 10" / "#14">
+/novis-task <item or issue, e.g. "item 10" / "#3">
   orchestrator → explorer (scout) → backend + frontend (parallel,
     contract-first) → reviewer → ops → report
 /novis-next            # next open launch-gate issue in order → task flow above,

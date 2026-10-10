@@ -1,5 +1,5 @@
 /**
- * PII-safe error-reporting contract (item 11 / issue #15).
+ * PII-safe error-reporting contract (item 11 / issue #4).
  *
  * Never send: access/refresh tokens, cookies, student chat text,
  * or uploaded question contents. Send: 5xx, LLM/OCR/gateway failures,

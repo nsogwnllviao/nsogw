@@ -2,7 +2,7 @@
 
 NestJS modular monolith (`backend/`) + Next.js app (`frontend/`) behind `nginx/` as the only public port. No root workspace; each package has its own `package-lock.json`.
 
-GitLab (self-hosted `git.poorteghal.ir`) is the remote; CI/CD lives in `.gitlab-ci.yml` (jobs `backend`, `frontend`, `docker`, `integration` + manual `deploy_staging`). Issue tracker issues (#4 epic + item issues #5–#22) are the work-order source of truth: items 1–18 run strictly in number order, do not start the next early unless marked parallel, do not rebuild "done" sections, and do not build the explicitly out-of-scope list (teacher plans, `schools`/`classrooms`, SMS/push, microservices, etc.). Former `TASK.md` was removed 2026-10-01; its content lives in the issues.
+GitLab (self-hosted `git.poorteghal.ir`) is the remote; CI/CD lives in `.gitlab-ci.yml` (jobs `backend`, `frontend`, `docker`, `integration` + manual `deploy_staging`). GitLab issues are the work-order source of truth: epic #1 + launch-gate items 9–16 and 18 = issues #2–#10 (`issue = item − 7` for items 9–16, item 18 = #10, item 17 has no issue, item 9 #2 is closed); items 1–8 predate the tracker and are done. Use `glab`, never `gh`. Items run strictly in number order, do not start the next early unless marked parallel, do not rebuild "done" sections, and do not build the explicitly out-of-scope list (teacher plans, `schools`/`classrooms`, SMS/push, microservices, etc.). Old GitHub issue numbers and the full GitHub→GitLab mapping: `ops/issues-mapping.md`.
 
 ## Layout
 

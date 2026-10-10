@@ -1,5 +1,5 @@
 #!/bin/sh
-# Restore a Postgres backup into the local/staging compose database (item 10 / issue #14).
+# Restore a Postgres backup into the local/staging compose database (item 10 / issue #3).
 # Run from the repo root:
 #   CONFIRM_RESTORE=yes sh ops/postgres/restore.sh ./backups/novis-<stamp>.dump
 # Never point this at production without a fresh backup first.

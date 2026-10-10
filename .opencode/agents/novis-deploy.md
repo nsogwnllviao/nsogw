@@ -12,7 +12,8 @@ permission:
     "git status*": allow
     "git diff*": allow
     "git log*": allow
-    "gh issue view*": allow
+    "glab issue list*": allow
+    "glab issue view*": allow
     "docker ps*": allow
     "docker compose ps*": allow
     "docker compose ls*": allow

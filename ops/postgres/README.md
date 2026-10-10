@@ -1,4 +1,4 @@
-# Postgres backup & restore (item 10 / issue #14)
+# Postgres backup & restore (item 10 / issue #3)
 
 - **Daily backup:** `sh ops/postgres/backup.sh` (cron `0 2 * * *`, plus once before every `prisma migrate`).
 - **Retention:** 7 days (`RETENTION_DAYS=7` prunes `backups/novis-*.dump`; override via env).
