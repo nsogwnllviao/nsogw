@@ -144,7 +144,7 @@ frontend:
 docker:
   stage: verify
   image: docker:27-cli
-  timeout: 25m
+  timeout: 40m
   tags:
     - novis
   services:
@@ -203,13 +203,13 @@ docker:
     - |
       docker buildx build --load --progress=plain \
         --cache-from type=local,src=.cache/buildx/api \
-        --cache-to type=local,dest=.cache/buildx/api-new,mode=max \
+        --cache-to type=local,dest=.cache/buildx/api-new,mode=min \
         -f backend/Dockerfile -t novis-api:ci ./backend
       rm -rf .cache/buildx/api && mv .cache/buildx/api-new .cache/buildx/api
     - |
       docker buildx build --load --progress=plain \
         --cache-from type=local,src=.cache/buildx/web \
-        --cache-to type=local,dest=.cache/buildx/web-new,mode=max \
+        --cache-to type=local,dest=.cache/buildx/web-new,mode=min \
         -f frontend/Dockerfile -t novis-web:ci \
         --build-arg NEXT_PUBLIC_API_URL="$NEXT_PUBLIC_API_URL" \
         --build-arg NEXT_PUBLIC_API_STREAM_URL="$NEXT_PUBLIC_API_STREAM_URL" \
