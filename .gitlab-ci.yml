@@ -223,8 +223,14 @@ integration:
   extends: .backend_node
   stage: integration
   services:
+    # `env:` is REQUIRED here: the Docker executor does not pass job variables
+    # into service containers, so pgvector would boot without POSTGRES_PASSWORD.
     - name: pgvector/pgvector:pg16
       alias: postgres
+      env:
+        POSTGRES_USER: novis
+        POSTGRES_PASSWORD: novis
+        POSTGRES_DB: novis
   variables:
     NODE_ENV: test
     # LOG_LEVEL: silent  -- removed: conflicts with runner's logrus logger
