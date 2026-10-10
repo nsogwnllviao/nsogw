@@ -1,0 +1,18 @@
+# Novis daily Postgres backup timer (item 10 / issue #3).
+# Installed to /etc/systemd/system/novis-backup.timer on the server.
+# Triggers the backup service daily at 02:00 local time (Asia/Tehran).
+# Also runs 1 minute after boot if the last run was missed (Persistent=true).
+
+[Unit]
+Description=Daily timer for Novis Postgres backup
+Requires=novis-backup.service
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Timezone=Asia/Tehran
+Persistent=true
+RandomizedDelaySec=15m
+Unit=novis-backup.service
+
+[Install]
+WantedBy=timers.target

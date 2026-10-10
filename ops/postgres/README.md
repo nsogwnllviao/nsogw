@@ -1,7 +1,131 @@
 # Postgres backup & restore (item 10 / issue #3)
 
-- **Daily backup:** `sh ops/postgres/backup.sh` (cron `0 2 * * *`, plus once before every `prisma migrate`).
-- **Retention:** 7 days (`RETENTION_DAYS=7` prunes `backups/novis-*.dump`; override via env).
-- **Latest backup time:** file stamp `novis-YYYYMMDD-HHMMSS.dump` + `ls -l` output of the script.
-- **Restore (local/staging only):** `CONFIRM_RESTORE=yes sh ops/postgres/restore.sh ./backups/novis-<stamp>.dump`, then verify one user login via `POST /api/v1/auth/login`.
-- Safety: restore refuses without `CONFIRM_RESTORE=yes`; never target production without a fresh backup.
+## Overview
+
+Automated daily backups with off-server storage (MinIO), validated dumps, and
+repeatable restore verification on a throwaway database.
+
+## Components
+
+| File | Purpose |
+|------|---------|
+| `backup.sh` | Create dump → validate → local retention → upload to MinIO |
+| `restore.sh` | Restore to production DB (`CONFIRM_RESTORE=yes`) or verify on throwaway DB (`--verify`) |
+| `ops/systemd/novis-backup.service` | systemd service (runs `backup.sh`) |
+| `ops/systemd/novis-backup.timer` | systemd timer (daily 02:00 Asia/Tehran, persistent) |
+
+## Daily automation (systemd timer)
+
+**On the server (one-time setup):**
+
+```bash
+# Copy unit files
+sudo cp ops/systemd/novis-backup.service /etc/systemd/system/
+sudo cp ops/systemd/novis-backup.timer /etc/systemd/system/
+
+# Enable and start
+sudo systemctl daemon-reload
+sudo systemctl enable --now novis-backup.timer
+
+# Check status
+systemctl list-timers novis-backup.timer
+journalctl -u novis-backup.service -f
+```
+
+The timer runs daily at 02:00 local time (Asia/Tehran). `Persistent=true` ensures
+a missed run (e.g., server down at 02:00) executes on next boot.
+
+**Environment for the service** (sourced from `/srv/novis-staging/.env.staging`):
+
+- `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` — DB credentials
+- `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_ENDPOINT` — MinIO credentials
+- `MINIO_BACKUP_BUCKET` — off-server bucket (default: `novis-backups`)
+- `RETENTION_DAYS` — local retention (default: `7`)
+- `BACKUP_DIR` — overridden by service to `/var/backups/novis` (persistent, outside git)
+- `ALERT_EMAIL` — optional, failure alert via sendmail
+- `ALERT_WEBHOOK` — optional, failure alert via HTTP POST (JSON `{"text":"..."}`)
+
+**Alerting on failure:** systemd captures stdout/stderr to journald. For active
+alerts, uncomment `OnFailure=novis-backup-alert@%n.service` in the service file
+and create a corresponding alert unit, or set `ALERT_EMAIL`/`ALERT_WEBHOOK` in
+`.env.staging` (the script sends on non-zero exit).
+
+## Before every migration
+
+`ops/staging/deploy.sh` runs `backup.sh` automatically before `prisma migrate deploy`.
+The same env vars apply; `BACKUP_DIR` defaults to `./backups` in the checkout.
+
+## Local retention
+
+`RETENTION_DAYS` (default `7`) prunes `novis-*.dump` files older than N days
+from `BACKUP_DIR`. MinIO lifecycle is managed separately (bucket versioning or
+ILM policy recommended).
+
+## Off-server backup (MinIO)
+
+- Bucket: `MINIO_BACKUP_BUCKET` (default `novis-backups`)
+- **Private by default**: `mc anonymous set none` enforced on every upload
+- No public access; only MinIO credentials can read
+- Upload uses `mc cp` (streaming, no local temp copy beyond the dump itself)
+
+## Restore
+
+### Production restore (staging only)
+
+```bash
+CONFIRM_RESTORE=yes sh ops/postgres/restore.sh ./backups/novis-20260115-020000.dump
+# Then verify: POST /api/v1/auth/login
+```
+
+- Requires `CONFIRM_RESTORE=yes` (safety lock)
+- Runs `pg_restore --clean --if-exists` into the live compose database
+- **Never** run against production without a fresh backup first
+
+### Automated verification (throwaway DB)
+
+```bash
+sh ops/postgres/restore.sh --verify ./backups/novis-20260115-020000.dump
+```
+
+- No `CONFIRM_RESTORE` needed (read-only verification)
+- Creates temporary database `novis_verify_<timestamp>`
+- Restores dump into it
+- Checks core tables exist and have rows: `users`, `profiles`, `subscriptions`, `audit_logs`
+- Verifies referential integrity (e.g., `profiles.user_id → users.id`)
+- Drops temporary database on completion
+- Exits 0 on success, non-zero on any check failure (CI-friendly)
+
+Use this in CI or as a periodic cron to prove backups are restorable.
+
+## Backup file naming
+
+`novis-YYYYMMDD-HHMMSS.dump` (e.g., `novis-20260115-020000.dump`)
+
+- Local: `BACKUP_DIR/novis-<stamp>.dump` (default `./backups/`, systemd uses `/var/backups/novis/`)
+- MinIO: `MINIO_BACKUP_BUCKET/novis-<stamp>.dump`
+
+## Adding a new environment (production)
+
+1. Create `/srv/novis` checkout, `.env` with production values, `echo production > .server-marker`
+2. Copy systemd units to `/etc/systemd/system/` (or use a separate instance name)
+3. Set `MINIO_BACKUP_BUCKET=novis-backups-prod` (separate bucket)
+4. Enable timer: `sudo systemctl enable --now novis-backup.timer`
+5. **Production restore requires a fresh backup first** — never restore blindly.
+
+## Security notes
+
+- No secrets in git: `.env.staging` / `.env` are gitignored
+- Backup files never committed (gitignore `backups/` and `/var/backups/novis/`)
+- MinIO bucket is private; no public download links
+- `restore.sh` refuses production target without explicit confirmation
+- PII in dumps: treat backup files as sensitive data (encryption at rest in MinIO recommended)
+
+## Troubleshooting
+
+| Symptom | Check |
+|---------|-------|
+| `pg_dump` fails | `docker compose logs postgres`, check DB connectivity |
+| `mc cp` fails | `mc alias list`, verify MinIO creds and network |
+| Timer not firing | `systemctl status novis-backup.timer`, `journalctl -u novis-backup.service` |
+| Verify fails | Run manually with `--verify`, check table counts in throwaway DB |
+| Restore fails | Ensure no active connections to target DB; `pg_restore --clean` needs exclusive access |
