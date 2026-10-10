@@ -223,17 +223,17 @@ integration:
   extends: .backend_node
   stage: integration
   services:
-    # `env:` is REQUIRED here: the Docker executor does not pass job variables
-    # into service containers, so pgvector would boot without POSTGRES_PASSWORD.
+    # Docs "Passing CI/CD variables to services": job variables reach the
+    # service container only when a per-job network exists. GitHub Actions did
+    # this implicitly; on GitLab it needs FF_NETWORK_PER_BUILD.
     - name: pgvector/pgvector:pg16
       alias: postgres
-      env:
-        POSTGRES_USER: novis
-        POSTGRES_PASSWORD: novis
-        POSTGRES_DB: novis
   variables:
     NODE_ENV: test
-    # LOG_LEVEL: silent  -- removed: conflicts with runner's logrus logger
+    FF_NETWORK_PER_BUILD: 'true'
+    POSTGRES_USER: novis
+    POSTGRES_PASSWORD: novis
+    POSTGRES_DB: novis
     # GitLab services are reachable by alias on the job network (no published ports).
     DATABASE_URL: postgresql://novis:novis@postgres:5432/novis?schema=public
   script:
