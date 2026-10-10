@@ -83,8 +83,9 @@ log "Local retention applied (keep $RETENTION_DAYS days)"
 
 # --- 4. Off-server backup to MinIO ---
 # Run mc from a container on the Docker network since minio:9000 is not exposed on host.
+# Mount BACKUP_DIR so mc can read the dump file.
 # Unset proxy vars (uppercase) to bypass host proxy for internal Docker network.
-MC_CMD="docker run --rm --network novis_default -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY=minio,localhost,127.0.0.1 minio/mc"
+MC_CMD="docker run --rm --network novis_default -v ${BACKUP_DIR}:/backup -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY=minio,localhost,127.0.0.1 minio/mc"
 # Determine protocol: only use https if MINIO_USE_SSL=true (case-insensitive)
 case "${MINIO_USE_SSL}" in
   [Tt][Rr][Uu][Ee]) MINIO_PROTO="https" ;;
@@ -104,7 +105,7 @@ $MC_CMD mb --ignore-existing "novis-minio/$MINIO_BACKUP_BUCKET" >/dev/null 2>&1 
 $MC_CMD anonymous set none "novis-minio/$MINIO_BACKUP_BUCKET" >/dev/null 2>&1 || true
 
 # Upload with retention (MinIO governs its own lifecycle; we keep local retention only)
-$MC_CMD cp "$OUT" "novis-minio/$MINIO_BACKUP_BUCKET/" >/dev/null 2>&1 \
+$MC_CMD cp "/backup/novis-$STAMP.dump" "novis-minio/$MINIO_BACKUP_BUCKET/" >/dev/null 2>&1 \
   || fail "mc cp to MinIO failed"
 
 log "Uploaded to MinIO: $MINIO_BACKUP_BUCKET/novis-$STAMP.dump"
