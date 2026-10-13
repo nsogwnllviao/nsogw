@@ -1,3 +1,12 @@
+# Issue tracker move: GitHub → GitLab → GitHub
+
+> 2026-10-13: the repository moved BACK to GitHub
+> (`github.com:mohammad-fazeli/novis`, issues #4 epic + #13–#28). The table
+> below is now history — GitHub numbers are the valid handles again, and
+> `glab` references in this file are obsolete (agents use `gh`).
+> GitLab (`git.poorteghal.ir`) was unreachable (502) during the move-back, so
+> any comments/state added there after 2026-10-10 still need a manual sync.
+
 # Issue tracker move: GitHub → GitLab
 
 The work orders moved with the repository on 2026-10-10. GitLab cannot preserve

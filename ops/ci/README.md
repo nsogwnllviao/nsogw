@@ -1,3 +1,10 @@
+# GitLab CI/CD (Novis) — DORMANT reference
+
+> 2026-10-13: the repo moved back to GitHub. This file + `.gitlab-ci.yml`
+> no longer run — they are kept only as the job-parity reference
+> (backend, frontend, integration, docker) until the GitHub Actions
+> workflow is restored.
+
 # GitLab CI/CD (Novis)
 
 Source of truth for CI is `.gitlab-ci.yml` at the repo root. The former

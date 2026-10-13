@@ -2,7 +2,7 @@
 
 One checkout per environment (example: `/srv/novis-staging`, `/srv/novis` for
 prod), each running the root `docker-compose.yml`. `nginx` is the only
-published port; host-level TLS terminates in front of it (item 9 / #2 —
+published port; host-level TLS terminates in front of it (item 9 / #13 —
 do NOT add `:443` to the compose file). The assistant usually has NO server
 access: default to preparing locally + printing the handoff. On the server,
 `novis-env` detection decides.
@@ -40,9 +40,9 @@ improvised per deploy: `sh ops/staging/deploy.sh` (full order also lives in the
 STAGING_HEALTH_URL=https://<staging-domain> DEPLOY_REF=$(git rev-parse HEAD) \
   sh ops/staging/deploy.sh
 
-# from GitLab: push to main, then click the `deploy_staging` job (manual, main
-# only, tags: [staging]); it passes DEPLOY_REF=$CI_COMMIT_SHA + the protected
-# STAGING_DIR / STAGING_HEALTH_URL variables and runs the very same script.
+# CI deploy wiring on GitHub Actions is still to be restored; until then,
+# deploys run from the server checkout via the script above (it takes
+# DEPLOY_REF + STAGING_DIR / STAGING_HEALTH_URL the same way).
 ```
 
 The script refuses to run when `ops/staging/env-detect.sh` does not report

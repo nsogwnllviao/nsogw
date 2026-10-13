@@ -5,7 +5,7 @@ description: Bring up and update the Novis staging stack on the server (docker c
 
 # novis-staging — staging bring-up and deploy
 
-Server layout: one checkout per environment (e.g. `/srv/novis-staging` and `/srv/novis`), each running the root `docker-compose.yml` where `nginx` is the only published port and host-level TLS terminates in front of it (item 9, #2). If the real server differs, update `ops/staging/README.md` first — never improvise per-deploy.
+Server layout: one checkout per environment (e.g. `/srv/novis-staging` and `/srv/novis`), each running the root `docker-compose.yml` where `nginx` is the only published port and host-level TLS terminates in front of it (item 9, #13). If the real server differs, update `ops/staging/README.md` first — never improvise per-deploy.
 
 Staging boots with `NODE_ENV=production`, so all production hard-fails apply to it too: no `fake` gateway, real `ZARINPAL_MERCHANT_ID`, https public URLs, JWT secrets ≥16 chars and different.
 
@@ -28,7 +28,8 @@ Staging boots with `NODE_ENV=production`, so all production hard-fails apply to 
 
 Steps 1–5 are scripted: prefer `sh ops/staging/deploy.sh` (same order, refuses a dirty
 tree / missing `.env.staging` / missing health URL, prints backup + SHA + rollback).
-In GitLab this is the manual `deploy_staging` job (`main` only, `tags: [staging]`).
+CI deploy wiring on GitHub Actions is still to be restored (`ops/ci/README.md`) —
+until then, deploys run from the server checkout via that script.
 Steps 5–6 assertions stay manual — CI only gates `/health` and `/ready`.
 
 ## Rollback

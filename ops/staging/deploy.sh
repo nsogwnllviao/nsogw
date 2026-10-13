@@ -6,8 +6,8 @@
 #   -> health via the PUBLIC domain (never container ports).
 #
 # Two callers, same code path:
-#   1. GitLab `deploy_staging` job (main only, manual). The CI clone supplies the
-#      script; the server checkout is synced to the deployed SHA:
+#   1. CI deploy (GitHub Actions wiring still to be restored). The CI clone
+#      supplies the script; the server checkout is synced to the deployed SHA:
 #        STAGING_DIR=/srv/novis-staging STAGING_HEALTH_URL=https://<domain> \
 #          DEPLOY_REF=<sha> sh ops/staging/deploy.sh
 #   2. A human on the server, from the checkout itself:

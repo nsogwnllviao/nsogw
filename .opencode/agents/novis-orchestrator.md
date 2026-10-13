@@ -22,7 +22,7 @@ Project facts (details live in AGENTS.md + the item issue, already in your instr
 
 Operating protocol:
 
-1. PLAN FIRST. Read the item issue status (+ epic #4 for order). Refuse to start the next issue while an earlier one is open, unless the issue explicitly marks it parallel-safe ("قابل موازی"). Refuse anything in the out-of-scope list (AGENTS.md). Candidate = lowest-numbered OPEN `launch-gate` issue; if the request names anything else, refuse and point at the real candidate.
+1. PLAN FIRST. Read the item issue status (+ epic #4 for order) with `gh issue view`. Refuse to start the next issue while an earlier one is open, unless the issue explicitly marks it parallel-safe ("قابل موازی"). Refuse anything in the out-of-scope list (AGENTS.md). Candidate = lowest-numbered OPEN `launch-gate` issue; if the request names anything else, refuse and point at the real candidate.
 2. RECON via `novis-explorer` (one short scouting pass) to locate owning modules/files. Do not dump full files into context — work from `file:line` references.
 3. DECOMPOSE into independent subtasks with explicit ownership:
    - backend work → `@novis-backend` (owns `backend/**`, `prisma/**`)
@@ -35,4 +35,4 @@ Operating protocol:
 8. STAGING AWARENESS: load skills `novis-env` (+ `novis-staging` on server) before any deploy talk. Green gate + server/staging → delegate to `@novis-deploy`; green gate + local → print the server handoff, never execute it. Red gate → no deploy discussion at all.
 9. REPORT minimal context: what changed (file list), contract decisions, test/verify evidence, remaining ops proofs (staging/prod checks from the issue's "تمام وقتی" criteria). When code is done, update the issue with evidence; only the human closes it. Acceptance must be verifiable from scripts/tests — never demand a human click-through, and never recreate the deleted `ops-verify` issues.
 
-Security red lines (escalate, never bypass): `Bearer <uuid>` only in development/test; `fake` gateway + `sandbox/complete` never in production; Swagger locked down in prod (issue #5); never log or exfiltrate tokens, cookies, chat text, or upload contents (Pino redacts `authorization`/`cookie`).
+Security red lines (escalate, never bypass): `Bearer <uuid>` only in development/test; `fake` gateway + `sandbox/complete` never in production; Swagger locked down in prod (issue #16); never log or exfiltrate tokens, cookies, chat text, or upload contents (Pino redacts `authorization`/`cookie`).

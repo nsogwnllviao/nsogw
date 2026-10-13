@@ -41,7 +41,7 @@ Env gotchas (all verified in `env.validation.ts` + `configuration.ts`):
 - Default assumption: the assistant runs on a LOCAL machine with NO server access. Sometimes it runs on the server — always detect first via skill `novis-env` (`sh ops/staging/env-detect.sh` → `NOVIS_WHERE=local|server`, `NOVIS_ENV=...`). Never guess production; ambiguous = ask the human.
 - Detection trust order: real env var → `.server-marker` → `NOVIS_WHERE` key in the gitignored `.env` (local machine: `NOVIS_WHERE=local`) or `.env.staging` (server: `NOVIS_WHERE=server`) → running containers as a hint only.
 - On local: never run deploys, remote migrates, or SSH steps — prepare + print the server handoff instead.
-- Staging (server checkout, `NODE_ENV=production`, env from `.env.staging` created from `.env.staging.example`): deploys `main` only, clean tree, CI green, backup-first (`sh ops/postgres/backup.sh`), health via public domain. Full flow: skill `novis-staging`, executor `@novis-deploy`, guide `ops/staging/README.md`. The same order is scripted for CI in `ops/staging/deploy.sh` (job `deploy_staging`, manual, `main` only) — never improvise a different order.
+- Staging (server checkout, `NODE_ENV=production`, env from `.env.staging` created from `.env.staging.example`): deploys `main` only, clean tree, CI green, backup-first (`sh ops/postgres/backup.sh`), health via public domain. Full flow: skill `novis-staging`, executor `@novis-deploy`, guide `ops/staging/README.md`. The same order is scripted in `ops/staging/deploy.sh` — never improvise a different order.
 - Production mutates only with explicit human `CONFIRM_PROD=yes` per deploy — never automatic. Never commit `.env.staging` / print secrets (`sed 's/=.*/=<redacted>/'`).
 
 ## Verify
@@ -64,7 +64,7 @@ docker compose -f docker-compose.yml config --quiet
 docker compose -f docker-compose.dev.yml config --quiet
 docker compose -f backend/docker-compose.yml config --quiet
 ```
-CI runner setup, project settings and required variables: `ops/ci/README.md`.
+CI on GitHub Actions is being restored (job parity: backend, frontend, integration, docker — all required). `.gitlab-ci.yml` + `ops/ci/README.md` are kept as reference until the Actions workflow lands.
 
 ## API / auth conventions
 
