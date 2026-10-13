@@ -10,9 +10,9 @@ Load this skill FIRST whenever a task may touch staging, production, docker depl
 ## Detect (read-only, never print secrets)
 
 1. From the repo root run `sh ops/staging/env-detect.sh`. It prints `NOVIS_WHERE=local|server` and `NOVIS_ENV=...`.
-2. Trust order: `NOVIS_ENV` env var → gitignored `.server-marker` file at repo root (contains `staging` or `production`) → running `novis-*` containers as a hint only.
+2. Trust order: `NOVIS_ENV` env var → gitignored `.server-marker` file at repo root (contains `staging` or `production`) → `NOVIS_WHERE`/`NOVIS_ENV` key inside the gitignored `.env` (local: `local`) or `.env.staging` (server: `server`) → running `novis-*` containers as a hint only.
 3. Never `cat` an env file. If you must inspect one, redact values: `sed 's/=.*/=<redacted>/' .env.staging | head -30`.
-4. Server setup (run once per server checkout, by a human): `echo staging > .server-marker` (or `production`), or export `NOVIS_ENV=staging` in the shell profile.
+4. Server setup (run once per server checkout, by a human): `echo staging > .server-marker` (or `production`), or set `NOVIS_WHERE=server` in `.env.staging`, or export `NOVIS_ENV=staging` in the shell profile. Local setup: `NOVIS_WHERE=local` in `.env`.
 
 ## Gate
 

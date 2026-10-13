@@ -1,4 +1,4 @@
-# Staging server (item 9+, launch-gate issues #2–#10 need staging proofs)
+# Staging server (item 9+, issues #13–#22)
 
 One checkout per environment (example: `/srv/novis-staging`, `/srv/novis` for
 prod), each running the root `docker-compose.yml`. `nginx` is the only
@@ -15,6 +15,8 @@ git checkout main && git pull
 cp .env.staging.example .env.staging
 # fill .env.staging: JWT secrets (≥16 chars, different), ZARINPAL_MERCHANT_ID
 # (sandbox merchant), SMTP host/user/pass, SENTRY_DSN. Never commit this file.
+# env marker for ops/staging/env-detect.sh (alternative to .server-marker):
+#   NOVIS_WHERE=server  (already present in .env.staging.example)
 echo staging > .server-marker
 docker compose --env-file .env.staging up --build -d
 docker compose exec -T api npx prisma migrate deploy

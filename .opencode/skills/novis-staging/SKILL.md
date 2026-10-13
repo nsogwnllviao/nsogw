@@ -14,8 +14,8 @@ Staging boots with `NODE_ENV=production`, so all production hard-fails apply to 
 1. `novis-env` says `NOVIS_WHERE=server`. On local, only prepare + print the handoff.
 2. Confirm `NOVIS_ENV=staging`. Anything targeting production needs human `CONFIRM_PROD=yes`.
 3. `git status` clean, on `main`, freshly pulled. Staging deploys `main` only.
-4. CI green for the deployed commit (GitLab `.gitlab-ci.yml` jobs `backend`, `frontend`, `integration`, `docker`).
-5. `.env.staging` exists (never committed — only `.env.staging.example` lives in git). Check key presence with redacted values only.
+4. CI green for the deployed commit (jobs `backend`, `frontend`, `integration`, `docker`).
+5. `.env.staging` exists (never committed — only `.env.staging.example` lives in git) and carries the env marker `NOVIS_WHERE=server`. Check key presence with redacted values only.
 
 ## Deploy (staging)
 
