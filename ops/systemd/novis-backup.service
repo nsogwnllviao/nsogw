@@ -1,4 +1,4 @@
-# Novis daily Postgres backup service (item 10 / issue #3).
+# Novis daily Postgres backup service (item 10 / issue #14).
 # Installed to /etc/systemd/system/novis-backup.service on the server.
 # Runs as root (docker access); environment sourced from the checkout's .env.staging.
 # OnFailure=novis-backup-alert@%n.service can be added for email/webhook alerts.

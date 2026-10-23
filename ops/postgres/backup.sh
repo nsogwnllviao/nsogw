@@ -1,5 +1,5 @@
 #!/bin/sh
-# Daily Postgres backup for Novis (item 10 / issue #3).
+# Daily Postgres backup for Novis (item 10 / issue #14).
 # Run from the repo root against docker-compose.yml:
 #   sh ops/postgres/backup.sh
 # systemd timer: 02:00 daily (ops/systemd/novis-backup.timer)
@@ -53,6 +53,12 @@ fail() {
   fi
   exit 1
 }
+
+# Validate retention early so a typo (e.g. RETENTION_DAYS=seven) fails loudly
+# with an alert instead of silently changing `find -mtime` semantics.
+case "$RETENTION_DAYS" in
+  ''|*[!0-9]*) fail "RETENTION_DAYS must be a non-negative integer (got: $RETENTION_DAYS)" ;;
+esac
 
 # --- 1. Create dump ---
 log "Starting backup to $OUT"

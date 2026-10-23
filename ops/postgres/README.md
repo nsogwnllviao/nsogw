@@ -1,4 +1,4 @@
-# Postgres backup & restore (item 10 / issue #3)
+# Postgres backup & restore (item 10 / issue #14)
 
 ## Overview
 
@@ -58,7 +58,9 @@ The same env vars apply; `BACKUP_DIR` defaults to `./backups` in the checkout.
 ## Local retention
 
 `RETENTION_DAYS` (default `7`) prunes `novis-*.dump` files older than N days
-from `BACKUP_DIR`. MinIO lifecycle is managed separately (bucket versioning or
+from `BACKUP_DIR`. It must be a non-negative integer — any other value fails
+the backup loudly (with `ALERT_EMAIL`/`ALERT_WEBHOOK` notification) instead of
+silently changing pruning semantics. MinIO lifecycle is managed separately (bucket versioning or
 ILM policy recommended).
 
 ## Off-server backup (MinIO)
@@ -90,10 +92,10 @@ sh ops/postgres/restore.sh --verify ./backups/novis-20260115-020000.dump
 - No `CONFIRM_RESTORE` needed (read-only verification)
 - Creates temporary database `novis_verify_<timestamp>`
 - Restores dump into it
-- Checks core tables exist and have rows: `users`, `profiles`, `subscriptions`, `audit_logs`
-- Verifies referential integrity (e.g., `profiles.user_id → users.id`)
-- Drops temporary database on completion
-- Exits 0 on success, non-zero on any check failure (CI-friendly)
+- Checks core tables exist and are readable: `users`, `students`, `subscriptions`, `parents`
+- Verifies referential integrity (`students.user_id → users.id`, `subscriptions.user_id → users.id`)
+- Drops temporary database on completion (success or failure — a failed verify never leaks a DB)
+- Exits 0 on success, non-zero on any check failure (CI-friendly); an *empty* table is only a WARN so fresh/seedless databases still verify green
 
 Use this in CI or as a periodic cron to prove backups are restorable.
 
