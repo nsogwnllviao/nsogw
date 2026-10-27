@@ -75,3 +75,8 @@ CI on GitHub Actions is being restored (job parity: backend, frontend, integrati
 - Billing: `fake` gateway + `POST /billing/sandbox/complete` exist only non-prod (404 in prod; use-case throws `SANDBOX_DISABLED`). Real flow: `POST /billing/checkout` → `GET /billing/callback/zarinpal` (`outcome=cancelled|gateway_failed|missing_authority|not_found|already_processed|paid`) → `POST /billing/webhooks/zarinpal` (idempotent). Checkout requires `EMAIL_NOT_VERIFIED`-free account + `acceptedTerms`. Plans: `student_monthly` / `student_yearly`.
 - Pino redacts `authorization`/`cookie`; never send tokens, cookies, chat text, or upload contents to logs/error reporting (rule, enforced in #15).
 - Frontend `lib/api/client.ts`: single 401 retry with cross-tab refresh lock; no refresh attempt on `/auth/{login,register,refresh,logout,password,email/verify}`.
+
+## Knowledge map
+
+- Module → files → entry points → tests: `docs/architecture/codebase-map.md` (verified; fix it when you move code). Doc index + historical-file labels: `docs/README.md`.
+- Agent topology and slash-command flow: `.opencode/README.md`. Project specialists (`novis-*`) take precedence over the reusable global subagents (`project-explorer`, `architecture-analyst`, `implementation-engineer`, `test-engineer`, `code-reviewer`, `documentation-engineer`); the global `engineering-orchestrator` is the fallback coordinator outside this repo's workflow.
