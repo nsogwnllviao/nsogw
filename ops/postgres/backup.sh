@@ -91,7 +91,10 @@ log "Local retention applied (keep $RETENTION_DAYS days)"
 # Run mc from a container on the Docker network since minio:9000 is not exposed on host.
 # Mount BACKUP_DIR so mc can read the dump file.
 # Unset proxy vars (uppercase) to bypass host proxy for internal Docker network.
-MC_CMD="docker run --rm --network novis_default -v ${BACKUP_DIR}:/backup -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY=minio,localhost,127.0.0.1 minio/mc"
+# Resolve to an absolute path: `docker run -v` rejects relative host paths,
+# and the default BACKUP_DIR (./backups) is relative.
+BACKUP_DIR_ABS="$(cd "$BACKUP_DIR" && pwd)"
+MC_CMD="docker run --rm --network novis_default -v ${BACKUP_DIR_ABS}:/backup -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY=minio,localhost,127.0.0.1 minio/mc"
 # Determine protocol: only use https if MINIO_USE_SSL=true (case-insensitive)
 case "${MINIO_USE_SSL}" in
   [Tt][Rr][Uu][Ee]) MINIO_PROTO="https" ;;

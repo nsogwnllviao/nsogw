@@ -93,6 +93,18 @@ read_env_value() {
 POSTGRES_USER="${POSTGRES_USER:-$(read_env_value POSTGRES_USER)}"
 POSTGRES_DB="${POSTGRES_DB:-$(read_env_value POSTGRES_DB)}"
 export POSTGRES_USER POSTGRES_DB
+# backup.sh reads the rest from the environment (with dev defaults), so forward
+# the staging values too — otherwise the pre-migrate backup would upload with
+# the default MinIO credentials/endpoint instead of the staging ones.
+for _bk_var in MINIO_ROOT_USER MINIO_ROOT_PASSWORD MINIO_ENDPOINT MINIO_BACKUP_BUCKET \
+  MINIO_USE_SSL RETENTION_DAYS BACKUP_DIR ALERT_EMAIL ALERT_WEBHOOK; do
+  _bk_val="$(read_env_value "$_bk_var")"
+  if [ -n "$_bk_val" ]; then
+    export "$_bk_var=$_bk_val"
+  fi
+  unset _bk_val
+done
+unset _bk_var
 sh ops/postgres/backup.sh
 BACKUP_FILE="$(ls -t backups/novis-*.dump 2>/dev/null | head -n 1 || true)"
 log "backup file: ${BACKUP_FILE:-unknown}"

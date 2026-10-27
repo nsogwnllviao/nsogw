@@ -12,13 +12,17 @@ repeatable restore verification on a throwaway database.
 | `backup.sh` | Create dump → validate → local retention → upload to MinIO |
 | `restore.sh` | Restore to production DB (`CONFIRM_RESTORE=yes`) or verify on throwaway DB (`--verify`) |
 | `ops/systemd/novis-backup.service` | systemd service (runs `backup.sh`) |
-| `ops/systemd/novis-backup.timer` | systemd timer (daily 02:00 Asia/Tehran, persistent) |
+| `ops/systemd/novis-backup.timer` | systemd timer (daily 02:00 server local time, persistent) |
 
 ## Daily automation (systemd timer)
 
 **On the server (one-time setup):**
 
 ```bash
+# Timers fire in server local time — set it to Asia/Tehran first
+sudo timedatectl set-timezone Asia/Tehran
+timedatectl | grep "Time zone"
+
 # Copy unit files
 sudo cp ops/systemd/novis-backup.service /etc/systemd/system/
 sudo cp ops/systemd/novis-backup.timer /etc/systemd/system/
@@ -32,7 +36,9 @@ systemctl list-timers novis-backup.timer
 journalctl -u novis-backup.service -f
 ```
 
-The timer runs daily at 02:00 local time (Asia/Tehran). `Persistent=true` ensures
+The timer runs daily at 02:00 server local time (server timezone must be
+Asia/Tehran — see setup above; `OnCalendar=` has no per-timer timezone key).
+`Persistent=true` ensures
 a missed run (e.g., server down at 02:00) executes on next boot.
 
 **Environment for the service** (sourced from `/srv/novis-staging/.env.staging`):
