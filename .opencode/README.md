@@ -19,13 +19,13 @@ agent prompts only add role-specific deltas.
 
 | Agent | Mode | Model | Owns |
 |---|---|---|---|
-| `novis-orchestrator` | primary (default) | Muse Spark 1.3 Free | plan, decompose, dispatch, conflict resolution, final gate |
-| `novis-backend` | subagent | Muse Spark 1.3 Free | `backend/**`, `prisma/**` |
-| `novis-frontend` | subagent | Muse Spark 1.3 Free | `frontend/**` |
-| `novis-explorer` | subagent, read-only | space Bunny free | recon, `file:line` findings |
-| `novis-reviewer` | subagent, read-only | Muse Spark 1.3 Free | standards + security gate |
-| `novis-ops` | subagent, read-only | space Bunny free | CI-parity verification |
-| `novis-deploy` | subagent, no edits | space Bunny free | staging deploy on server (backup-first), handoff print on local |
+| `novis-orchestrator` | primary (default) | opencode-go/muse-spark-1.3-contributor | plan, decompose, dispatch, conflict resolution, final gate |
+| `novis-backend` | subagent | opencode-go/muse-spark-1.3-contributor | `backend/**`, `prisma/**` |
+| `novis-frontend` | subagent | opencode-go/muse-spark-1.3-contributor | `frontend/**` |
+| `novis-explorer` | subagent, read-only | opencode-go/beam-free | recon, `file:line` findings |
+| `novis-reviewer` | subagent, read-only | opencode-go/muse-spark-1.3-contributor | standards + security gate |
+| `novis-ops` | subagent, read-only | opencode-go/beam-free | CI-parity verification |
+| `novis-deploy` | subagent, no edits | opencode-go/beam-free | staging deploy on server (backup-first), handoff print on local |
 
 Model rationale: strong model (Spark) where reasoning matters
 (decomposition, NestJS/Next.js implementation, security review); fast
@@ -61,9 +61,17 @@ open questions) — never full file dumps.
 
 ## Files
 
-- `opencode.json` — default model Spark, `small_model` Bunny,
-  `default_agent: novis-orchestrator`, `instructions: [AGENTS.md]`, safe bash baseline (`ask` default, allowlist for
+- `opencode.json` — default model `opencode-go/muse-spark-1.3-contributor`,
+  `small_model: opencode-go/beam-free`, `default_agent: novis-orchestrator`,
+  `instructions: [AGENTS.md]`, safe bash baseline (`ask` default, allowlist for
   lint/test/build/prisma/compose, `rm -rf` denied).
+- Model policy (owner decision, 2026-10-27): every request runs on one of
+  `opencode-go/muse-spark-1.3-contributor`, `opencode-go/beam-free`, or (last
+  resort, e.g. both unavailable) `opencode-go/deepseek-v4.1-flash`. Heavy/editing
+  roles (orchestrator, backend, frontend, reviewer) → muse-spark; light roles
+  (explorer, ops, deploy) and `small_model` → beam-free. IDs are verified against
+  the live model catalog — never use the retired `opencode/muse-spark-1.3-contributor-free`
+  or `opencode/space-bunny-free`.
 - `.opencode/agents/novis-*.md` — role prompts with scoped permissions.
 - `.opencode/commands/novis-{task,next,verify,review}.md` — slash commands.
 - `.opencode/skills/novis-{env,staging}/SKILL.md` — env detection + staging deploy.
@@ -74,5 +82,5 @@ open questions) — never full file dumps.
 - New module or convention? Update `AGENTS.md` once — all agents inherit
   it. Touch agent prompts only for role-behavior changes.
 - New repeatable workflow? Add one `.opencode/commands/*.md` file.
-- After any config/agent/command change: quit and restart OpenCode
-  (config loads once at startup).
+- After any config/agent/command change: OpenCode hot-reloads it — no
+  restart needed (`opencode reload` forces a full reload).

@@ -1,8 +1,7 @@
 ---
 description: Fast read-only codebase scout. Finds owning modules, traces flows, returns file:line references. Use before implementing.
 mode: subagent
-model: opencode/space-bunny-free
-temperature: 0.1
+model: opencode-go/beam-free
 steps: 15
 permission:
   edit: deny

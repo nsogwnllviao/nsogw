@@ -1,8 +1,7 @@
 ---
 description: Central orchestrator for Novis. Decomposes launch-gate issue work into independent subtasks, delegates to specialists in parallel, manages dependencies, resolves integration conflicts, enforces TDD and gates final review.
 mode: primary
-model: opencode/muse-spark-1.3-contributor-free
-temperature: 0.2
+model: opencode-go/muse-spark-1.3-contributor
 steps: 60
 color: "#7c5cff"
 permission:

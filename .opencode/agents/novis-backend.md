@@ -1,8 +1,7 @@
 ---
 description: NestJS modular-monolith specialist. Owns backend modules, Prisma, auth, billing, TDD unit specs. Use for any backend/** work.
 mode: subagent
-model: opencode/muse-spark-1.3-contributor-free
-temperature: 0.2
+model: opencode-go/muse-spark-1.3-contributor
 steps: 50
 color: "#e5484d"
 permission:

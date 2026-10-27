@@ -1,9 +1,11 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "opencode/muse-spark-1.3-contributor-free",
-  "small_model": "opencode/space-bunny-free",
+  "model": "opencode-go/muse-spark-1.3-contributor",
+  "small_model": "opencode-go/beam-free",
   "default_agent": "novis-orchestrator",
-  "subagent_depth": 1,
+  "experimental": {
+    "subagent_depth": 1
+  },
   "instructions": ["AGENTS.md"],
   "formatter": true,
   "lsp": true,

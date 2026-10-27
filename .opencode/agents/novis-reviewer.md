@@ -1,8 +1,7 @@
 ---
 description: Final standards and security gate. Reviews diffs against AGENTS.md and the item issue, blocks PII leaks and prod-unsafe billing/auth. Use before declaring done.
 mode: subagent
-model: opencode/muse-spark-1.3-contributor-free
-temperature: 0.1
+model: opencode-go/muse-spark-1.3-contributor
 steps: 25
 color: "#f5a524"
 permission:

@@ -1,8 +1,7 @@
 ---
 description: Mechanical CI-parity runner. Executes lint, unit tests, builds, and compose validation, reports pass/fail evidence. Use as the final verify step.
 mode: subagent
-model: opencode/space-bunny-free
-temperature: 0.1
+model: opencode-go/beam-free
 steps: 25
 permission:
   edit: deny

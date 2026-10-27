@@ -1,8 +1,7 @@
 ---
 description: Staging deploy executor. Owns no code trees; runs backup-first compose deploys and public-URL health gates on the server. Use only after reviewer APPROVE + ops green.
 mode: subagent
-model: opencode/space-bunny-free
-temperature: 0.1
+model: opencode-go/beam-free
 steps: 25
 permission:
   edit: deny

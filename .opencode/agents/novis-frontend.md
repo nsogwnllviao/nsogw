@@ -1,8 +1,7 @@
 ---
 description: Next.js 16 frontend specialist. Owns frontend routes, lib, stores, RTL Persian UI, SSE chat. Use for any frontend/** work.
 mode: subagent
-model: opencode/muse-spark-1.3-contributor-free
-temperature: 0.3
+model: opencode-go/muse-spark-1.3-contributor
 steps: 50
 color: "#30a46c"
 permission:
