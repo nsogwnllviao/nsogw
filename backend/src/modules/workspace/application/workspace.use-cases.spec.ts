@@ -2,21 +2,29 @@ import type { AuthUser } from '../../../common/auth';
 import { GetMyChildrenUseCase } from '../../profile/application/get-my-children.use-case';
 import { GetMyProfileUseCase } from '../../profile/application/get-my-profile.use-case';
 import { GetStudentSnapshotUseCase } from '../../profile/application/get-student-snapshot.use-case';
+import { GetStudyTargetUseCase } from '../../profile/application/get-study-target.use-case';
 import { ListCohortStudentIdsUseCase } from '../../profile/application/list-cohort-student-ids.use-case';
 import { ProfileFacade } from '../../profile/application/profile.facade';
 import { RequireLinkedChildUseCase } from '../../profile/application/require-linked-child.use-case';
+import { UpdateStudyTargetUseCase } from '../../profile/application/update-study-target.use-case';
 import { UpdateMyProfileUseCase } from '../../profile/application/update-my-profile.use-case';
 import {
   InMemoryProfileRepository,
   makeParentUser,
   makeStudentUser,
 } from '../../profile/testing/in-memory-profile.repository';
+import { InMemoryStudySessionRepository } from '../testing/in-memory-study-session.repository';
 import { InMemoryTaskRepository } from '../testing/in-memory-task.repository';
+import { CreateStudySessionUseCase } from './create-study-session.use-case';
 import { CreateTaskUseCase } from './create-task.use-case';
+import { DeleteStudySessionUseCase } from './delete-study-session.use-case';
 import { DeleteTaskUseCase } from './delete-task.use-case';
+import { GetStudyStatsUseCase } from './get-study-stats.use-case';
 import { GetTaskCalendarUseCase } from './get-task-calendar.use-case';
 import { GetTaskUseCase } from './get-task.use-case';
+import { ListStudySessionsUseCase } from './list-study-sessions.use-case';
 import { ListTasksUseCase } from './list-tasks.use-case';
+import { UpdateStudySessionUseCase } from './update-study-session.use-case';
 import { UpdateTaskUseCase } from './update-task.use-case';
 import { WorkspaceFacade } from './workspace.facade';
 
@@ -78,6 +86,7 @@ function seedFamily(profiles: InMemoryProfileRepository): void {
 
 function buildFacade(profiles = new InMemoryProfileRepository()) {
   const tasks = new InMemoryTaskRepository();
+  const sessions = new InMemoryStudySessionRepository();
   const profileFacade = new ProfileFacade(
     new GetMyProfileUseCase(profiles),
     new UpdateMyProfileUseCase(profiles),
@@ -85,6 +94,8 @@ function buildFacade(profiles = new InMemoryProfileRepository()) {
     new GetStudentSnapshotUseCase(profiles),
     new ListCohortStudentIdsUseCase(profiles),
     new RequireLinkedChildUseCase(profiles),
+    new GetStudyTargetUseCase(profiles),
+    new UpdateStudyTargetUseCase(profiles),
   );
   const facade = new WorkspaceFacade(
     new CreateTaskUseCase(tasks, profileFacade),
@@ -93,6 +104,11 @@ function buildFacade(profiles = new InMemoryProfileRepository()) {
     new UpdateTaskUseCase(tasks, profileFacade),
     new DeleteTaskUseCase(tasks, profileFacade),
     new GetTaskCalendarUseCase(tasks, profileFacade),
+    new CreateStudySessionUseCase(sessions, tasks),
+    new UpdateStudySessionUseCase(sessions, tasks),
+    new DeleteStudySessionUseCase(sessions),
+    new ListStudySessionsUseCase(sessions),
+    new GetStudyStatsUseCase(sessions, profileFacade),
   );
   return { facade, tasks, profiles };
 }

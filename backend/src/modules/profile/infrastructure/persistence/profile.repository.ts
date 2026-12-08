@@ -116,6 +116,8 @@ export interface ProfileRepository {
     inviteCode: string,
     excludeUserId?: string,
   ): Promise<boolean>;
+  findStudyTarget(studentId: string): Promise<number | null>;
+  saveStudyTarget(studentId: string, minutes: number): Promise<number>;
 }
 
 export function toProfileView(record: ProfileUserRecord): UserProfileView {

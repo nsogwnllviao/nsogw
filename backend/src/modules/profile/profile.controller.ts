@@ -19,6 +19,10 @@ import {
   ChildSummaryResponseDto,
   ProfileResponseDto,
 } from './dto/profile-response.dto';
+import {
+  StudyTargetResponseDto,
+  UpdateStudyTargetDto,
+} from './dto/study-target.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ProfileExceptionFilter } from './profile.exception-filter';
 
@@ -54,6 +58,20 @@ export class ProfileController {
   async getChildren(@CurrentUser() user: AuthUser) {
     const children = await this.profiles.listChildren(user);
     return children.map(serializeChild);
+  }
+
+  @Patch('study-target')
+  @ApiOperation({ summary: 'Set the weekly study target in minutes' })
+  @ApiOkResponse({ type: StudyTargetResponseDto })
+  async patchStudyTarget(
+    @CurrentUser() user: AuthUser,
+    @Body() body: UpdateStudyTargetDto,
+  ) {
+    const weeklyStudyTargetMinutes = await this.profiles.updateStudyTarget(
+      user,
+      body.weeklyStudyTargetMinutes,
+    );
+    return { weeklyStudyTargetMinutes };
   }
 }
 

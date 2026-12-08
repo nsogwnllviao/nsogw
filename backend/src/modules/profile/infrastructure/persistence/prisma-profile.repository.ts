@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import { ProfileDomainError } from '../../domain/profile.errors';
 import type { NotificationPreferences } from '../../domain/profile.types';
 import { withProfileUniqueConflict } from './map-prisma-unique-error';
 import type {
@@ -318,6 +319,25 @@ export class PrismaProfileRepository implements ProfileRepository {
     if (!existing) return false;
     if (excludeUserId && existing.userId === excludeUserId) return false;
     return true;
+  }
+
+  async findStudyTarget(studentId: string): Promise<number | null> {
+    const student = await this.prisma.student.findUnique({
+      where: { userId: studentId },
+      select: { weeklyStudyTargetMinutes: true },
+    });
+    return student?.weeklyStudyTargetMinutes ?? null;
+  }
+
+  async saveStudyTarget(studentId: string, minutes: number): Promise<number> {
+    const result = await this.prisma.student.updateMany({
+      where: { userId: studentId },
+      data: { weeklyStudyTargetMinutes: minutes },
+    });
+    if (result.count === 0) {
+      throw new ProfileDomainError('NOT_FOUND', 'دانش‌آموز پیدا نشد.');
+    }
+    return minutes;
   }
 
   private userUpdateData(input: UserBasicsInput) {

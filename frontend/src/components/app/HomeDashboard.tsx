@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ClipboardList, Library } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { ParentHome } from "@/components/dashboard/ParentHome";
-import { StudentDashboard } from "@/components/dashboard/StudentDashboard";
+import { StudentDesktop } from "@/components/desktop/StudentDesktop";
 import {
   DashboardPage,
   DashboardPanel,
@@ -56,7 +56,7 @@ export function HomeDashboard() {
   if (!user) return null;
 
   if (user.role === "student") {
-    return <StudentDashboard />;
+    return <StudentDesktop />;
   }
 
   if (user.role === "parent") {

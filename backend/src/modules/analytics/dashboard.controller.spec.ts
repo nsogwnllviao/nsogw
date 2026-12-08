@@ -33,9 +33,11 @@ import { InMemoryObjectStorage } from '../media/testing/in-memory-object-storage
 import { GetMyChildrenUseCase } from '../profile/application/get-my-children.use-case';
 import { GetMyProfileUseCase } from '../profile/application/get-my-profile.use-case';
 import { GetStudentSnapshotUseCase } from '../profile/application/get-student-snapshot.use-case';
+import { GetStudyTargetUseCase } from '../profile/application/get-study-target.use-case';
 import { ListCohortStudentIdsUseCase } from '../profile/application/list-cohort-student-ids.use-case';
 import { ProfileFacade } from '../profile/application/profile.facade';
 import { RequireLinkedChildUseCase } from '../profile/application/require-linked-child.use-case';
+import { UpdateStudyTargetUseCase } from '../profile/application/update-study-target.use-case';
 import { UpdateMyProfileUseCase } from '../profile/application/update-my-profile.use-case';
 import { PROFILE_REPOSITORY } from '../profile/infrastructure/persistence/profile.repository';
 import {
@@ -45,11 +47,17 @@ import {
 } from '../profile/testing/in-memory-profile.repository';
 import { AnalyticsFacade } from './application/analytics.facade';
 import { AssembleProgressUseCase } from './application/assemble-progress.use-case';
+import { GetDashboardPrefsUseCase } from './application/get-dashboard-prefs.use-case';
+import { GetDesktopUseCase } from './application/get-desktop.use-case';
 import { GetParentDashboardUseCase } from './application/get-parent-dashboard.use-case';
 import { GetStudentDashboardUseCase } from './application/get-student-dashboard.use-case';
 import { GetWeeklyReportPdfUseCase } from './application/get-weekly-report-pdf.use-case';
+import { UpdateDashboardPrefsUseCase } from './application/update-dashboard-prefs.use-case';
+import { WorkspaceFacade } from '../workspace/application/workspace.facade';
 import { DashboardController } from './dashboard.controller';
+import { DASHBOARD_PREFS_REPOSITORY } from './infrastructure/persistence/dashboard-prefs.repository';
 import { ReportsController } from './reports.controller';
+import { InMemoryDashboardPrefsRepository } from './testing/in-memory-dashboard-prefs.repository';
 
 class TestAuthGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
@@ -156,6 +164,8 @@ describe('Analytics HTTP', () => {
         GetStudentSnapshotUseCase,
         ListCohortStudentIdsUseCase,
         RequireLinkedChildUseCase,
+        GetStudyTargetUseCase,
+        UpdateStudyTargetUseCase,
         ProfileFacade,
         { provide: BillingFacade, useValue: new FakeBillingFacade() },
         ListConversationsUseCase,
@@ -171,6 +181,38 @@ describe('Analytics HTTP', () => {
         GetStudentDashboardUseCase,
         GetParentDashboardUseCase,
         GetWeeklyReportPdfUseCase,
+        GetDashboardPrefsUseCase,
+        GetDesktopUseCase,
+        {
+          provide: WorkspaceFacade,
+          useValue: {
+            getStudyOverview: () =>
+              Promise.resolve({
+                minutesToday: 0,
+                weekMinutes: 0,
+                targetMinutes: null,
+                streakDays: 0,
+              }),
+            listTasks: () =>
+              Promise.resolve({
+                studentId: STUDENT_ID,
+                items: [],
+                summary: {
+                  overdue: 0,
+                  dueToday: 0,
+                  dueThisWeek: 0,
+                  open: 0,
+                  completedThisWeek: 0,
+                  estimatedMinutesToday: 0,
+                },
+              }),
+          },
+        },
+        UpdateDashboardPrefsUseCase,
+        {
+          provide: DASHBOARD_PREFS_REPOSITORY,
+          useValue: new InMemoryDashboardPrefsRepository(),
+        },
         AnalyticsFacade,
       ],
     })
@@ -256,4 +298,125 @@ describe('Analytics HTTP', () => {
     expect(response.headers['content-type']).toContain('application/pdf');
     expect(response.rawPayload.subarray(0, 4).toString()).toBe('%PDF');
   }, 15_000);
+
+  it('requires auth for dashboard preferences', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/dashboard/prefs',
+    });
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('returns normalized defaults for dashboard preferences', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/dashboard/prefs',
+      headers: { authorization: STUDENT_HEADER },
+    });
+    expect(response.statusCode).toBe(200);
+    const body = JSON.parse(response.payload) as {
+      version: number;
+      widgets: { id: string; visible: boolean; order: number }[];
+    };
+    expect(body.version).toBe(1);
+    expect(body.widgets).toHaveLength(11);
+    expect(body.widgets[0]).toEqual({
+      id: 'greeting',
+      visible: true,
+      order: 0,
+    });
+  });
+
+  it('round-trips dashboard preferences for the student', async () => {
+    const put = await app.inject({
+      method: 'PUT',
+      url: '/dashboard/prefs',
+      headers: { authorization: STUDENT_HEADER },
+      payload: {
+        widgets: [
+          { id: 'messagesUnread', visible: true, order: 0 },
+          { id: 'greeting', visible: false, order: 1 },
+        ],
+      },
+    });
+    expect(put.statusCode).toBe(200);
+
+    const get = await app.inject({
+      method: 'GET',
+      url: '/dashboard/prefs',
+      headers: { authorization: STUDENT_HEADER },
+    });
+    const body = JSON.parse(get.payload) as {
+      widgets: { id: string; visible: boolean; order: number }[];
+    };
+    expect(body.widgets[0]).toEqual({
+      id: 'messagesUnread',
+      visible: true,
+      order: 0,
+    });
+    expect(body.widgets[1]).toEqual({
+      id: 'greeting',
+      visible: false,
+      order: 1,
+    });
+    expect(body.widgets).toHaveLength(11);
+  });
+
+  it('rejects unknown widget ids with VALIDATION', async () => {
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/dashboard/prefs',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { widgets: [{ id: 'unknown', visible: true, order: 0 }] },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(JSON.parse(response.payload)).toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('returns the desktop aggregate with normalized prefs and availability', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/dashboard/desktop',
+      headers: { authorization: STUDENT_HEADER },
+    });
+    expect(response.statusCode).toBe(200);
+    const body = JSON.parse(response.payload) as {
+      student: { id: string };
+      prefs: { widgets: { id: string }[] };
+      widgets: { studyToday: { minutes: number } | null };
+      availability: Record<string, string>;
+    };
+    expect(body.student.id).toBe(STUDENT_ID);
+    expect(body.prefs.widgets).toHaveLength(11);
+    expect(body.widgets.studyToday).toEqual({
+      minutes: 0,
+      targetMinutes: null,
+      weekMinutes: 0,
+    });
+    expect(body.availability.greeting).toBe('ok');
+    expect(body.availability.activePlan).toBe('unavailable');
+  });
+
+  it('requires auth and forbids parents for the desktop aggregate', async () => {
+    const anonymous = await app.inject({
+      method: 'GET',
+      url: '/dashboard/desktop',
+    });
+    expect(anonymous.statusCode).toBe(401);
+    const parent = await app.inject({
+      method: 'GET',
+      url: '/dashboard/desktop',
+      headers: { authorization: PARENT_HEADER },
+    });
+    expect(parent.statusCode).toBe(403);
+  });
+
+  it('forbids parents from dashboard preferences', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/dashboard/prefs',
+      headers: { authorization: PARENT_HEADER },
+    });
+    expect(response.statusCode).toBe(403);
+  });
 });

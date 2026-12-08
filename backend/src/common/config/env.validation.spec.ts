@@ -86,3 +86,61 @@ describe('validateEnv billing (production)', () => {
     expect(env.PAYMENT_PROVIDER).toBe('fake');
   });
 });
+
+describe('validateEnv feature flags', () => {
+  it('applies safe defaults when the flags are absent', () => {
+    const env = validateEnv(baseEnv());
+    expect(env.RAG_ENABLED).toBe(true);
+    expect(env.EMBEDDING_API_KEY).toBe('');
+    expect(env.EMBEDDING_BASE_URL).toBe('https://api.openai.com/v1');
+    expect(env.EMBEDDING_MODEL).toBe('text-embedding-3-small');
+    expect(env.EMBEDDING_DIMENSIONS).toBe(1536);
+    expect(env.RAG_TOP_K).toBe(5);
+    expect(env.RAG_MIN_SCORE).toBe(0.2);
+    expect(env.AGENT_MAX_STEPS).toBe(4);
+    expect(env.AGENT_TIMEOUT_MS).toBe(30_000);
+    expect(env.EXAM_ESSAY_LLM_GRADING).toBe(false);
+    expect(env.MESSAGING_DEMO_AUTOREPLY).toBe(false);
+    expect(env.RANK_ESTIMATION_ENABLED).toBe(true);
+  });
+
+  it('parses string booleans and numeric overrides', () => {
+    const env = validateEnv(
+      baseEnv({
+        RAG_ENABLED: 'false',
+        EXAM_ESSAY_LLM_GRADING: '1',
+        MESSAGING_DEMO_AUTOREPLY: 'true',
+        RANK_ESTIMATION_ENABLED: '0',
+        RAG_TOP_K: '8',
+        RAG_MIN_SCORE: '0.5',
+        AGENT_MAX_STEPS: '6',
+        AGENT_TIMEOUT_MS: '5000',
+        EMBEDDING_DIMENSIONS: '768',
+      }),
+    );
+    expect(env.RAG_ENABLED).toBe(false);
+    expect(env.EXAM_ESSAY_LLM_GRADING).toBe(true);
+    expect(env.MESSAGING_DEMO_AUTOREPLY).toBe(true);
+    expect(env.RANK_ESTIMATION_ENABLED).toBe(false);
+    expect(env.RAG_TOP_K).toBe(8);
+    expect(env.RAG_MIN_SCORE).toBe(0.5);
+    expect(env.AGENT_MAX_STEPS).toBe(6);
+    expect(env.AGENT_TIMEOUT_MS).toBe(5000);
+    expect(env.EMBEDDING_DIMENSIONS).toBe(768);
+  });
+
+  it.each([
+    ['RAG_ENABLED', 'yes'],
+    ['RAG_TOP_K', '0'],
+    ['RAG_TOP_K', '21'],
+    ['RAG_MIN_SCORE', '1.5'],
+    ['AGENT_MAX_STEPS', '0'],
+    ['AGENT_MAX_STEPS', '11'],
+    ['AGENT_TIMEOUT_MS', '0'],
+    ['EMBEDDING_DIMENSIONS', 'abc'],
+  ])('rejects invalid %s=%s', (key, value) => {
+    expect(() => validateEnv(baseEnv({ [key]: value }))).toThrow(
+      /Invalid environment configuration/,
+    );
+  });
+});

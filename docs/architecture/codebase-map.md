@@ -11,18 +11,18 @@ Evidence-backed module index. Commands, gates, and conventions live in the root 
 | `common/http` | throttler/rate limits, multipart | `rate-limit.spec.ts`, `register-multipart.ts` | `rate-limit.spec.ts` |
 | `common/logging` | Pino, error reporting, redaction | `error-report.ts` | `pino-transport.spec.ts`, `error-report.spec.ts` |
 | `modules/identity` | register/login/refresh/logout, password reset, email verify | `application/`, `dto/`, `infrastructure/` | `testing/` + `*.spec.ts` |
-| `modules/profile` | user profile, student onboarding, invite codes, parent-child link | `application/`, `dto/` | `testing/` + `*.spec.ts` |
+| `modules/profile` | user profile, student onboarding, invite codes, parent-child link, weekly study target | `application/`, `dto/` | `testing/` + `*.spec.ts` |
 | `modules/media` | uploads, MinIO signed URLs | `application/`, `infrastructure/` | `testing/` + `*.spec.ts` |
 | `modules/billing` | Zarinpal checkout/callback/webhook, fake gateway (non-prod only), plans | `application/`, `domain/`, `dto/` | `testing/` + `*.spec.ts` |
 | `modules/ai-tutor` | conversations, Socratic FA tutoring, quotas, OCR states | `application/`, `domain/subjects.ts`, `infrastructure/` | `testing/` + `*.spec.ts` |
-| `modules/analytics` | dashboards, weekly PDF + Persian font asset | `application/`, `assets/NotoNaskhArabic-Regular.ttf` | `testing/` + `*.spec.ts` |
-| `modules/workspace` | study plans, tasks support | `application/`, `dto/` | `testing/` + `*.spec.ts` |
+| `modules/analytics` | dashboards, widget prefs, `/dashboard/desktop` aggregate, weekly PDF + Persian font asset | `application/`, `domain/desktop.ts`, `assets/NotoNaskhArabic-Regular.ttf` | `testing/` + `*.spec.ts` |
+| `modules/workspace` | tasks, study sessions/stats (`/study/*`), `StudyController`, `getStudyOverview` facade | `application/`, `domain/study-*.ts`, `dto/` | `testing/` + `*.spec.ts` |
 | `modules/exam` | exams, question bank, grading | `application/`, `domain/`, `dto/` | `testing/` + `*.spec.ts` |
 | `modules/health` | `GET /health`, `/ready` (unprefixed) | module dir | — |
 | `modules/mail` | console (dev) / SMTP (prod) mail driver | `domain/`, `infrastructure/` | `testing/` |
 | `prisma/` | schema, migrations, question-bank seed | `schema.prisma`, `migrations/`, `run-seed-questions.cjs` | — |
 
-Unit specs: 44 `*.spec.ts` under `backend/src` (rootDir `src`). E2E: single suite `backend/test/app.e2e-spec.ts` (needs live Postgres).
+Unit specs: 53 `*.spec.ts` under `backend/src` (rootDir `src`). E2E: single suite `backend/test/app.e2e-spec.ts` (needs live Postgres).
 
 ## Sync hazards (single-subtask updates, never two parallel edits)
 
@@ -31,8 +31,9 @@ Unit specs: 44 `*.spec.ts` under `backend/src` (rootDir `src`). E2E: single suit
 
 ## Frontend — `frontend/src/` (Next.js 16, RTL Persian UI)
 
-- `app/`: routes — `login`, `register`, `forgot-password`, `reset-password`, `verify-email`, `home`, `chat/[conversationId]`, `exams`, `question-bank`, `tasks`, `billing/result`, `profile`, `terms`, `privacy`.
-- `lib/`: `api/client.ts` (single 401 retry + cross-tab refresh lock), `auth`, `billing`, `chat`, `curriculum`, `dashboard`, `exams`, `tasks`, `calendar`, `legal`.
+- `app/`: routes — `login`, `register`, `forgot-password`, `reset-password`, `verify-email`, `home`, `study`, `chat/[conversationId]`, `exams`, `question-bank`, `tasks`, `billing/result`, `profile`, `terms`, `privacy`.
+- `lib/`: `api/client.ts` (single 401 retry + cross-tab refresh lock), `auth`, `billing`, `chat`, `curriculum`, `dashboard`, `desktop`, `study`, `exams`, `tasks`, `calendar`, `legal`.
+- `components/desktop/`: prefs-ordered widget home (`StudentDesktop`, `WidgetGrid`, `WidgetShell`, `CustomizeDrawer`); `components/study/`: timer, session form/stats/list workspace; `stores/study-timer-store.ts` persists timer timestamps.
 - `stores/` (Zustand), `components/`, `contexts/`.
 
 ## Gateway — `nginx/default.conf`

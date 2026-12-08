@@ -5,6 +5,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  BarChart3,
+  BookOpen,
+  CalendarDays,
   ChevronsLeft,
   ChevronsRight,
   ClipboardList,
@@ -15,7 +18,10 @@ import {
   LogOut,
   Menu,
   MessageCircle,
+  MessageSquare,
+  MoreHorizontal,
   Sparkles,
+  Timer,
   UserRound,
   X,
   type LucideIcon,
@@ -28,13 +34,8 @@ import { isStaffRole, type UserRole } from "@/lib/auth/types";
 type AppShellProps = {
   children: ReactNode;
   variant?: "dashboard" | "workspace";
-};
-
-type NavItem = {
-  href: string;
-  label: string;
-  shortLabel?: string;
-  icon: LucideIcon;
+  /** Unread messenger count; the badge is hidden while zero. */
+  messagesUnread?: number;
 };
 
 const titles: Record<string, string> = {
@@ -43,14 +44,33 @@ const titles: Record<string, string> = {
   "/billing": "اشتراک",
   "/billing/result": "نتیجه پرداخت",
   "/chat": "معلم هوشمند",
+  "/chat/history": "تاریخچه گفتگو",
   "/tasks": "تسک‌ها",
+  "/study": "مطالعه",
+  "/planner": "برنامه‌ریزی",
+  "/messages": "پیام‌ها",
+  "/reports": "کارنامه",
   "/exams": "آزمون‌ساز",
   "/exams/new": "ساخت آزمون",
+  "/exams/analysis": "تحلیل آزمون",
   "/question-bank": "بانک سوال",
   "/question-bank/new": "سوال جدید",
+  "/admin/knowledge": "دانشنامه",
 };
 
-function navItemsFor(role: UserRole | undefined, profileComplete: boolean): NavItem[] {
+type NavItem = {
+  href: string;
+  label: string;
+  shortLabel?: string;
+  icon: LucideIcon;
+  badge?: number;
+};
+
+function navItemsFor(
+  role: UserRole | undefined,
+  profileComplete: boolean,
+  messagesUnread = 0,
+): NavItem[] {
   if (!profileComplete) {
     return [{ href: "/profile", label: "پروفایل", icon: UserRound }];
   }
@@ -64,18 +84,35 @@ function navItemsFor(role: UserRole | undefined, profileComplete: boolean): NavI
     ];
   }
   if (isStaffRole(role)) {
-    return [
+    const staffItems: NavItem[] = [
       { href: "/home", label: "خانه", icon: LayoutDashboard },
       { href: "/exams", label: "آزمون‌ساز", shortLabel: "آزمون", icon: ClipboardList },
+      { href: "/exams/analysis", label: "تحلیل آزمون", shortLabel: "تحلیل", icon: BarChart3 },
       { href: "/question-bank", label: "بانک سوال", shortLabel: "بانک", icon: Library },
-      { href: "/profile", label: "پروفایل", icon: UserRound },
     ];
+    if (role === "platform_admin") {
+      staffItems.push({
+        href: "/admin/knowledge",
+        label: "دانشنامه",
+        icon: BookOpen,
+      });
+    }
+    staffItems.push({ href: "/profile", label: "پروفایل", icon: UserRound });
+    return staffItems;
   }
   return [
     { href: "/home", label: "خانه", icon: LayoutDashboard },
     { href: "/chat", label: "معلم هوشمند", shortLabel: "معلم", icon: MessageCircle },
-    { href: "/tasks", label: "تسک‌ها", shortLabel: "تسک", icon: ListTodo },
-    { href: "/exams", label: "آزمون‌ساز", shortLabel: "آزمون", icon: ClipboardList },
+    { href: "/planner", label: "برنامه‌ریزی", shortLabel: "برنامه", icon: CalendarDays },
+    { href: "/study", label: "مطالعه", icon: Timer },
+    { href: "/exams", label: "آزمون‌ها", shortLabel: "آزمون", icon: ClipboardList },
+    {
+      href: "/messages",
+      label: "پیام‌ها",
+      icon: MessageSquare,
+      badge: messagesUnread,
+    },
+    { href: "/reports", label: "کارنامه", icon: BarChart3 },
     { href: "/billing", label: "اشتراک", icon: CreditCard },
     { href: "/profile", label: "پروفایل", icon: UserRound },
   ];
@@ -88,9 +125,9 @@ function isActivePath(href: string, pathname: string) {
 
 function pageTitle(pathname: string) {
   if (titles[pathname]) return titles[pathname];
-  const match = Object.keys(titles).find(
-    (key) => key !== "/home" && pathname.startsWith(key),
-  );
+  const match = Object.keys(titles)
+    .filter((key) => key !== "/home" && pathname.startsWith(key))
+    .sort((a, b) => b.length - a.length)[0];
   return match ? titles[match] : "Novis";
 }
 
@@ -109,27 +146,48 @@ function formatFaDate() {
   }).format(new Date());
 }
 
-export function AppShell({ children, variant = "dashboard" }: AppShellProps) {
+export function AppShell({
+  children,
+  variant = "dashboard",
+  messagesUnread = 0,
+}: AppShellProps) {
   const { user, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const reduce = useReducedMotion();
   const [collapsed, setCollapsed] = useState(variant === "workspace");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const items = useMemo(
-    () => navItemsFor(user?.role, Boolean(user?.profile.completed)),
-    [user?.role, user?.profile.completed],
+    () =>
+      navItemsFor(
+        user?.role,
+        Boolean(user?.profile.completed),
+        messagesUnread,
+      ),
+    [user?.role, user?.profile.completed, messagesUnread],
   );
 
+  const mobilePrimary = items.length > 5 ? items.slice(0, 5) : items;
+  const mobileMore = items.length > 5 ? items.slice(5) : [];
+  const hasMore = mobileMore.length > 0;
+  const activeHref = useMemo(() => {
+    return items
+      .filter((item) => isActivePath(item.href, pathname))
+      .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  }, [items, pathname]);
+
   useEffect(() => {
-    if (!mobileOpen) return;
+    if (!mobileOpen && !moreOpen) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setMobileOpen(false);
+      if (event.key !== "Escape") return;
+      setMobileOpen(false);
+      setMoreOpen(false);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mobileOpen]);
+  }, [mobileOpen, moreOpen]);
 
   function toggleCollapsed() {
     setCollapsed((prev) => !prev);
@@ -226,7 +284,7 @@ export function AppShell({ children, variant = "dashboard" }: AppShellProps) {
         <nav className="flex-1 overflow-y-auto px-2.5 py-4" aria-label="بخش‌های اصلی">
           <ul className="space-y-1">
             {items.map((item) => {
-              const active = isActivePath(item.href, pathname);
+              const active = item.href === activeHref;
               const Icon = item.icon;
               return (
                 <li key={item.href}>
@@ -351,37 +409,146 @@ export function AppShell({ children, variant = "dashboard" }: AppShellProps) {
         </main>
 
         {variant === "dashboard" ? (
-          <nav
-            className="fixed inset-x-0 bottom-0 z-30 border-t border-border/70 bg-surface/90 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl lg:hidden"
-            aria-label="ناوبری سریع"
-          >
-            <ul className="mx-auto flex max-w-lg items-stretch justify-around">
-              {items.map((item) => {
-                const active = isActivePath(item.href, pathname);
-                const Icon = item.icon;
-                return (
-                  <li key={`tab-${item.href}`} className="flex-1">
-                    <Link
-                      href={item.href}
-                      aria-current={active ? "page" : undefined}
-                      className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold transition ${
-                        active ? "text-primary-deep" : "text-muted-fg"
+          <>
+            <nav
+              className="fixed inset-x-0 bottom-0 z-30 border-t border-border/70 bg-surface/90 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl lg:hidden"
+              aria-label="ناوبری سریع"
+            >
+              <ul className="mx-auto flex max-w-lg items-stretch justify-around">
+                {mobilePrimary.map((item) => {
+                  const active = item.href === activeHref;
+                  const Icon = item.icon;
+                  return (
+                    <li key={`tab-${item.href}`} className="flex-1">
+                      <Link
+                        href={item.href}
+                        aria-current={active ? "page" : undefined}
+                        className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold transition ${
+                          active ? "text-primary-deep" : "text-muted-fg"
+                        }`}
+                      >
+                        <span
+                          className={`flex h-8 w-8 items-center justify-center rounded-xl ${
+                            active ? "bg-soft text-primary-deep" : ""
+                          }`}
+                        >
+                          <Icon className="h-4 w-4" aria-hidden />
+                        </span>
+                        {item.shortLabel ?? item.label}
+                      </Link>
+                    </li>
+                  );
+                })}
+                {hasMore ? (
+                  <li className="flex-1">
+                    <button
+                      type="button"
+                      onClick={() => setMoreOpen(true)}
+                      aria-expanded={moreOpen}
+                      aria-controls="mobile-more-sheet"
+                      className={`flex min-h-12 w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold transition ${
+                        moreOpen ? "text-primary-deep" : "text-muted-fg"
                       }`}
                     >
                       <span
-                        className={`flex h-8 w-8 items-center justify-center rounded-xl ${
-                          active ? "bg-soft text-primary-deep" : ""
+                        className={`relative flex h-8 w-8 items-center justify-center rounded-xl ${
+                          moreOpen ? "bg-soft text-primary-deep" : ""
                         }`}
                       >
-                        <Icon className="h-4 w-4" aria-hidden />
+                        <MoreHorizontal className="h-4 w-4" aria-hidden />
+                        {mobileMore.some((item) => (item.badge ?? 0) > 0) ? (
+                          <span
+                            className="absolute -end-0.5 -top-0.5 h-2 w-2 rounded-full bg-accent"
+                            aria-hidden
+                          />
+                        ) : null}
                       </span>
-                      {item.shortLabel ?? item.label}
-                    </Link>
+                      بیشتر
+                    </button>
                   </li>
-                );
-              })}
-            </ul>
-          </nav>
+                ) : null}
+              </ul>
+            </nav>
+
+            <AnimatePresence>
+              {moreOpen && hasMore ? (
+                <>
+                  <motion.button
+                    type="button"
+                    aria-label="بستن منوی بیشتر"
+                    className="fixed inset-0 z-40 bg-night/40 backdrop-blur-[3px] lg:hidden"
+                    initial={reduce ? false : { opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                    onClick={() => setMoreOpen(false)}
+                  />
+                  <motion.div
+                    id="mobile-more-sheet"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="گزینه‌های بیشتر"
+                    className="fixed inset-x-0 bottom-0 z-50 lg:hidden"
+                    initial={reduce ? false : { y: "100%" }}
+                    animate={{ y: 0 }}
+                    exit={reduce ? undefined : { y: "100%" }}
+                    transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <div className="mx-auto max-w-lg rounded-t-3xl border border-border/70 bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-lift)]">
+                      <div className="mb-3 flex items-center justify-between">
+                        <p className="text-sm font-extrabold">بیشتر</p>
+                        <button
+                          type="button"
+                          onClick={() => setMoreOpen(false)}
+                          className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl text-muted-fg transition hover:bg-soft/60 hover:text-foreground"
+                          aria-label="بستن"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <ul className="grid max-h-[60dvh] grid-cols-2 gap-2 overflow-y-auto">
+                        {mobileMore.map((item) => {
+                          const Icon = item.icon;
+                          return (
+                            <li key={`more-${item.href}`}>
+                              <Link
+                                href={item.href}
+                                onClick={() => setMoreOpen(false)}
+                                className="flex min-h-11 items-center gap-2 rounded-2xl border border-border/70 bg-soft/20 px-3 py-2 text-sm font-bold transition hover:bg-soft/50"
+                              >
+                                <Icon
+                                  className="h-4 w-4 shrink-0 text-primary-deep"
+                                  aria-hidden
+                                />
+                                <span className="min-w-0 flex-1 truncate">
+                                  {item.label}
+                                </span>
+                                {(item.badge ?? 0) > 0 ? (
+                                  <span className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-extrabold text-on-primary">
+                                    {item.badge}
+                                  </span>
+                                ) : null}
+                              </Link>
+                            </li>
+                          );
+                        })}
+                        <li>
+                          <button
+                            type="button"
+                            onClick={() => void handleLogout()}
+                            className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-2xl border border-border/70 bg-soft/20 px-3 py-2 text-sm font-bold text-muted-fg transition hover:bg-soft/50 hover:text-foreground"
+                          >
+                            <LogOut className="h-4 w-4 shrink-0" aria-hidden />
+                            خروج
+                          </button>
+                        </li>
+                      </ul>
+                    </div>
+                  </motion.div>
+                </>
+              ) : null}
+            </AnimatePresence>
+          </>
         ) : null}
       </div>
     </div>

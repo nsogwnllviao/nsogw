@@ -1,4 +1,5 @@
-export type AnalyticsErrorCode = 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND';
+export type AnalyticsErrorCode =
+  'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'VALIDATION';
 
 export class AnalyticsDomainError extends Error {
   constructor(

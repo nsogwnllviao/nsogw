@@ -62,3 +62,8 @@ export function weekdayIndexUtcDate(dayKey: string): number {
 export function isIranianWeekend(dayKey: string): boolean {
   return weekdayIndexUtcDate(dayKey) === 6;
 }
+
+/** Tehran has had a fixed +03:30 offset (no DST) since 2022. */
+export function tehranDayStart(dayKey: string): Date {
+  return new Date(`${dayKey}T00:00:00+03:30`);
+}

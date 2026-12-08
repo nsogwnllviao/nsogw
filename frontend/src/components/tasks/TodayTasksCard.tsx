@@ -2,33 +2,55 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, ListTodo } from "lucide-react";
+import { Check, ListTodo, RefreshCw } from "lucide-react";
 import { listTasks, updateTask } from "@/lib/api/tasks";
 import { getSubjectLabel } from "@/lib/curriculum";
 import type { SubjectId } from "@/lib/auth/types";
+import type { TaskSummaryView } from "@/lib/desktop/types";
 import {
   KIND_LABELS,
   PRIORITY_LABELS,
   TaskError,
   formatFaShortDay,
   formatMinutes,
-  type Task,
+  type TaskKind,
+  type TaskPriority,
 } from "@/lib/tasks/types";
 import { toFaDigits } from "@/lib/calendar/jalali";
 import { DashboardPanel, PanelHeader } from "@/components/dashboard/ui";
 
+type TodayTask = TaskSummaryView;
+
+export type TodayTasksData = {
+  items: TaskSummaryView[];
+  overdue: number;
+  estimatedMinutesToday: number;
+};
+
+type TodayTasksCardProps = {
+  studentId?: string;
+  delay?: number;
+  className?: string;
+  /** Supplied by the desktop aggregate: skips the card's own fetch. */
+  data?: TodayTasksData;
+  error?: string | null;
+  onRetry?: () => void;
+};
+
 export function TodayTasksCard({
   studentId,
   delay = 0.08,
-}: {
-  studentId?: string;
-  delay?: number;
-}) {
-  const [tasks, setTasks] = useState<Task[]>([]);
+  className = "",
+  data,
+  error: externalError = null,
+  onRetry,
+}: TodayTasksCardProps) {
+  const [tasks, setTasks] = useState<TodayTask[]>([]);
   const [overdue, setOverdue] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (data) return;
     let cancelled = false;
     (async () => {
       try {
@@ -43,16 +65,19 @@ export function TodayTasksCard({
         setError(null);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof TaskError ? err.message : "بارگذاری تسک‌ها ناموفق بود.");
+          setError(
+            err instanceof TaskError ? err.message : "بارگذاری تسکها ناموفق بود.",
+          );
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [studentId]);
+  }, [studentId, data]);
 
-  async function toggle(task: Task) {
+  async function toggle(task: TodayTask) {
+    if (data) return;
     try {
       const next = await updateTask(task.id, {
         status: task.status === "done" ? "todo" : "done",
@@ -65,14 +90,20 @@ export function TodayTasksCard({
     }
   }
 
+  const items: TodayTask[] = data ? [...data.items] : tasks;
+  const shownError = externalError ?? error;
+
   return (
-    <DashboardPanel delay={delay} className="flex h-full flex-col">
+    <DashboardPanel
+      delay={delay}
+      className={`flex h-full flex-col ${className}`}
+    >
       <PanelHeader
         icon={ListTodo}
-        title="تسک‌های امروز"
+        title="تسکهای امروز"
         description={
-          overdue > 0
-            ? `${toFaDigits(overdue)} مورد عقب‌افتاده`
+          (data ? data.overdue : overdue) > 0
+            ? `${toFaDigits(data ? data.overdue : overdue)} مورد عقبافتاده`
             : "برنامه مطالعه و تکلیف"
         }
         action={
@@ -84,38 +115,50 @@ export function TodayTasksCard({
           </Link>
         }
       />
-      {error ? (
-        <p className="text-sm text-muted-fg">{error}</p>
-      ) : tasks.length === 0 ? (
+      {shownError ? (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-sm text-muted-fg">{shownError}</p>
+          {onRetry ? (
+            <button type="button" className="btn-secondary btn-compact" onClick={onRetry}>
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+              تلاش دوباره
+            </button>
+          ) : null}
+        </div>
+      ) : items.length === 0 ? (
         <p className="text-sm leading-6 text-muted-fg">
           تسک بازی برای امروز نیست. از میز کار برنامه جدید بسازید.
         </p>
       ) : (
         <ul className="min-h-0 flex-1 space-y-1.5">
-          {tasks.map((task) => (
+          {items.map((task) => (
             <li
               key={task.id}
               className="flex items-start gap-2 rounded-xl border border-border/70 px-2.5 py-2"
             >
-              <button
-                type="button"
-                onClick={() => void toggle(task)}
-                className={`mt-0.5 inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border ${
-                  task.status === "done"
-                    ? "border-primary bg-primary text-on-primary"
-                    : "border-border"
-                }`}
-                aria-label="تغییر وضعیت"
-              >
-                <Check className="h-3.5 w-3.5" aria-hidden />
-              </button>
+              {!data ? (
+                <button
+                  type="button"
+                  onClick={() => void toggle(task)}
+                  className={`mt-0.5 inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border ${
+                    task.status === "done"
+                      ? "border-primary bg-primary text-on-primary"
+                      : "border-border"
+                  }`}
+                  aria-label="تغییر وضعیت"
+                >
+                  <Check className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              ) : null}
               <div className="min-w-0 flex-1">
-                <p className={`text-sm font-bold leading-5 ${task.status === "done" ? "line-through text-muted-fg" : ""}`}>
+                <p
+                  className={`text-sm font-bold leading-5 ${task.status === "done" ? "line-through text-muted-fg" : ""}`}
+                >
                   {task.title}
                 </p>
                 <p className="mt-0.5 text-[11px] text-muted-fg">
-                  {getSubjectLabel(task.subject as SubjectId)} · {KIND_LABELS[task.kind]} ·{" "}
-                  {PRIORITY_LABELS[task.priority]} · {formatFaShortDay(task.dueDate)} ·{" "}
+                  {getSubjectLabel(task.subject as SubjectId)} · {KIND_LABELS[task.kind as TaskKind]} ·{" "}
+                  {PRIORITY_LABELS[task.priority as TaskPriority]} · {formatFaShortDay(task.dueDate)} ·{" "}
                   {formatMinutes(task.estimatedMinutes)}
                 </p>
               </div>

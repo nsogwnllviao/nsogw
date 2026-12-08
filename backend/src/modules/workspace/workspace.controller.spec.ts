@@ -13,9 +13,11 @@ import { AuthGuard, AUTH_USER_KEY, type AuthUser } from '../../common/auth';
 import { GetMyChildrenUseCase } from '../profile/application/get-my-children.use-case';
 import { GetMyProfileUseCase } from '../profile/application/get-my-profile.use-case';
 import { GetStudentSnapshotUseCase } from '../profile/application/get-student-snapshot.use-case';
+import { GetStudyTargetUseCase } from '../profile/application/get-study-target.use-case';
 import { ListCohortStudentIdsUseCase } from '../profile/application/list-cohort-student-ids.use-case';
 import { ProfileFacade } from '../profile/application/profile.facade';
 import { RequireLinkedChildUseCase } from '../profile/application/require-linked-child.use-case';
+import { UpdateStudyTargetUseCase } from '../profile/application/update-study-target.use-case';
 import { UpdateMyProfileUseCase } from '../profile/application/update-my-profile.use-case';
 import { PROFILE_REPOSITORY } from '../profile/infrastructure/persistence/profile.repository';
 import {
@@ -23,14 +25,21 @@ import {
   makeParentUser,
   makeStudentUser,
 } from '../profile/testing/in-memory-profile.repository';
+import { CreateStudySessionUseCase } from './application/create-study-session.use-case';
 import { CreateTaskUseCase } from './application/create-task.use-case';
+import { DeleteStudySessionUseCase } from './application/delete-study-session.use-case';
 import { DeleteTaskUseCase } from './application/delete-task.use-case';
+import { GetStudyStatsUseCase } from './application/get-study-stats.use-case';
 import { GetTaskCalendarUseCase } from './application/get-task-calendar.use-case';
 import { GetTaskUseCase } from './application/get-task.use-case';
+import { ListStudySessionsUseCase } from './application/list-study-sessions.use-case';
 import { ListTasksUseCase } from './application/list-tasks.use-case';
+import { UpdateStudySessionUseCase } from './application/update-study-session.use-case';
 import { UpdateTaskUseCase } from './application/update-task.use-case';
 import { WorkspaceFacade } from './application/workspace.facade';
+import { STUDY_SESSION_REPOSITORY } from './infrastructure/persistence/study-session.repository';
 import { TASK_REPOSITORY } from './infrastructure/persistence/task.repository';
+import { InMemoryStudySessionRepository } from './testing/in-memory-study-session.repository';
 import { InMemoryTaskRepository } from './testing/in-memory-task.repository';
 import { WorkspaceController } from './workspace.controller';
 
@@ -88,6 +97,10 @@ describe('WorkspaceController (http)', () => {
       controllers: [WorkspaceController],
       providers: [
         { provide: TASK_REPOSITORY, useClass: InMemoryTaskRepository },
+        {
+          provide: STUDY_SESSION_REPOSITORY,
+          useClass: InMemoryStudySessionRepository,
+        },
         { provide: PROFILE_REPOSITORY, useValue: profiles },
         GetMyProfileUseCase,
         UpdateMyProfileUseCase,
@@ -95,6 +108,8 @@ describe('WorkspaceController (http)', () => {
         GetStudentSnapshotUseCase,
         ListCohortStudentIdsUseCase,
         RequireLinkedChildUseCase,
+        GetStudyTargetUseCase,
+        UpdateStudyTargetUseCase,
         ProfileFacade,
         CreateTaskUseCase,
         ListTasksUseCase,
@@ -102,6 +117,11 @@ describe('WorkspaceController (http)', () => {
         UpdateTaskUseCase,
         DeleteTaskUseCase,
         GetTaskCalendarUseCase,
+        CreateStudySessionUseCase,
+        UpdateStudySessionUseCase,
+        DeleteStudySessionUseCase,
+        ListStudySessionsUseCase,
+        GetStudyStatsUseCase,
         WorkspaceFacade,
       ],
     })

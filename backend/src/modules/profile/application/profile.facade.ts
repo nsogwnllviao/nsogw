@@ -9,9 +9,11 @@ import type { StudentSnapshotRecord } from '../infrastructure/persistence/profil
 import { GetMyChildrenUseCase } from './get-my-children.use-case';
 import { GetMyProfileUseCase } from './get-my-profile.use-case';
 import { GetStudentSnapshotUseCase } from './get-student-snapshot.use-case';
+import { GetStudyTargetUseCase } from './get-study-target.use-case';
 import { ListCohortStudentIdsUseCase } from './list-cohort-student-ids.use-case';
 import { RequireLinkedChildUseCase } from './require-linked-child.use-case';
 import { UpdateMyProfileUseCase } from './update-my-profile.use-case';
+import { UpdateStudyTargetUseCase } from './update-study-target.use-case';
 
 /**
  * Public facade for other modules (Identity, Analytics, etc.).
@@ -26,6 +28,8 @@ export class ProfileFacade {
     private readonly getStudentSnapshot: GetStudentSnapshotUseCase,
     private readonly listCohortIds: ListCohortStudentIdsUseCase,
     private readonly requireLinkedChildUseCase: RequireLinkedChildUseCase,
+    private readonly getStudyTargetUseCase: GetStudyTargetUseCase,
+    private readonly updateStudyTargetUseCase: UpdateStudyTargetUseCase,
   ) {}
 
   getProfile(authUser: AuthUser): Promise<UserProfileView> {
@@ -60,5 +64,13 @@ export class ProfileFacade {
     studentId: string,
   ): Promise<ChildSummary> {
     return this.requireLinkedChildUseCase.execute(authUser, studentId);
+  }
+
+  getStudyTarget(studentId: string): Promise<number | null> {
+    return this.getStudyTargetUseCase.execute(studentId);
+  }
+
+  updateStudyTarget(authUser: AuthUser, minutes: number): Promise<number> {
+    return this.updateStudyTargetUseCase.execute(authUser, minutes);
   }
 }

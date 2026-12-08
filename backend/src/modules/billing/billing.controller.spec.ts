@@ -14,10 +14,12 @@ import { AuthGuard, AUTH_USER_KEY, type AuthUser } from '../../common/auth';
 import { GetMyChildrenUseCase } from '../profile/application/get-my-children.use-case';
 import { GetMyProfileUseCase } from '../profile/application/get-my-profile.use-case';
 import { GetStudentSnapshotUseCase } from '../profile/application/get-student-snapshot.use-case';
+import { GetStudyTargetUseCase } from '../profile/application/get-study-target.use-case';
 import { GetUserContactUseCase } from '../profile/application/get-user-contact.use-case';
 import { ListCohortStudentIdsUseCase } from '../profile/application/list-cohort-student-ids.use-case';
 import { ProfileFacade } from '../profile/application/profile.facade';
 import { RequireLinkedChildUseCase } from '../profile/application/require-linked-child.use-case';
+import { UpdateStudyTargetUseCase } from '../profile/application/update-study-target.use-case';
 import { UpdateMyProfileUseCase } from '../profile/application/update-my-profile.use-case';
 import { PROFILE_REPOSITORY } from '../profile/infrastructure/persistence/profile.repository';
 import {
@@ -129,6 +131,8 @@ describe('BillingController (http)', () => {
         GetStudentSnapshotUseCase,
         ListCohortStudentIdsUseCase,
         RequireLinkedChildUseCase,
+        GetStudyTargetUseCase,
+        UpdateStudyTargetUseCase,
         GetUserContactUseCase,
         ProfileFacade,
         ListPlansUseCase,
@@ -403,6 +407,8 @@ describe('BillingController (http)', () => {
         GetStudentSnapshotUseCase,
         ListCohortStudentIdsUseCase,
         RequireLinkedChildUseCase,
+        GetStudyTargetUseCase,
+        UpdateStudyTargetUseCase,
         GetUserContactUseCase,
         ProfileFacade,
         ListPlansUseCase,

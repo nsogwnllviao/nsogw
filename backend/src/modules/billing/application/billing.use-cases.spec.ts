@@ -3,10 +3,12 @@ import type { AuthUser } from '../../../common/auth';
 import { GetMyChildrenUseCase } from '../../profile/application/get-my-children.use-case';
 import { GetMyProfileUseCase } from '../../profile/application/get-my-profile.use-case';
 import { GetStudentSnapshotUseCase } from '../../profile/application/get-student-snapshot.use-case';
+import { GetStudyTargetUseCase } from '../../profile/application/get-study-target.use-case';
 import { GetUserContactUseCase } from '../../profile/application/get-user-contact.use-case';
 import { ListCohortStudentIdsUseCase } from '../../profile/application/list-cohort-student-ids.use-case';
 import { ProfileFacade } from '../../profile/application/profile.facade';
 import { RequireLinkedChildUseCase } from '../../profile/application/require-linked-child.use-case';
+import { UpdateStudyTargetUseCase } from '../../profile/application/update-study-target.use-case';
 import { UpdateMyProfileUseCase } from '../../profile/application/update-my-profile.use-case';
 import {
   InMemoryProfileRepository,
@@ -122,6 +124,8 @@ function buildFacade(
     new GetStudentSnapshotUseCase(profiles),
     new ListCohortStudentIdsUseCase(profiles),
     new RequireLinkedChildUseCase(profiles),
+    new GetStudyTargetUseCase(profiles),
+    new UpdateStudyTargetUseCase(profiles),
   );
   const entitlements = new GetEntitlementUseCase(repo);
   const completePayment = new CompletePaymentUseCase(

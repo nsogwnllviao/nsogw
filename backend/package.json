@@ -28,6 +28,7 @@
     "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:build:questions": "ts-node --compiler-options '{\"module\":\"commonjs\"}' prisma/build-fun-question-bank.ts",
     "prisma:seed:questions": "node prisma/run-seed-questions.cjs",
+    "prisma:seed:rank": "ts-node --compiler-options '{\"module\":\"commonjs\"}' prisma/seed-rank-benchmarks.ts",
     "prisma:studio": "prisma studio",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",

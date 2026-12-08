@@ -16,6 +16,7 @@ export class InMemoryProfileRepository implements ProfileRepository {
   private users = new Map<string, ProfileUserRecord>();
   private inviteIndex = new Map<string, string>();
   private links: StoredLink[] = [];
+  private readonly studyTargets = new Map<string, number>();
 
   seed(user: ProfileUserRecord): void {
     this.users.set(user.id, structuredClone(user));
@@ -196,6 +197,15 @@ export class InMemoryProfileRepository implements ProfileRepository {
     if (!owner) return false;
     if (excludeUserId && owner === excludeUserId) return false;
     return true;
+  }
+
+  findStudyTarget(studentId: string): Promise<number | null> {
+    return Promise.resolve(this.studyTargets.get(studentId) ?? null);
+  }
+
+  saveStudyTarget(studentId: string, minutes: number): Promise<number> {
+    this.studyTargets.set(studentId, minutes);
+    return Promise.resolve(minutes);
   }
 
   private applyUserBasics(

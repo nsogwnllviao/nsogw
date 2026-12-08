@@ -1,8 +1,10 @@
 import {
+  Body,
   Controller,
   Get,
   Param,
   ParseUUIDPipe,
+  Put,
   UseFilters,
   UseGuards,
 } from '@nestjs/common';
@@ -16,6 +18,11 @@ import { AuthGuard, CurrentUser, type AuthUser } from '../../common/auth';
 import { AnalyticsFacade } from './application/analytics.facade';
 import { AnalyticsExceptionFilter } from './analytics.exception-filter';
 import type { ProgressDashboard } from './domain/build-progress';
+import {
+  DashboardPrefsResponseDto,
+  UpdateDashboardPrefsDto,
+} from './dto/dashboard-prefs.dto';
+import { DesktopResponseDto } from './dto/desktop-response.dto';
 import {
   ParentDashboardResponseDto,
   StudentDashboardResponseDto,
@@ -46,6 +53,34 @@ export class DashboardController {
   ) {
     const dashboard = await this.analytics.getParentDashboard(user, studentId);
     return serializeParent(user.id, dashboard);
+  }
+
+  @Get('desktop')
+  @ApiOperation({
+    summary: 'One aggregate payload for the student widget home',
+    description:
+      'Each widget source is settled independently; availability marks sources that could not be loaded. Widgets from later phases are null and marked unavailable.',
+  })
+  @ApiOkResponse({ type: DesktopResponseDto })
+  desktop(@CurrentUser() user: AuthUser) {
+    return this.analytics.getDesktop(user);
+  }
+
+  @Get('prefs')
+  @ApiOperation({ summary: 'Student widget preferences for the home desktop' })
+  @ApiOkResponse({ type: DashboardPrefsResponseDto })
+  prefs(@CurrentUser() user: AuthUser) {
+    return this.analytics.getDashboardPrefs(user);
+  }
+
+  @Put('prefs')
+  @ApiOperation({ summary: 'Replace the student widget preferences' })
+  @ApiOkResponse({ type: DashboardPrefsResponseDto })
+  updatePrefs(
+    @CurrentUser() user: AuthUser,
+    @Body() body: UpdateDashboardPrefsDto,
+  ) {
+    return this.analytics.updateDashboardPrefs(user, body);
   }
 }
 

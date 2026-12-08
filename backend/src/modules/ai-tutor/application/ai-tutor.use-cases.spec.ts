@@ -1,9 +1,11 @@
 import { GetMyChildrenUseCase } from '../../profile/application/get-my-children.use-case';
 import { GetMyProfileUseCase } from '../../profile/application/get-my-profile.use-case';
 import { GetStudentSnapshotUseCase } from '../../profile/application/get-student-snapshot.use-case';
+import { GetStudyTargetUseCase } from '../../profile/application/get-study-target.use-case';
 import { ListCohortStudentIdsUseCase } from '../../profile/application/list-cohort-student-ids.use-case';
 import { ProfileFacade } from '../../profile/application/profile.facade';
 import { RequireLinkedChildUseCase } from '../../profile/application/require-linked-child.use-case';
+import { UpdateStudyTargetUseCase } from '../../profile/application/update-study-target.use-case';
 import { UpdateMyProfileUseCase } from '../../profile/application/update-my-profile.use-case';
 import {
   InMemoryProfileRepository,
@@ -105,6 +107,8 @@ describe('AI Tutor use cases', () => {
       new GetStudentSnapshotUseCase(profiles),
       new ListCohortStudentIdsUseCase(profiles),
       new RequireLinkedChildUseCase(profiles),
+      new GetStudyTargetUseCase(profiles),
+      new UpdateStudyTargetUseCase(profiles),
     );
 
     createConversation = new CreateConversationUseCase(

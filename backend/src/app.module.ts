@@ -13,6 +13,7 @@ import {
 } from './common/http/rate-limit';
 import { ThrottlerBehindProxyGuard } from './common/http/throttler-behind-proxy.guard';
 import { ThrottlerExceptionFilter } from './common/http/throttler-exception.filter';
+import { AccessDeniedExceptionFilter } from './common/http/access-denied.filter';
 import { HealthModule } from './modules/health/health.module';
 import { MailModule } from './modules/mail/mail.module';
 import { IdentityModule } from './modules/identity/identity.module';
@@ -78,6 +79,10 @@ import { ExamModule } from './modules/exam/exam.module';
     {
       provide: APP_FILTER,
       useClass: ThrottlerExceptionFilter,
+    },
+    {
+      provide: APP_FILTER,
+      useClass: AccessDeniedExceptionFilter,
     },
   ],
 })

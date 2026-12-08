@@ -69,7 +69,7 @@ describe('Novis API (e2e)', () => {
   });
 
   async function inject(
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     url: string,
     options?: { token?: string; payload?: Record<string, unknown> },
   ) {
@@ -272,6 +272,152 @@ describe('Novis API (e2e)', () => {
     });
     expect(newLogin.statusCode).toBe(200);
   });
+
+  it('logs a study session and exposes it in stats and the desktop aggregate', async () => {
+    const startedAt = new Date().toISOString();
+    const created = await inject('POST', `${API}/study/sessions`, {
+      token: accessToken,
+      payload: {
+        subject: 'math',
+        topic: 'معادله درجه دو',
+        startedAt,
+        durationMinutes: 45,
+        focusScore: 4,
+        source: 'manual',
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    const createdBody = JSON.parse(created.payload) as {
+      session: { id: string; durationMinutes: number; studentId: string };
+      overlapWarning: boolean;
+    };
+    expect(createdBody.session.durationMinutes).toBe(45);
+    expect(createdBody.overlapWarning).toBe(false);
+
+    const timer = await inject('POST', `${API}/study/sessions`, {
+      token: accessToken,
+      payload: {
+        subject: 'physics',
+        startedAt: new Date(Date.now() - 25 * 60_000).toISOString(),
+        durationMinutes: 25,
+        source: 'timer',
+      },
+    });
+    expect(timer.statusCode).toBe(201);
+    expect(
+      (JSON.parse(timer.payload) as { session: { source: string } }).session
+        .source,
+    ).toBe('timer');
+
+    const listed = await inject('GET', `${API}/study/sessions`, {
+      token: accessToken,
+    });
+    expect(listed.statusCode).toBe(200);
+    const listBody = JSON.parse(listed.payload) as {
+      items: { id: string }[];
+      totalMinutes: number;
+    };
+    expect(
+      listBody.items.some((item) => item.id === createdBody.session.id),
+    ).toBe(true);
+    expect(listBody.totalMinutes).toBeGreaterThanOrEqual(70);
+
+    const stats = await inject('GET', `${API}/study/stats?range=week`, {
+      token: accessToken,
+    });
+    expect(stats.statusCode).toBe(200);
+    const statsBody = JSON.parse(stats.payload) as {
+      totalMinutes: number;
+      todayMinutes: number;
+      daily: { date: string; minutes: number }[];
+    };
+    expect(statsBody.totalMinutes).toBeGreaterThanOrEqual(45);
+    expect(statsBody.todayMinutes).toBeGreaterThanOrEqual(45);
+    expect(statsBody.daily).toHaveLength(7);
+
+    const desktop = await inject('GET', `${API}/dashboard/desktop`, {
+      token: accessToken,
+    });
+    expect(desktop.statusCode).toBe(200);
+    const desktopBody = JSON.parse(desktop.payload) as {
+      widgets: {
+        studyToday: { minutes: number; weekMinutes: number } | null;
+      };
+      availability: { studyToday: string };
+      prefs: { widgets: unknown[] };
+    };
+    expect(desktopBody.widgets.studyToday?.minutes).toBeGreaterThanOrEqual(45);
+    expect(desktopBody.widgets.studyToday?.weekMinutes).toBeGreaterThanOrEqual(
+      45,
+    );
+    expect(desktopBody.availability.studyToday).toBe('ok');
+    expect(desktopBody.prefs.widgets).toHaveLength(11);
+
+    const patched = await inject('PATCH', `${API}/me/study-target`, {
+      token: accessToken,
+      payload: { weeklyStudyTargetMinutes: 700 },
+    });
+    expect(patched.statusCode).toBe(200);
+    expect(JSON.parse(patched.payload)).toEqual({
+      weeklyStudyTargetMinutes: 700,
+    });
+    const badTarget = await inject('PATCH', `${API}/me/study-target`, {
+      token: accessToken,
+      payload: { weeklyStudyTargetMinutes: 30 },
+    });
+    expect(badTarget.statusCode).toBe(400);
+
+    const updatedStats = await inject('GET', `${API}/study/stats?range=week`, {
+      token: accessToken,
+    });
+    expect(
+      (JSON.parse(updatedStats.payload) as { targetMinutes: number })
+        .targetMinutes,
+    ).toBe(700);
+  }, 30_000);
+
+  it('does not let another student read or change a study session', async () => {
+    const otherEmail = `e2e-other-${randomUUID()}@novis.test`;
+    const registered = await inject('POST', `${API}/auth/register`, {
+      payload: {
+        email: otherEmail,
+        password: 'ci-pass-1234',
+        fullName: 'دانشآموز دوم',
+        role: 'student',
+        acceptedTerms: true,
+        parentalConsent: true,
+      },
+    });
+    expect(registered.statusCode).toBe(201);
+    const otherToken = (JSON.parse(registered.payload) as AuthBody).accessToken;
+
+    const created = await inject('POST', `${API}/study/sessions`, {
+      token: accessToken,
+      payload: {
+        subject: 'science',
+        startedAt: new Date().toISOString(),
+        durationMinutes: 20,
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    const id = (JSON.parse(created.payload) as { session: { id: string } })
+      .session.id;
+
+    const patched = await inject('PATCH', `${API}/study/sessions/${id}`, {
+      token: otherToken,
+      payload: { durationMinutes: 90 },
+    });
+    expect(patched.statusCode).toBe(404);
+    expect(JSON.parse(patched.payload)).toMatchObject({ code: 'NOT_FOUND' });
+
+    const removed = await inject('DELETE', `${API}/study/sessions/${id}`, {
+      token: otherToken,
+    });
+    expect(removed.statusCode).toBe(404);
+
+    const anonymous = await inject('GET', `${API}/study/sessions`, {});
+    expect(anonymous.statusCode).toBe(401);
+  }, 30_000);
 
   it('refuses register and checkout without legal consent', async () => {
     const denied = await inject('POST', `${API}/auth/register`, {

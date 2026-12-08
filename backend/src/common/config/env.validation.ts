@@ -4,6 +4,10 @@ const jwtTtlSchema = z
   .string()
   .regex(/^\d+[smhd]$/i, 'Must be a duration like 15m or 7d');
 
+const booleanString = z
+  .union([z.boolean(), z.enum(['true', 'false', '1', '0'])])
+  .transform((value) => value === true || value === 'true' || value === '1');
+
 export const envSchema = z
   .object({
     NODE_ENV: z
@@ -46,6 +50,19 @@ export const envSchema = z
     LLM_BASE_URL: z.string().default('https://api.openai.com/v1'),
     LLM_MODEL: z.string().default('gpt-4o-mini'),
     LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
+
+    RAG_ENABLED: booleanString.default(true),
+    EMBEDDING_API_KEY: z.string().optional().default(''),
+    EMBEDDING_BASE_URL: z.string().default('https://api.openai.com/v1'),
+    EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
+    EMBEDDING_DIMENSIONS: z.coerce.number().int().positive().default(1536),
+    RAG_TOP_K: z.coerce.number().int().min(1).max(20).default(5),
+    RAG_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.2),
+    AGENT_MAX_STEPS: z.coerce.number().int().min(1).max(10).default(4),
+    AGENT_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+    EXAM_ESSAY_LLM_GRADING: booleanString.default(false),
+    MESSAGING_DEMO_AUTOREPLY: booleanString.default(false),
+    RANK_ESTIMATION_ENABLED: booleanString.default(true),
 
     PAYMENT_PROVIDER: z.enum(['fake', 'zarinpal']).default('fake'),
     ZARINPAL_MERCHANT_ID: z.string().optional().default(''),

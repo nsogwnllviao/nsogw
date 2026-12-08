@@ -859,7 +859,13 @@ ValidationPipe خطاهای استاندارد Nest (`statusCode`, `message[]`) 
 | GET | `/api/v1/billing/callback/zarinpal` | خیر | بازگشت درگاه |
 | POST | `/api/v1/billing/webhooks/zarinpal` | خیر | webhook |
 | GET | `/api/v1/dashboard/student` | Bearer | دانش‌آموز |
-| GET | `/api/v1/dashboard/parent/:studentId` | Bearer | ولی لینک‌شده |
+| GET | `/api/v1/dashboard/parent/:studentId` | Bearer | ولی لینک‌شده | 
+| GET | `/api/v1/dashboard/desktop` | Bearer | دانشآموز (aggregate، هر بخش جداگانه) |
+| GET/PUT | `/api/v1/dashboard/prefs` | Bearer | دانشآموز |
+| POST/GET | `/api/v1/study/sessions` | Bearer | دانشآموز (فقط جلسات خودش) |
+| PATCH/DELETE | `/api/v1/study/sessions/:id` | Bearer | دانشآموز (مالک) |
+| GET | `/api/v1/study/stats?range=week\|month` | Bearer | دانشآموز |
+| PATCH | `/api/v1/me/study-target` | Bearer | دانشآموز (۶۰–۱۰۰۸۰ دقیقه) |
 | GET | `/api/v1/reports/weekly/:studentId` | Bearer | دانش‌آموز خودش یا ولی لینک‌شده |
 
 Swagger: `http://localhost:3001/docs` با `addBearerAuth()`.

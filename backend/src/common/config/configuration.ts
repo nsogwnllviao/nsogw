@@ -1,5 +1,11 @@
 import { registerAs } from '@nestjs/config';
 
+function envBoolean(name: string, fallback: boolean): boolean {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  return raw === 'true' || raw === '1';
+}
+
 export default registerAs('app', () => ({
   nodeEnv: process.env.NODE_ENV ?? 'development',
   port: Number(process.env.PORT ?? 3001),
@@ -48,6 +54,33 @@ export default registerAs('app', () => ({
     baseUrl: process.env.LLM_BASE_URL ?? 'https://api.openai.com/v1',
     model: process.env.LLM_MODEL ?? 'gpt-4o-mini',
     timeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 60_000),
+  },
+  rag: {
+    enabled: envBoolean('RAG_ENABLED', true),
+    embeddingApiKey:
+      process.env.EMBEDDING_API_KEY || process.env.LLM_API_KEY || '',
+    embeddingBaseUrl:
+      process.env.EMBEDDING_BASE_URL ?? 'https://api.openai.com/v1',
+    embeddingModel: process.env.EMBEDDING_MODEL ?? 'text-embedding-3-small',
+    embeddingDimensions: Number(process.env.EMBEDDING_DIMENSIONS ?? 1536),
+    topK: Number(process.env.RAG_TOP_K ?? 5),
+    minScore: Number(process.env.RAG_MIN_SCORE ?? 0.2),
+  },
+  agent: {
+    maxSteps: Number(process.env.AGENT_MAX_STEPS ?? 4),
+    timeoutMs: Number(process.env.AGENT_TIMEOUT_MS ?? 30_000),
+  },
+  exam: {
+    essayLlmGrading: envBoolean('EXAM_ESSAY_LLM_GRADING', false),
+  },
+  messaging: {
+    demoAutoreply: envBoolean(
+      'MESSAGING_DEMO_AUTOREPLY',
+      process.env.NODE_ENV !== 'production',
+    ),
+  },
+  analytics: {
+    rankEstimationEnabled: envBoolean('RANK_ESTIMATION_ENABLED', true),
   },
   billing: {
     provider: process.env.PAYMENT_PROVIDER ?? 'fake',
