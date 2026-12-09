@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { Download, Play } from "lucide-react";
+import { useAuth } from "@/contexts/auth-context";
 import { downloadExamPdf, getExam } from "@/lib/api/exams";
 import { getSubjectLabel } from "@/lib/curriculum";
 import { FormError } from "@/components/auth/FormFields";
@@ -12,18 +13,28 @@ import {
   PageHero,
 } from "@/components/dashboard/ui";
 import {
+  ACCESS_LABELS,
   DIFFICULTY_LABELS,
   ExamError,
   STATUS_LABELS,
   TYPE_LABELS,
+  canManageQuestionBank,
   type Exam,
 } from "@/lib/exams/types";
 
 export function ExamDetailWorkspace({ examId }: { examId: string }) {
+  const { user } = useAuth();
   const [exam, setExam] = useState<Exam | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
+  const isStaff = canManageQuestionBank(user?.role);
+  const canTake =
+    !isStaff &&
+    user?.role === "student" &&
+    exam != null &&
+    exam.status === "ready" &&
+    (exam.access !== "owner" || exam.ownerStudentId === user.id);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,6 +90,15 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
         }
         action={
           <div className="flex flex-wrap gap-2">
+            {canTake ? (
+              <Link
+                href={`/exams/${examId}/take`}
+                className="btn-primary inline-flex min-h-11 items-center gap-2 px-4"
+              >
+                <Play className="h-4 w-4" aria-hidden />
+                شروع آزمون
+              </Link>
+            ) : null}
             <Link
               href="/exams"
               className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-bold"
@@ -108,7 +128,9 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
         <div className="mt-4 grid gap-3">
           <DashboardPanel>
             <p className="text-sm text-muted-fg">
-              {exam.questionCount} سوال · {STATUS_LABELS[exam.status]}
+              {exam.questionCount} سوال · {STATUS_LABELS[exam.status]} ·{" "}
+              {ACCESS_LABELS[exam.access]}
+              {exam.durationMinutes ? ` · ${exam.durationMinutes} دقیقه` : ""}
               {exam.difficulty
                 ? ` · ${DIFFICULTY_LABELS[exam.difficulty]}`
                 : ""}
@@ -127,12 +149,14 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
                   {link.question.choices.map((choice) => (
                     <li key={choice.key}>
                       {choice.key}) {choice.text}
-                      {link.question.correctKey === choice.key ? " ✓" : ""}
+                      {isStaff && link.question.correctKey === choice.key
+                        ? " ✓"
+                        : ""}
                     </li>
                   ))}
                 </ul>
               ) : null}
-              {link.question.essayRubric ? (
+              {isStaff && link.question.essayRubric ? (
                 <p className="mt-2 text-xs leading-6 text-muted-fg">
                   راهنمای نمره: {link.question.essayRubric}
                 </p>

@@ -148,6 +148,8 @@ export function serializeExam(exam: ExamRecord, user?: AuthUser) {
     status: exam.status,
     questionCount: exam.questionCount,
     includeAnswerKey: exam.includeAnswerKey,
+    access: exam.access,
+    durationMinutes: exam.durationMinutes,
     createdAt: exam.createdAt.toISOString(),
     updatedAt: exam.updatedAt.toISOString(),
     questions: exam.questions?.map((link) => ({

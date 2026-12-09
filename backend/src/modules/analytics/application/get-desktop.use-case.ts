@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../../common/auth';
 import { subjectLabel } from '../../ai-tutor/domain/subjects';
+import { ExamFacade } from '../../exam/application/exam.facade';
 import { ProfileFacade } from '../../profile/application/profile.facade';
 import { WorkspaceFacade } from '../../workspace/application/workspace.facade';
 import { dateToDayKey } from '../../workspace/domain/dates';
@@ -37,6 +38,7 @@ export class GetDesktopUseCase {
     private readonly workspace: WorkspaceFacade,
     private readonly assemble: AssembleProgressUseCase,
     private readonly getPrefs: GetDashboardPrefsUseCase,
+    private readonly exams: ExamFacade,
   ) {}
 
   async execute(authUser: AuthUser): Promise<DesktopResponse> {
@@ -49,6 +51,8 @@ export class GetDesktopUseCase {
       progressResult,
       overviewResult,
       tasksResult,
+      lastExamResult,
+      nextExamResult,
     ] = await Promise.allSettled([
       this.profiles.studentSnapshot(authUser.id).catch(rethrowProfileError),
       this.getPrefs.execute(authUser),
@@ -58,6 +62,8 @@ export class GetDesktopUseCase {
         from: today,
         to: today,
       }),
+      this.exams.getLastExamScore(authUser.id),
+      this.exams.getNextExamForStudent(authUser.id),
     ]);
 
     // Identity and preference ordering are required to render the page at all.
@@ -68,6 +74,8 @@ export class GetDesktopUseCase {
     const progress = valueOf(progressResult);
     const overview = valueOf(overviewResult);
     const tasks = valueOf(tasksResult);
+    const lastExamScore = valueOf(lastExamResult);
+    const nextExam = valueOf(nextExamResult);
 
     const availability: Record<string, WidgetAvailability> = {
       ...unavailableWidgets(),
@@ -81,6 +89,8 @@ export class GetDesktopUseCase {
     mark('tutorQuickAsk', progress != null);
     mark('studyToday', overview != null);
     mark('todayTasks', tasks != null);
+    mark('lastExamScore', lastExamResult.status === 'fulfilled');
+    mark('nextExam', nextExamResult.status === 'fulfilled');
 
     const weakTopics: TopicMasteryView[] = progress
       ? progress.weakTopics.map((topic) => ({
@@ -162,8 +172,8 @@ export class GetDesktopUseCase {
           : null,
         activePlan: null,
         weakTopics,
-        nextExam: null,
-        lastExamScore: null,
+        nextExam,
+        lastExamScore,
         rankEstimate: null,
         weeklyTrend: progress
           ? progress.weeklyTrend.map((week) => ({

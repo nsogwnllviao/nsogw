@@ -106,7 +106,15 @@ describe('Analytics use cases', () => {
       new UploadAttachmentUseCase(conversations, media),
       media,
     );
-    assemble = new AssembleProgressUseCase(tutor, profileFacade);
+    assemble = new AssembleProgressUseCase(tutor, profileFacade, {
+      getStudentExamSignals: () =>
+        Promise.resolve({
+          attempts: 0,
+          averagePercent: null,
+          lastScore: null,
+          topicAccuracy: [],
+        }),
+    } as never);
     getStudent = new GetStudentDashboardUseCase(assemble);
     getParent = new GetParentDashboardUseCase(assemble, profileFacade);
     getPdf = new GetWeeklyReportPdfUseCase(assemble, profileFacade);

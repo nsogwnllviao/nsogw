@@ -65,6 +65,8 @@ export class CreateExamUseCase {
       difficulty: valid.difficulty,
       status: 'ready',
       includeAnswerKey: valid.includeAnswerKey,
+      access: valid.access,
+      durationMinutes: valid.durationMinutes,
       questions: valid.questionIds.map((questionId, index) => ({
         id: randomUUID(),
         questionId,

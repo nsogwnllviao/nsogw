@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AiTutorFacade } from '../../ai-tutor/application/ai-tutor.facade';
 import type { QuestionEventRecord } from '../../ai-tutor/infrastructure/persistence/conversation.repository';
+import { ExamFacade } from '../../exam/application/exam.facade';
 import { ProfileFacade } from '../../profile/application/profile.facade';
 import { ProfileDomainError } from '../../profile/domain/profile.errors';
 import { AnalyticsDomainError } from '../domain/analytics.errors';
@@ -15,6 +16,7 @@ export class AssembleProgressUseCase {
   constructor(
     private readonly tutor: AiTutorFacade,
     private readonly profiles: ProfileFacade,
+    private readonly exams: ExamFacade,
   ) {}
 
   async execute(
@@ -54,6 +56,11 @@ export class AssembleProgressUseCase {
       peerEventsByStudent.set(event.studentId, list);
     }
 
+    // Exam signals are additive; an exam-module failure keeps chat progress.
+    const examPerformance = await this.exams
+      .getStudentExamSignals(studentId, since)
+      .catch(() => undefined);
+
     return buildProgressDashboard({
       studentId,
       fullName: snapshot.fullName,
@@ -65,6 +72,7 @@ export class AssembleProgressUseCase {
       peerEventsByStudent,
       cohortSize: cohortIds.length,
       now,
+      examPerformance,
     });
   }
 }

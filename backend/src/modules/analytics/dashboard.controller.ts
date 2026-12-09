@@ -99,6 +99,7 @@ function serializeShared(dashboard: ProgressDashboard) {
     strongTopics: dashboard.strongTopics,
     studyPlan: dashboard.studyPlan,
     recentActivity: dashboard.recentActivity,
+    examPerformance: dashboard.examPerformance,
     generatedAt: dashboard.generatedAt,
   };
 }

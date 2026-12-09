@@ -16,6 +16,41 @@ export const TITLE_MAX = 160;
 export const TOPIC_MAX = 120;
 export const EXAM_QUESTIONS_MIN = 1;
 export const EXAM_QUESTIONS_MAX = 50;
+export const EXAM_DURATION_MIN = 5;
+export const EXAM_DURATION_MAX = 300;
+
+export const EXAM_ACCESSES = ['owner', 'cohort', 'public'] as const;
+export type ExamAccess = (typeof EXAM_ACCESSES)[number];
+
+export function isExamAccess(value: string): value is ExamAccess {
+  return (EXAM_ACCESSES as readonly string[]).includes(value);
+}
+
+/** Null/undefined means untimed. Persisted as an integer number of minutes. */
+export function normalizeExamDuration(
+  value: number | null | undefined,
+): number | null {
+  if (value == null) return null;
+  if (
+    !Number.isInteger(value) ||
+    value < EXAM_DURATION_MIN ||
+    value > EXAM_DURATION_MAX
+  ) {
+    throw new ExamDomainError(
+      'VALIDATION',
+      `مدت آزمون باید بین ${EXAM_DURATION_MIN} تا ${EXAM_DURATION_MAX} دقیقه باشد.`,
+    );
+  }
+  return value;
+}
+
+function normalizeAccess(value: string | undefined): ExamAccess {
+  if (value == null) return 'owner';
+  if (!isExamAccess(value)) {
+    throw new ExamDomainError('VALIDATION', 'سطح دسترسی آزمون معتبر نیست.');
+  }
+  return value;
+}
 
 export type ExamQuestionLink = {
   id: string;
@@ -37,6 +72,8 @@ export type ExamRecord = {
   status: ExamStatus;
   questionCount: number;
   includeAnswerKey: boolean;
+  access: ExamAccess;
+  durationMinutes: number | null;
   createdAt: Date;
   updatedAt: Date;
   questions?: ExamQuestionLink[];
@@ -50,6 +87,8 @@ export type CreateExamInput = {
   difficulty?: QuestionDifficulty | null;
   questionIds: string[];
   includeAnswerKey?: boolean;
+  access?: ExamAccess;
+  durationMinutes?: number | null;
   studentId?: string;
 };
 
@@ -62,6 +101,8 @@ export type GenerateExamInput = {
   types?: QuestionType[];
   count: number;
   includeAnswerKey?: boolean;
+  access?: ExamAccess;
+  durationMinutes?: number | null;
   studentId?: string;
 };
 
@@ -95,6 +136,8 @@ export function validateCreateExam(input: CreateExamInput): {
   difficulty: QuestionDifficulty | null;
   questionIds: string[];
   includeAnswerKey: boolean;
+  access: ExamAccess;
+  durationMinutes: number | null;
 } {
   const title = normalizeTitle(input.title);
   if (title.length < 2 || title.length > TITLE_MAX) {
@@ -145,6 +188,8 @@ export function validateCreateExam(input: CreateExamInput): {
     difficulty,
     questionIds,
     includeAnswerKey: Boolean(input.includeAnswerKey),
+    access: normalizeAccess(input.access),
+    durationMinutes: normalizeExamDuration(input.durationMinutes),
   };
 }
 
@@ -157,6 +202,8 @@ export function validateGenerateExam(input: GenerateExamInput): {
   types: QuestionType[] | undefined;
   count: number;
   includeAnswerKey: boolean;
+  access: ExamAccess;
+  durationMinutes: number | null;
 } {
   const title = normalizeTitle(input.title);
   if (title.length < 2 || title.length > TITLE_MAX) {
@@ -222,6 +269,8 @@ export function validateGenerateExam(input: GenerateExamInput): {
     types,
     count: input.count,
     includeAnswerKey: Boolean(input.includeAnswerKey),
+    access: normalizeAccess(input.access),
+    durationMinutes: normalizeExamDuration(input.durationMinutes),
   };
 }
 

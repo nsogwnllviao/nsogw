@@ -128,6 +128,12 @@ export class ExamResponseDto {
   @ApiProperty()
   includeAnswerKey!: boolean;
 
+  @ApiProperty({ enum: ['owner', 'cohort', 'public'] })
+  access!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  durationMinutes!: number | null;
+
   @ApiProperty()
   createdAt!: string;
 

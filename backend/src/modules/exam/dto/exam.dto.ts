@@ -18,6 +18,9 @@ import {
   ValidateNested,
 } from 'class-validator';
 import {
+  EXAM_ACCESSES,
+  EXAM_DURATION_MAX,
+  EXAM_DURATION_MIN,
   EXAM_QUESTIONS_MAX,
   EXAM_QUESTIONS_MIN,
   EXAM_STATUSES,
@@ -161,6 +164,23 @@ export class CreateExamDto {
   @IsBoolean()
   includeAnswerKey?: boolean;
 
+  @ApiPropertyOptional({ enum: EXAM_ACCESSES, default: 'owner' })
+  @IsOptional()
+  @IsIn([...EXAM_ACCESSES])
+  access?: (typeof EXAM_ACCESSES)[number];
+
+  @ApiPropertyOptional({
+    nullable: true,
+    minimum: EXAM_DURATION_MIN,
+    maximum: EXAM_DURATION_MAX,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(EXAM_DURATION_MIN)
+  @Max(EXAM_DURATION_MAX)
+  durationMinutes?: number | null;
+
   @ApiPropertyOptional({
     description: 'Required when a parent creates an exam for a linked child',
   })
@@ -221,6 +241,23 @@ export class GenerateExamDto {
   @IsOptional()
   @IsBoolean()
   includeAnswerKey?: boolean;
+
+  @ApiPropertyOptional({ enum: EXAM_ACCESSES, default: 'owner' })
+  @IsOptional()
+  @IsIn([...EXAM_ACCESSES])
+  access?: (typeof EXAM_ACCESSES)[number];
+
+  @ApiPropertyOptional({
+    nullable: true,
+    minimum: EXAM_DURATION_MIN,
+    maximum: EXAM_DURATION_MAX,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(EXAM_DURATION_MIN)
+  @Max(EXAM_DURATION_MAX)
+  durationMinutes?: number | null;
 
   @ApiPropertyOptional()
   @IsOptional()

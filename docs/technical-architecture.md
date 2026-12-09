@@ -34,6 +34,7 @@ Novis امروز یک **مونولیت ماژولار (Modular Monolith)** اس�
 - پلن B2C ماهانه/سالانه با checkout زرین‌پال (یا درگاه جعلی در توسعه)
 - داشبورد پیشرفت دانش‌آموز و ولی (امتیاز از سیگنال گفتگو، نه آزمون جدا)
 - گزارش هفتگی PDF با فونت فارسی
+- آزمون عملی: تلاش، ذخیره خودکار پاسخ، نمرهدهی خودکار (غیرتشریحی)، نتیجه و تحلیل معلم/دانشآموز (فاز ۲)
 
 ---
 
@@ -867,6 +868,15 @@ ValidationPipe خطاهای استاندارد Nest (`statusCode`, `message[]`) 
 | GET | `/api/v1/study/stats?range=week\|month` | Bearer | دانشآموز |
 | PATCH | `/api/v1/me/study-target` | Bearer | دانشآموز (۶۰–۱۰۰۸۰ دقیقه) |
 | GET | `/api/v1/reports/weekly/:studentId` | Bearer | دانش‌آموز خودش یا ولی لینک‌شده |
+
+| GET | `/api/v1/exams/available` | Bearer | دانشآموز (آزمونهای آماده قابل شرکت، بدون کلید) |
+| POST | `/api/v1/exams/:id/attempts` | Bearer | دانشآموز (تلاش ناتمام یا تلاش جدید ۲۰۱) |
+| GET/PATCH | `/api/v1/exams/attempts/:attemptId` | Bearer | صاحب تلاش / ولی لینکشده (PATCH فقط دانشآموز، ۶۰/دقیقه) |
+| POST | `/api/v1/exams/attempts/:attemptId/submit` | Bearer | دانشآموز (idempotent) |
+| GET | `/api/v1/exams/attempts/:attemptId/result` | Bearer | صاحب تلاش / ولی لینکشده (پس از ارسال) |
+| GET | `/api/v1/exams/:id/attempts` | Bearer | سازنده آزمون / کادر |
+| GET | `/api/v1/exams/:id/analysis` | Bearer | سازنده آزمون |
+| GET | `/api/v1/exams/analytics?studentId&from&to` | Bearer | دانشآموز / ولی لینکشده |
 
 Swagger: `http://localhost:3001/docs` با `addBearerAuth()`.
 

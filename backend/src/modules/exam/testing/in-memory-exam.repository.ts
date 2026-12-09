@@ -173,6 +173,8 @@ export class InMemoryExamRepository implements ExamRepository {
       status: input.status,
       questionCount: questions.length,
       includeAnswerKey: input.includeAnswerKey,
+      access: input.access,
+      durationMinutes: input.durationMinutes,
       createdAt: now,
       updatedAt: now,
       questions,
@@ -195,6 +197,29 @@ export class InMemoryExamRepository implements ExamRepository {
           exam.ownerStudentId === query.ownerStudentId,
       )
       .filter((exam) => !query.status || exam.status === query.status)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .map((exam) => {
+        const clone = structuredClone(exam);
+        delete clone.questions;
+        return clone;
+      });
+  }
+
+  async listAvailableForStudent(
+    studentId: string,
+    grade: number | null,
+  ): Promise<ExamRecord[]> {
+    return [...this.exams.values()]
+      .filter(
+        (exam) =>
+          exam.status === 'ready' &&
+          exam.questionCount > 0 &&
+          (exam.access === 'public' ||
+            exam.ownerStudentId === studentId ||
+            (exam.access === 'cohort' &&
+              grade != null &&
+              exam.grade === grade)),
+      )
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .map((exam) => {
         const clone = structuredClone(exam);

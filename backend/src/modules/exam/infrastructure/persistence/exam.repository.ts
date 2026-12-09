@@ -1,4 +1,4 @@
-import type { ExamRecord, ExamStatus } from '../../domain/exam';
+import type { ExamAccess, ExamRecord, ExamStatus } from '../../domain/exam';
 import type { QuestionDifficulty } from '../../domain/question';
 
 export const EXAM_REPOSITORY = Symbol('EXAM_REPOSITORY');
@@ -14,6 +14,8 @@ export type CreateExamRecordInput = {
   difficulty: QuestionDifficulty | null;
   status: ExamStatus;
   includeAnswerKey: boolean;
+  access: ExamAccess;
+  durationMinutes: number | null;
   questions: Array<{
     id: string;
     questionId: string;
@@ -38,6 +40,10 @@ export interface ExamRepository {
   create(input: CreateExamRecordInput): Promise<ExamRecord>;
   findById(id: string): Promise<ExamRecord | null>;
   list(query: ListExamsQuery): Promise<ExamRecord[]>;
+  listAvailableForStudent(
+    studentId: string,
+    grade: number | null,
+  ): Promise<ExamRecord[]>;
   update(id: string, input: UpdateExamRecordInput): Promise<ExamRecord>;
   delete(id: string): Promise<void>;
 }

@@ -1,5 +1,10 @@
 export type ExamErrorCode =
-  'VALIDATION' | 'NOT_FOUND' | 'FORBIDDEN' | 'EXAM_QUOTA';
+  | 'VALIDATION'
+  | 'NOT_FOUND'
+  | 'FORBIDDEN'
+  | 'EXAM_QUOTA'
+  | 'CONFLICT'
+  | 'ATTEMPT_SUBMITTED';
 
 export class ExamDomainError extends Error {
   constructor(

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthGuard } from '../../common/auth';
 import { AiTutorModule } from '../ai-tutor/ai-tutor.module';
+import { ExamModule } from '../exam/exam.module';
 import { ProfileModule } from '../profile/profile.module';
 import { WorkspaceModule } from '../workspace/workspace.module';
 import { AnalyticsFacade } from './application/analytics.facade';
@@ -17,7 +18,7 @@ import { PrismaDashboardPrefsRepository } from './infrastructure/persistence/pri
 import { ReportsController } from './reports.controller';
 
 @Module({
-  imports: [ProfileModule, AiTutorModule, WorkspaceModule],
+  imports: [ProfileModule, AiTutorModule, WorkspaceModule, ExamModule],
   controllers: [DashboardController, ReportsController],
   providers: [
     AuthGuard,

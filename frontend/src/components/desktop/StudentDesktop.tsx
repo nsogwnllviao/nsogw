@@ -29,11 +29,9 @@ import { CustomizeDrawer } from "./CustomizeDrawer";
 import { WidgetGrid } from "./WidgetGrid";
 import { WidgetShell, type WidgetStatus } from "./WidgetShell";
 
-/** Sections owned by phases 2/4/5/6: never rendered until their data exists. */
+/** Sections owned by phases 4/5/6: never rendered until their data exists. */
 const FUTURE_WIDGETS = new Set<WidgetId>([
   "activePlan",
-  "nextExam",
-  "lastExamScore",
   "rankEstimate",
   "messagesUnread",
 ]);
@@ -63,6 +61,10 @@ function statusOf(data: DesktopResponse, id: WidgetId): WidgetStatus {
       return data.widgets.weakTopics.length ? "ok" : "empty";
     case "weeklyTrend":
       return data.widgets.weeklyTrend.length ? "ok" : "empty";
+    case "nextExam":
+      return data.widgets.nextExam ? "ok" : "empty";
+    case "lastExamScore":
+      return data.widgets.lastExamScore ? "ok" : "empty";
     default:
       return "ok";
   }
@@ -345,6 +347,38 @@ function renderWidget(
         undefined,
         data.widgets.weeklyTrend.length === 0,
       );
+    case "nextExam": {
+      const value = data.widgets.nextExam;
+      return shell(
+        <div>
+          <p className="text-base font-extrabold">{value?.title ?? "آزمون بعدی"}</p>
+          <p className="mt-1 text-xs text-muted-fg">
+            {value
+              ? `${getSubjectLabel(value.subject as SubjectId)} · آماده برای شرکت`
+              : "آزمون آماده\u200cای وجود ندارد."}
+          </p>
+        </div>,
+        value ? `/exams/${value.examId}` : "/exams",
+        !value,
+      );
+    }
+    case "lastExamScore": {
+      const value = data.widgets.lastExamScore;
+      return shell(
+        <div>
+          <p className="font-display text-3xl font-extrabold text-primary-deep">
+            {value ? toFaDigits(String(value.score)) : "—"}
+          </p>
+          <p className="mt-1 text-xs text-muted-fg">
+            {value
+              ? `${value.examTitle} · از ${toFaDigits(String(value.maxScore))} نمره`
+              : "هنوز آزمونی ارسال نکرده\u200cاید."}
+          </p>
+        </div>,
+        value ? `/exams/attempts/${value.attemptId}/result` : "/exams",
+        !value,
+      );
+    }
     case "tutorQuickAsk":
       return shell(
         <ul className="space-y-1.5">

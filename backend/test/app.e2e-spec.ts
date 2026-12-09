@@ -457,6 +457,190 @@ describe('Novis API (e2e)', () => {
       code: 'TERMS_NOT_ACCEPTED',
     });
   });
+
+  it('runs a public exam from start to analysis without leaking the key early', async () => {
+    const teacherEmail = `e2e-teacher-${randomUUID()}@novis.test`;
+    const teacherRegister = await inject('POST', `${API}/auth/register`, {
+      payload: {
+        email: teacherEmail,
+        password: 'ci-pass-1234',
+        fullName: 'معلم آزمون',
+        role: 'teacher',
+        acceptedTerms: true,
+      },
+    });
+    expect(teacherRegister.statusCode).toBe(201);
+    const teacherToken = (JSON.parse(teacherRegister.payload) as AuthBody)
+      .accessToken;
+
+    const questionIds: string[] = [];
+    for (const key of ['a', 'b']) {
+      const created = await inject('POST', `${API}/question-bank`, {
+        token: teacherToken,
+        payload: {
+          type: 'multiple_choice',
+          difficulty: 'medium',
+          grade: 9,
+          subject: 'math',
+          topic: 'معادله',
+          stem: `سوال آزمون شماره ${key}`,
+          choices: [
+            { key: 'a', text: 'الف' },
+            { key: 'b', text: 'ب' },
+          ],
+          correctKey: key,
+        },
+      });
+      expect(created.statusCode).toBe(201);
+      questionIds.push((JSON.parse(created.payload) as { id: string }).id);
+    }
+
+    const createdExam = await inject('POST', `${API}/exams`, {
+      token: teacherToken,
+      payload: {
+        title: 'آزمونک آزمایشی',
+        grade: 9,
+        subject: 'math',
+        access: 'public',
+        durationMinutes: 30,
+        questionIds,
+      },
+    });
+    expect(createdExam.statusCode).toBe(201);
+    const examId = (JSON.parse(createdExam.payload) as { id: string }).id;
+
+    const available = await inject('GET', `${API}/exams/available`, {
+      token: accessToken,
+    });
+    expect(available.statusCode).toBe(200);
+    const availableBody = JSON.parse(available.payload) as {
+      items: Array<{ id: string }>;
+    };
+    expect(availableBody.items.some((item) => item.id === examId)).toBe(true);
+    expect(available.payload).not.toContain('correctKey');
+
+    const started = await inject('POST', `${API}/exams/${examId}/attempts`, {
+      token: accessToken,
+    });
+    expect([200, 201]).toContain(started.statusCode);
+    const attempt = JSON.parse(started.payload) as {
+      id: string;
+      questions: Array<Record<string, unknown>>;
+    };
+    expect(attempt.questions).toHaveLength(2);
+    expect(started.payload).not.toContain('correctKey');
+    expect(started.payload).not.toContain('essayRubric');
+
+    const earlyResult = await inject(
+      'GET',
+      `${API}/exams/attempts/${attempt.id}/result`,
+      { token: accessToken },
+    );
+    expect(earlyResult.statusCode).toBe(409);
+    expect(JSON.parse(earlyResult.payload)).toMatchObject({
+      code: 'ATTEMPT_SUBMITTED',
+    });
+
+    const readAttempt = await inject(
+      'GET',
+      `${API}/exams/attempts/${attempt.id}`,
+      { token: accessToken },
+    );
+    expect(readAttempt.statusCode).toBe(200);
+    expect(readAttempt.payload).not.toContain('correctKey');
+
+    const secondEmail = `e2e-other-${randomUUID()}@novis.test`;
+    const secondRegister = await inject('POST', `${API}/auth/register`, {
+      payload: {
+        email: secondEmail,
+        password: 'ci-pass-1234',
+        fullName: 'دانش آموز دوم',
+        role: 'student',
+        acceptedTerms: true,
+        parentalConsent: true,
+      },
+    });
+    expect(secondRegister.statusCode).toBe(201);
+    const otherToken = (JSON.parse(secondRegister.payload) as AuthBody)
+      .accessToken;
+    const denied = await inject('GET', `${API}/exams/attempts/${attempt.id}`, {
+      token: otherToken,
+    });
+    expect([403, 404]).toContain(denied.statusCode);
+    const deniedSave = await inject(
+      'PATCH',
+      `${API}/exams/attempts/${attempt.id}`,
+      {
+        token: otherToken,
+        payload: {
+          answers: [
+            { examQuestionId: attempt.questions[0].id, selectedKey: 'a' },
+          ],
+        },
+      },
+    );
+    expect([403, 404]).toContain(deniedSave.statusCode);
+
+    const saved = await inject('PATCH', `${API}/exams/attempts/${attempt.id}`, {
+      token: accessToken,
+      payload: {
+        answers: [
+          { examQuestionId: attempt.questions[0].id, selectedKey: 'a' },
+          { examQuestionId: attempt.questions[1].id, selectedKey: 'b' },
+        ],
+      },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(JSON.parse(saved.payload)).toHaveProperty('answersSavedAt');
+
+    const submitted = await inject(
+      'POST',
+      `${API}/exams/attempts/${attempt.id}/submit`,
+      { token: accessToken },
+    );
+    expect(submitted.statusCode).toBe(200);
+    const result = JSON.parse(submitted.payload) as {
+      attemptId: string;
+      score: number;
+      maxScore: number;
+      correctCount: number;
+      questions: Array<{ correctKey: string }>;
+    };
+    expect(result).toMatchObject({
+      attemptId: attempt.id,
+      score: 2,
+      maxScore: 2,
+      correctCount: 2,
+    });
+    expect(result.questions[0].correctKey).toBeTruthy();
+
+    const again = await inject(
+      'POST',
+      `${API}/exams/attempts/${attempt.id}/submit`,
+      { token: accessToken },
+    );
+    expect(again.statusCode).toBe(200);
+    expect(JSON.parse(again.payload)).toEqual(result);
+
+    const analysis = await inject('GET', `${API}/exams/${examId}/analysis`, {
+      token: teacherToken,
+    });
+    expect(analysis.statusCode).toBe(200);
+    expect(JSON.parse(analysis.payload)).toMatchObject({
+      exam: { attemptCount: 1 },
+    });
+    const participants = await inject(
+      'GET',
+      `${API}/exams/${examId}/attempts`,
+      {
+        token: teacherToken,
+      },
+    );
+    expect(participants.statusCode).toBe(200);
+    expect((JSON.parse(participants.payload) as { total: number }).total).toBe(
+      1,
+    );
+  }, 60_000);
 });
 
 function tokenFromMail(mailer: InMemoryMailer, path: string): string {

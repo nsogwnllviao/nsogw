@@ -17,12 +17,12 @@ Evidence-backed module index. Commands, gates, and conventions live in the root 
 | `modules/ai-tutor` | conversations, Socratic FA tutoring, quotas, OCR states | `application/`, `domain/subjects.ts`, `infrastructure/` | `testing/` + `*.spec.ts` |
 | `modules/analytics` | dashboards, widget prefs, `/dashboard/desktop` aggregate, weekly PDF + Persian font asset | `application/`, `domain/desktop.ts`, `assets/NotoNaskhArabic-Regular.ttf` | `testing/` + `*.spec.ts` |
 | `modules/workspace` | tasks, study sessions/stats (`/study/*`), `StudyController`, `getStudyOverview` facade | `application/`, `domain/study-*.ts`, `dto/` | `testing/` + `*.spec.ts` |
-| `modules/exam` | exams, question bank, grading | `application/`, `domain/`, `dto/` | `testing/` + `*.spec.ts` |
+| `modules/exam` | exams, question bank, attempts/autosave/auto-grading, exam analytics + student exam signals | `application/*attempt*`, `domain/{attempt,scoring,exam-access,analytics}.ts`, `exam-attempts.controller.ts`, `dto/exam-attempt*.ts` | `testing/` + `*.spec.ts` |
 | `modules/health` | `GET /health`, `/ready` (unprefixed) | module dir | — |
 | `modules/mail` | console (dev) / SMTP (prod) mail driver | `domain/`, `infrastructure/` | `testing/` |
 | `prisma/` | schema, migrations, question-bank seed | `schema.prisma`, `migrations/`, `run-seed-questions.cjs` | — |
 
-Unit specs: 53 `*.spec.ts` under `backend/src` (rootDir `src`). E2E: single suite `backend/test/app.e2e-spec.ts` (needs live Postgres).
+Unit specs: 58 `*.spec.ts` under `backend/src` (rootDir `src`). E2E: single suite `backend/test/app.e2e-spec.ts` (needs live Postgres).
 
 ## Sync hazards (single-subtask updates, never two parallel edits)
 
@@ -31,9 +31,10 @@ Unit specs: 53 `*.spec.ts` under `backend/src` (rootDir `src`). E2E: single suit
 
 ## Frontend — `frontend/src/` (Next.js 16, RTL Persian UI)
 
-- `app/`: routes — `login`, `register`, `forgot-password`, `reset-password`, `verify-email`, `home`, `study`, `chat/[conversationId]`, `exams`, `question-bank`, `tasks`, `billing/result`, `profile`, `terms`, `privacy`.
+- `app/`: routes — `login`, `register`, `forgot-password`, `reset-password`, `verify-email`, `home`, `study`, `chat/[conversationId]`, `exams`, `exams/[id]/take`, `exams/attempts/[attemptId]/result`, `exams/analysis`, `question-bank`, `tasks`, `billing/result`, `profile`, `terms`, `privacy`.
 - `lib/`: `api/client.ts` (single 401 retry + cross-tab refresh lock), `auth`, `billing`, `chat`, `curriculum`, `dashboard`, `desktop`, `study`, `exams`, `tasks`, `calendar`, `legal`.
 - `components/desktop/`: prefs-ordered widget home (`StudentDesktop`, `WidgetGrid`, `WidgetShell`, `CustomizeDrawer`); `components/study/`: timer, session form/stats/list workspace; `stores/study-timer-store.ts` persists timer timestamps.
+- `components/exams/`: builder/detail list plus `ExamTabs`, `ExamTakeWorkspace` (timer, debounced autosave, no key before submit), `ExamResultWorkspace`, `ExamAnalyticsWorkspace`.
 - `stores/` (Zustand), `components/`, `contexts/`.
 
 ## Gateway — `nginx/default.conf`

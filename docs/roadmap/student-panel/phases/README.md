@@ -6,7 +6,7 @@ One file per phase. Each is a standalone implementation checklist suitable for a
 |---|---|---|
 | 0 | `phase-0-foundations.md` | done |
 | 1 | `phase-1-study-desktop.md` | done |
-| 2 | `phase-2-exams-analytics.md` | planned |
+| 2 | `phase-2-exams-analytics.md` | done |
 | 3 | `phase-3-rag-agent.md` | planned |
 | 4 | `phase-4-planner.md` | planned |
 | 5 | `phase-5-messaging.md` | planned |

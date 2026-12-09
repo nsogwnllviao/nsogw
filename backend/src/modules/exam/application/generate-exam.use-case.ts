@@ -71,6 +71,8 @@ export class GenerateExamUseCase {
       difficulty: valid.difficulty,
       status: 'ready',
       includeAnswerKey: valid.includeAnswerKey,
+      access: valid.access,
+      durationMinutes: valid.durationMinutes,
       questions: picked.map((question, index) => ({
         id: randomUUID(),
         questionId: question.id,

@@ -88,6 +88,21 @@ export type CheckInQuestionView = {
   relatedSubject?: string;
 };
 
+/**
+ * Additive phase-2 signal. Existing chat-derived score fields keep their
+ * meaning; clients that only use chat data are unaffected.
+ */
+export type ExamPerformanceSignal = {
+  attempts: number;
+  averagePercent: number | null;
+  lastScore: number | null;
+  topicAccuracy: Array<{
+    topic: string;
+    correctRate: number;
+    answered: number;
+  }>;
+};
+
 export type ProgressDashboard = {
   studentId: string;
   grade: number | null;
@@ -107,6 +122,7 @@ export type ProgressDashboard = {
   alerts: ParentAlertView[];
   weeklyReport: WeeklyReportView;
   checkInQuestions: CheckInQuestionView[];
+  examPerformance: ExamPerformanceSignal;
   generatedAt: string;
 };
 
@@ -121,6 +137,7 @@ export type BuildProgressInput = {
   peerEventsByStudent: Map<string, QuestionEventRecord[]>;
   cohortSize: number;
   now?: Date;
+  examPerformance?: ExamPerformanceSignal;
 };
 
 function pickSubjects(subjects: string[]): string[] {
@@ -488,6 +505,12 @@ export function buildProgressDashboard(
     ),
     weeklyReport,
     checkInQuestions: hasActivity ? buildCheckIns(weakTopics) : [],
+    examPerformance: input.examPerformance ?? {
+      attempts: 0,
+      averagePercent: null,
+      lastScore: null,
+      topicAccuracy: [],
+    },
     generatedAt: now.toISOString(),
   };
 }

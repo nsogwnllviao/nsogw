@@ -2,10 +2,17 @@ import { api, getApiErrorCode, getApiErrorMessage } from "@/lib/api/client";
 import { readSession } from "@/lib/auth/storage";
 import {
   ExamError,
+  type AttemptAnswerDraft,
   type CreateExamInput,
   type CreateQuestionInput,
   type Exam,
+  type ExamAnalysisView,
+  type ExamAttemptList,
+  type ExamAttemptView,
   type ExamQuota,
+  type ExamResultView,
+  type StudentExamAnalytics,
+  type TakerExam,
   type GenerateExamInput,
   type QuestionBankList,
   type QuestionBankItem,
@@ -190,5 +197,130 @@ export async function downloadExamPdf(id: string): Promise<Blob> {
     return data;
   } catch (error) {
     throw toExamError(error, "دانلود PDF ناموفق بود.");
+  }
+}
+
+export async function listAvailableExams(): Promise<TakerExam[]> {
+  requireSession();
+  try {
+    const { data } = await api.get<{ items: TakerExam[] }>("/exams/available");
+    return data.items;
+  } catch (error) {
+    throw toExamError(error, "بارگذاری آزمون‌های قابل شرکت ناموفق بود.");
+  }
+}
+
+export async function startExamAttempt(examId: string): Promise<ExamAttemptView> {
+  requireSession();
+  try {
+    const { data } = await api.post<ExamAttemptView>(
+      `/exams/${examId}/attempts`,
+    );
+    return data;
+  } catch (error) {
+    throw toExamError(error, "شروع آزمون ناموفق بود.");
+  }
+}
+
+export async function getExamAttempt(
+  attemptId: string,
+): Promise<ExamAttemptView> {
+  requireSession();
+  try {
+    const { data } = await api.get<ExamAttemptView>(
+      `/exams/attempts/${attemptId}`,
+    );
+    return data;
+  } catch (error) {
+    throw toExamError(error, "بارگذاری تلاش آزمون ناموفق بود.");
+  }
+}
+
+export async function saveExamAnswers(
+  attemptId: string,
+  answers: AttemptAnswerDraft[],
+): Promise<{ answersSavedAt: string }> {
+  requireSession();
+  try {
+    const { data } = await api.patch<{ answersSavedAt: string }>(
+      `/exams/attempts/${attemptId}`,
+      { answers },
+    );
+    return data;
+  } catch (error) {
+    throw toExamError(error, "ذخیره پاسخ‌ها ناموفق بود.");
+  }
+}
+
+export async function submitExamAttempt(
+  attemptId: string,
+): Promise<ExamResultView> {
+  requireSession();
+  try {
+    const { data } = await api.post<ExamResultView>(
+      `/exams/attempts/${attemptId}/submit`,
+    );
+    return data;
+  } catch (error) {
+    throw toExamError(error, "ارسال آزمون ناموفق بود.");
+  }
+}
+
+export async function getExamAttemptResult(
+  attemptId: string,
+): Promise<ExamResultView> {
+  requireSession();
+  try {
+    const { data } = await api.get<ExamResultView>(
+      `/exams/attempts/${attemptId}/result`,
+    );
+    return data;
+  } catch (error) {
+    throw toExamError(error, "بارگذاری نتیجه آزمون ناموفق بود.");
+  }
+}
+
+export async function listExamAttempts(
+  examId: string,
+  page = 1,
+  pageSize = 20,
+): Promise<ExamAttemptList> {
+  requireSession();
+  try {
+    const { data } = await api.get<ExamAttemptList>(
+      `/exams/${examId}/attempts`,
+      { params: { page, pageSize } },
+    );
+    return data;
+  } catch (error) {
+    throw toExamError(error, "بارگذاری شرکت\u200cکنندگان ناموفق بود.");
+  }
+}
+
+export async function getExamAnalysis(examId: string): Promise<ExamAnalysisView> {
+  requireSession();
+  try {
+    const { data } = await api.get<ExamAnalysisView>(
+      `/exams/${examId}/analysis`,
+    );
+    return data;
+  } catch (error) {
+    throw toExamError(error, "بارگذاری تحلیل آزمون ناموفق بود.");
+  }
+}
+
+export async function getStudentExamAnalytics(query: {
+  studentId?: string;
+  from?: string;
+  to?: string;
+} = {}): Promise<StudentExamAnalytics> {
+  requireSession();
+  try {
+    const { data } = await api.get<StudentExamAnalytics>("/exams/analytics", {
+      params: query,
+    });
+    return data;
+  } catch (error) {
+    throw toExamError(error, "بارگذاری تحلیل عملکرد ناموفق بود.");
   }
 }

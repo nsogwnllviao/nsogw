@@ -12,6 +12,8 @@ const STATUS_BY_CODE: Record<ExamErrorCode, number> = {
   NOT_FOUND: HttpStatus.NOT_FOUND,
   FORBIDDEN: HttpStatus.FORBIDDEN,
   EXAM_QUOTA: HttpStatus.TOO_MANY_REQUESTS,
+  CONFLICT: HttpStatus.CONFLICT,
+  ATTEMPT_SUBMITTED: HttpStatus.CONFLICT,
 };
 
 @Catch(ExamDomainError)

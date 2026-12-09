@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../generated/prisma-client/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import type {
+  ExamAccess,
   ExamQuestionLink,
   ExamRecord,
   ExamStatus,
@@ -62,6 +63,8 @@ type ExamRow = {
   status: ExamStatus;
   questionCount: number;
   includeAnswerKey: boolean;
+  access: ExamAccess;
+  durationMinutes: number | null;
   createdAt: Date;
   updatedAt: Date;
   questions?: ExamQuestionRow[];
@@ -85,6 +88,8 @@ export class PrismaExamRepository implements ExamRepository {
         status: input.status,
         questionCount: input.questions.length,
         includeAnswerKey: input.includeAnswerKey,
+        access: input.access,
+        durationMinutes: input.durationMinutes,
         questions: {
           create: input.questions.map((item) => ({
             id: item.id,
@@ -129,6 +134,25 @@ export class PrismaExamRepository implements ExamRepository {
     return rows.map((row) => this.map(row));
   }
 
+  async listAvailableForStudent(
+    studentId: string,
+    grade: number | null,
+  ): Promise<ExamRecord[]> {
+    const rows = await this.prisma.exam.findMany({
+      where: {
+        status: 'ready',
+        questionCount: { gt: 0 },
+        OR: [
+          { access: 'public' },
+          { ownerStudentId: studentId },
+          ...(grade != null ? [{ access: 'cohort' as const, grade }] : []),
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map((row) => this.map(row as unknown as ExamRow));
+  }
+
   async update(id: string, input: UpdateExamRecordInput): Promise<ExamRecord> {
     const row = await this.prisma.exam.update({
       where: { id },
@@ -164,6 +188,8 @@ export class PrismaExamRepository implements ExamRepository {
       status: row.status,
       questionCount: row.questionCount,
       includeAnswerKey: row.includeAnswerKey,
+      access: row.access,
+      durationMinutes: row.durationMinutes,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       questions: row.questions?.map((item) => this.mapLink(item)),

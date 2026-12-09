@@ -124,6 +124,8 @@ function isActivePath(href: string, pathname: string) {
 }
 
 function pageTitle(pathname: string) {
+  if (/^\/exams\/[^/]+\/take$/.test(pathname)) return "شرکت در آزمون";
+  if (/^\/exams\/attempts\/[^/]+\/result$/.test(pathname)) return "نتیجه آزمون";
   if (titles[pathname]) return titles[pathname];
   const match = Object.keys(titles)
     .filter((key) => key !== "/home" && pathname.startsWith(key))

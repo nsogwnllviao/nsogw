@@ -26,6 +26,7 @@ import { FakeLlmProvider } from '../ai-tutor/testing/fake-llm.provider';
 import { FakeOcrProvider } from '../ai-tutor/testing/fake-ocr.provider';
 import { BillingFacade } from '../billing/application/billing.facade';
 import { FakeBillingFacade } from '../billing/testing/fake-billing.facade';
+import { ExamFacade } from '../exam/application/exam.facade';
 import { InMemoryConversationRepository } from '../ai-tutor/testing/in-memory-conversation.repository';
 import { MediaFacade } from '../media/application/media.facade';
 import { OBJECT_STORAGE } from '../media/infrastructure/object-storage';
@@ -177,6 +178,20 @@ describe('Analytics HTTP', () => {
         DeleteConversationUseCase,
         UploadAttachmentUseCase,
         AiTutorFacade,
+        {
+          provide: ExamFacade,
+          useValue: {
+            getStudentExamSignals: () =>
+              Promise.resolve({
+                attempts: 0,
+                averagePercent: null,
+                lastScore: null,
+                topicAccuracy: [],
+              }),
+            getLastExamScore: () => Promise.resolve(null),
+            getNextExamForStudent: () => Promise.resolve(null),
+          },
+        },
         AssembleProgressUseCase,
         GetStudentDashboardUseCase,
         GetParentDashboardUseCase,

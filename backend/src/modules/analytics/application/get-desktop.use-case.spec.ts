@@ -77,6 +77,19 @@ function makeUseCase(
     overview?: () => Promise<typeof OVERVIEW>;
     tasks?: () => Promise<typeof TASKS>;
     progress?: () => Promise<ProgressDashboard>;
+    lastExam?: () => Promise<{
+      attemptId: string;
+      examTitle: string;
+      score: number;
+      maxScore: number;
+      at: string;
+    } | null>;
+    nextExam?: () => Promise<{
+      examId: string;
+      title: string;
+      subject: string;
+      startsAt: null;
+    } | null>;
   } = {},
 ) {
   const profiles = {
@@ -92,13 +105,37 @@ function makeUseCase(
     execute: jest.fn(overrides.progress ?? (() => Promise.resolve(PROGRESS))),
   };
   const getPrefs = { execute: jest.fn().mockResolvedValue(prefs()) };
+  const exams = {
+    getLastExamScore: jest.fn(
+      overrides.lastExam ??
+        (() =>
+          Promise.resolve({
+            attemptId: 'attempt-1',
+            examTitle: 'آزمون ریاضی',
+            score: 17,
+            maxScore: 20,
+            at: '2026-12-08T10:00:00.000Z',
+          })),
+    ),
+    getNextExamForStudent: jest.fn(
+      overrides.nextExam ??
+        (() =>
+          Promise.resolve({
+            examId: 'exam-1',
+            title: 'آزمون بعدی',
+            subject: 'math',
+            startsAt: null,
+          })),
+    ),
+  };
   const useCase = new GetDesktopUseCase(
     profiles as never,
     workspace as never,
     assemble as never,
     getPrefs as never,
+    exams as never,
   );
-  return { useCase, profiles, workspace, assemble, getPrefs };
+  return { useCase, profiles, workspace, assemble, getPrefs, exams };
 }
 
 describe('GetDesktopUseCase', () => {
@@ -163,19 +200,53 @@ describe('GetDesktopUseCase', () => {
     expect(result.availability.studyToday).toBe('ok');
   });
 
-  it('reports phase-later widgets as unavailable instead of inventing data', async () => {
+  it('serves real exam widgets and keeps the remaining future ones unavailable', async () => {
     const { useCase } = makeUseCase();
     const result = await useCase.execute(STUDENT);
 
+    expect(result.widgets.nextExam).toEqual({
+      examId: 'exam-1',
+      title: 'آزمون بعدی',
+      subject: 'math',
+      startsAt: null,
+    });
+    expect(result.widgets.lastExamScore).toEqual({
+      attemptId: 'attempt-1',
+      examTitle: 'آزمون ریاضی',
+      score: 17,
+      maxScore: 20,
+      at: '2026-12-08T10:00:00.000Z',
+    });
+    expect(result.availability.nextExam).toBe('ok');
+    expect(result.availability.lastExamScore).toBe('ok');
     expect(result.widgets.activePlan).toBeNull();
-    expect(result.widgets.nextExam).toBeNull();
-    expect(result.widgets.lastExamScore).toBeNull();
     expect(result.widgets.rankEstimate).toBeNull();
     expect(result.availability.activePlan).toBe('unavailable');
-    expect(result.availability.nextExam).toBe('unavailable');
-    expect(result.availability.lastExamScore).toBe('unavailable');
     expect(result.availability.rankEstimate).toBe('unavailable');
     expect(result.availability.messagesUnread).toBe('unavailable');
+  });
+
+  it('treats an empty exam state as ok and a failed exam source as unavailable', async () => {
+    const empty = makeUseCase({
+      lastExam: () => Promise.resolve(null),
+      nextExam: () => Promise.resolve(null),
+    });
+    const emptyResult = await empty.useCase.execute(STUDENT);
+    expect(emptyResult.widgets.nextExam).toBeNull();
+    expect(emptyResult.widgets.lastExamScore).toBeNull();
+    expect(emptyResult.availability.nextExam).toBe('ok');
+    expect(emptyResult.availability.lastExamScore).toBe('ok');
+
+    const failed = makeUseCase({
+      lastExam: () => Promise.reject(new Error('exam db down')),
+      nextExam: () => Promise.reject(new Error('exam db down')),
+    });
+    const failedResult = await failed.useCase.execute(STUDENT);
+    expect(failedResult.widgets.nextExam).toBeNull();
+    expect(failedResult.widgets.lastExamScore).toBeNull();
+    expect(failedResult.availability.nextExam).toBe('unavailable');
+    expect(failedResult.availability.lastExamScore).toBe('unavailable');
+    expect(failedResult.availability.studyToday).toBe('ok');
   });
 
   it('denies a parent', async () => {
