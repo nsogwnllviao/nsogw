@@ -108,6 +108,10 @@ function normalize(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+export function topicsForSubject(subject: string): string[] {
+  return (TOPIC_BANK[subject] ?? [DEFAULT_TOPIC]).map((item) => item.topic);
+}
+
 export function resolveTopic(subject: string, title: string): CatalogTopic {
   const haystack = normalize(title);
   const catalog = TOPIC_BANK[subject] ?? [];

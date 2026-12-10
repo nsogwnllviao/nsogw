@@ -14,6 +14,7 @@ const STATUS_BY_CODE: Record<WorkspaceErrorCode, number> = {
   VALIDATION: HttpStatus.BAD_REQUEST,
   NOT_FOUND: HttpStatus.NOT_FOUND,
   FORBIDDEN: HttpStatus.FORBIDDEN,
+  CONFLICT: HttpStatus.CONFLICT,
 };
 
 @Catch(WorkspaceDomainError)

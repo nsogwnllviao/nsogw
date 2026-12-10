@@ -7,8 +7,11 @@ import {
 import { readSession } from "@/lib/auth/storage";
 import {
   ChatError,
+  type ChatCitation,
   type ChatErrorCode,
+  type ChatToolStatus,
   type Conversation,
+  type ConversationPage,
   type ConversationSummary,
   type CreateConversationInput,
   type DailyUsage,
@@ -59,6 +62,57 @@ export async function listConversations(): Promise<ConversationSummary[]> {
     return data;
   } catch (error) {
     throw toChatError(error, "بارگذاری تاریخچه ناموفق بود.");
+  }
+}
+
+export async function listConversationsPage(query: {
+  q?: string;
+  page?: number;
+  pageSize?: number;
+  archived?: boolean;
+}): Promise<ConversationPage> {
+  requireSession();
+  try {
+    const { data } = await api.get<ConversationPage>("/conversations", {
+      params: query,
+    });
+    return data;
+  } catch (error) {
+    throw toChatError(error, "بارگذاری تاریخچه ناموفق بود.");
+  }
+}
+
+export async function updateConversation(
+  conversationId: string,
+  patch: { title?: string; archived?: boolean },
+): Promise<Conversation> {
+  requireSession();
+  try {
+    const { data } = await api.patch<Conversation>(
+      `/conversations/${conversationId}`,
+      patch,
+    );
+    return data;
+  } catch (error) {
+    throw toChatError(error, "ویرایش گفتگو ناموفق بود.");
+  }
+}
+
+export async function exportConversation(conversationId: string): Promise<void> {
+  requireSession();
+  try {
+    const response = await api.get<string>(`/conversations/${conversationId}/export`, {
+      responseType: "text",
+    });
+    const blob = new Blob([response.data], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `novis-chat-${conversationId.slice(0, 8)}.txt`;
+    link.click();
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    throw toChatError(error, "دریافت گفتگو ناموفق بود.");
   }
 }
 
@@ -135,6 +189,8 @@ export async function uploadAttachment(
 export type StreamMessageHandlers = {
   onOcr?: (status: "ok" | "failed", message: string) => void;
   onToken?: (text: string) => void;
+  onTool?: (status: ChatToolStatus) => void;
+  onCitations?: (items: ChatCitation[]) => void;
 };
 
 export async function sendMessageStream(
@@ -212,6 +268,13 @@ export async function sendMessageStream(
         payload.status === "failed" ? "failed" : "ok",
         String(payload.message ?? ""),
       );
+    } else if (event === "tool") {
+      const status = payload.status === "done" ? "done" : "start";
+      handlers.onTool?.({ name: String(payload.name ?? ""), status });
+    } else if (event === "citations") {
+      if (Array.isArray(payload.items)) {
+        handlers.onCitations?.(payload.items as ChatCitation[]);
+      }
     } else if (event === "token") {
       handlers.onToken?.(String(payload.text ?? ""));
     } else if (event === "done") {

@@ -1,6 +1,6 @@
 # Phase 4 — Agent-driven study planner
 
-- **Status:** planned
+- **Status:** done
 - **Goal:** generate a weekly study plan from real signals with an LLM agent, let the student review/edit it, then apply it as tasks.
 - **Depends on:** phase 1 (study), phase 2 (exam signals), phase 3 (agent runner/RAG)
 - **Estimate:** 7–9 days
@@ -99,3 +99,10 @@ cd ../frontend && npm run lint && npm run build
 1. `feat(planner): study plan domain and persistence`
 2. `feat(planner): agent generation and apply flow`
 3. `feat(planner): planner UI and desktop widget`
+
+## Progress log (2026-12-10) — done
+
+- Workspace: `study-plan` + `plan-validation` domains, `StudyPlanRepository` (Prisma + in-memory), draft/list/get/patch/apply/delete use cases, transactional idempotent apply, `getActivePlanToday` facade.
+- Analytics: `GenerateStudyPlanUseCase` gathers weak topics/exam signals/capacity, calls `AgentRunner(mode=planner, json_object)`, validates output, persists a draft, and falls back to a rule-based draft. `/study/plans/*` controller.
+- Desktop `activePlan` widget now renders real items; frontend `/planner` with capacity-safe inline editing and apply confirmation.
+- Verified: unit specs, e2e generate → patch → apply → no duplicate tasks, unauthorized read denied, frontend lint/build.

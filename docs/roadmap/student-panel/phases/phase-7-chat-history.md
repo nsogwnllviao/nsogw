@@ -1,6 +1,6 @@
 # Phase 7 — Conversation history and polish
 
-- **Status:** planned
+- **Status:** done
 - **Goal:** make conversation history a first-class, searchable surface, and finish cross-feature polish/cleanup.
 - **Depends on:** phase 0; optional phase 3 for citation rendering
 - **Estimate:** 4–6 days
@@ -87,3 +87,11 @@ cd .. && docker compose -f docker-compose.yml config --quiet
 1. `feat(chat): history search, rename, archive`
 2. `feat(chat): history page and sidebar polish`
 3. `docs: update architecture, codebase map, and roadmap status`
+
+## Progress log (2026-12-10) — done
+
+- Conversation history: `q`/`page`/`pageSize`/`archived` filtering, title validation, `PATCH /conversations/:id`, paginated messages and txt export. Legacy array response kept when no pagination params are sent.
+- Chat sidebar gains debounced search, per-item rename/archive/delete menu and load-more; new `/chat/history` workspace with filters and export.
+- Removed the dead legacy `StudentDashboard` component; `HomeDashboard` always uses `StudentDesktop`.
+- Docs updated: technical architecture, codebase map, docs index link, all phase status tables.
+- Verified: full unit suite, e2e (search/rename/archive), frontend lint/build, prisma validate, compose parity.

@@ -25,6 +25,8 @@ import { MediaModule } from './modules/media/media.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { WorkspaceModule } from './modules/workspace/workspace.module';
 import { ExamModule } from './modules/exam/exam.module';
+import { KnowledgeModule } from './modules/knowledge/knowledge.module';
+import { MessagingModule } from './modules/messaging/messaging.module';
 
 @Module({
   imports: [
@@ -70,6 +72,8 @@ import { ExamModule } from './modules/exam/exam.module';
     AnalyticsModule,
     WorkspaceModule,
     ExamModule,
+    KnowledgeModule,
+    MessagingModule,
   ],
   providers: [
     {

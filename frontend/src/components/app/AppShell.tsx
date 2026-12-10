@@ -29,6 +29,7 @@ import {
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { EmailVerifyBanner } from "@/components/auth/EmailVerifyBanner";
 import { useAuth } from "@/contexts/auth-context";
+import { getUnreadCount } from "@/lib/api/messaging";
 import { isStaffRole, type UserRole } from "@/lib/auth/types";
 
 type AppShellProps = {
@@ -160,15 +161,36 @@ export function AppShell({
   const [collapsed, setCollapsed] = useState(variant === "workspace");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [polledUnread, setPolledUnread] = useState(0);
+  const unread = Math.max(messagesUnread, polledUnread);
+
+  useEffect(() => {
+    if (user?.role !== "student" || messagesUnread > 0) return;
+    let stopped = false;
+    const load = () => {
+      if (document.visibilityState !== "visible") return;
+      void getUnreadCount()
+        .then((count) => {
+          if (!stopped) setPolledUnread(count);
+        })
+        .catch(() => undefined);
+    };
+    load();
+    const timer = setInterval(load, 15_000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [user?.role, messagesUnread]);
 
   const items = useMemo(
     () =>
       navItemsFor(
         user?.role,
         Boolean(user?.profile.completed),
-        messagesUnread,
+        unread,
       ),
-    [user?.role, user?.profile.completed, messagesUnread],
+    [user?.role, user?.profile.completed, unread],
   );
 
   const mobilePrimary = items.length > 5 ? items.slice(0, 5) : items;

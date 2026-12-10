@@ -2,6 +2,30 @@ import type { SubjectId } from "@/lib/auth/types";
 
 export type MessageRole = "user" | "assistant" | "system";
 
+export type ChatCitation = {
+  documentId: string;
+  title: string;
+  page: number | null;
+  score: number;
+};
+
+export type ChatAgentMeta = {
+  model?: string;
+  steps?: number;
+  tools?: string[];
+  latencyMs?: number;
+};
+
+export type ChatMessageMeta = {
+  citations?: ChatCitation[];
+  agent?: ChatAgentMeta;
+};
+
+export type ChatToolStatus = {
+  name: string;
+  status: "start" | "done";
+};
+
 export type ChatAttachment = {
   id: string;
   mime: string;
@@ -16,6 +40,7 @@ export type ChatMessage = {
   content: string;
   createdAt: string;
   attachments?: ChatAttachment[];
+  metaJson?: ChatMessageMeta | null;
 };
 
 export type Conversation = {
@@ -35,6 +60,14 @@ export type ConversationSummary = {
   preview: string;
   updatedAt: string;
   messageCount: number;
+  archivedAt: string | null;
+};
+
+export type ConversationPage = {
+  items: ConversationSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
 };
 
 export type DailyUsage = {

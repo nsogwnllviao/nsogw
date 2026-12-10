@@ -3,6 +3,7 @@ import type {
   LlmCompletionInput,
   LlmProvider,
   LlmStreamOptions,
+  LlmTurnResult,
 } from '../infrastructure/llm/llm.provider';
 
 export class FakeLlmProvider implements LlmProvider {
@@ -11,9 +12,28 @@ export class FakeLlmProvider implements LlmProvider {
   failWith: Error | null = null;
   afterFirstChunk: (() => void) | null = null;
   calls: LlmCompletionInput[] = [];
+  turns: LlmTurnResult[] = [];
+
+  queueTurn(turn: Partial<LlmTurnResult>): this {
+    this.turns.push({
+      content: turn.content ?? null,
+      toolCalls: turn.toolCalls ?? [],
+    });
+    return this;
+  }
 
   complete(input: LlmCompletionInput): Promise<string> {
     return collectStream(this.stream(input));
+  }
+
+  async completeWithTools(input: LlmCompletionInput): Promise<LlmTurnResult> {
+    await Promise.resolve();
+    this.calls.push(input);
+    if (this.failWith) throw this.failWith;
+    const scripted = this.turns.shift();
+    if (scripted) return scripted;
+    const content = this.replies.shift() ?? 'پاسخ آزمایشی سقراطی';
+    return { content, toolCalls: [] };
   }
 
   async *stream(

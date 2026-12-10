@@ -112,6 +112,7 @@ services:
       AGENT_MAX_STEPS: ${AGENT_MAX_STEPS:-4}
       AGENT_TIMEOUT_MS: ${AGENT_TIMEOUT_MS:-30000}
       EXAM_ESSAY_LLM_GRADING: ${EXAM_ESSAY_LLM_GRADING:-false}
+      MESSAGING_SUPPORT_USER_ID: ${MESSAGING_SUPPORT_USER_ID:-}
       MESSAGING_DEMO_AUTOREPLY: ${MESSAGING_DEMO_AUTOREPLY:-true}
       RANK_ESTIMATION_ENABLED: ${RANK_ESTIMATION_ENABLED:-true}
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-fake}
@@ -129,6 +130,9 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-debug}
       CHOKIDAR_USEPOLLING: 'true'
       WATCHPACK_POLLING: 'true'
+    # Reach Ollama running on the host (LLM_BASE_URL=http://host.docker.internal:11434/v1).
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     volumes:
       - ./backend:/app
       - api_node_modules:/app/node_modules

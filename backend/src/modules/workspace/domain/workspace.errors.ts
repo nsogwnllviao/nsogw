@@ -1,4 +1,5 @@
-export type WorkspaceErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'FORBIDDEN';
+export type WorkspaceErrorCode =
+  'VALIDATION' | 'NOT_FOUND' | 'FORBIDDEN' | 'CONFLICT';
 
 export class WorkspaceDomainError extends Error {
   constructor(

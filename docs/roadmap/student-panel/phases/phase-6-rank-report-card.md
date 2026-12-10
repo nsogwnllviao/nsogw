@@ -1,6 +1,6 @@
 # Phase 6 — Rank estimate, score summary, report card
 
-- **Status:** planned
+- **Status:** done
 - **Goal:** a transparent, non-official rank/score estimate and a downloadable report card built from real exam and study data.
 - **Depends on:** phase 1 (study), phase 2 (exams); phase 4 preferred for richer signals
 - **Estimate:** 6–8 days
@@ -93,3 +93,11 @@ cd ../frontend && npm run lint && npm run build
 1. `feat(analytics): rank benchmark, estimate domain, and endpoint`
 2. `feat(reports): report card endpoint and PDF`
 3. `feat(reports): rank/report UI and desktop widgets`
+
+## Progress log (2026-12-10) — done
+
+- Benchmark seed hardened for Prisma 7 adapter; rank domain with traz 4000..10000, interpolation, ranges, percentile, confidence, and explicit non-official disclaimer.
+- `EstimateRankUseCase` composes exam signals, study range, cohort distribution and benchmarks; `GET /dashboard/student/estimate` respects `RANK_ESTIMATION_ENABLED`.
+- `GetReportCardUseCase` + RTL Persian PDF via the shared font; student self / verified parent access; period filters.
+- Desktop `rankEstimate` widget; frontend `/reports` with period picker, parent child selector, factor bars and PDF download.
+- Verified: rank domain specs, e2e estimate/report/PDF/denial, frontend lint/build.

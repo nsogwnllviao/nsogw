@@ -78,6 +78,7 @@ export default registerAs('app', () => ({
       'MESSAGING_DEMO_AUTOREPLY',
       process.env.NODE_ENV !== 'production',
     ),
+    supportUserId: process.env.MESSAGING_SUPPORT_USER_ID ?? '',
   },
   analytics: {
     rankEstimationEnabled: envBoolean('RANK_ESTIMATION_ENABLED', true),

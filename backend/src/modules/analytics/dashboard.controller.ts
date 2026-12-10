@@ -55,6 +55,12 @@ export class DashboardController {
     return serializeParent(user.id, dashboard);
   }
 
+  @Get('student/estimate')
+  @ApiOperation({ summary: 'Non-official rank and score estimate' })
+  async estimate(@CurrentUser() user: AuthUser) {
+    return this.analytics.estimateRank(user);
+  }
+
   @Get('desktop')
   @ApiOperation({
     summary: 'One aggregate payload for the student widget home',

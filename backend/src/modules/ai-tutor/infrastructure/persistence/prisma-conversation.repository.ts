@@ -10,10 +10,11 @@ import {
   type ChatMessageRecord,
   type ConversationRecord,
   type ConversationRepository,
-  type ConversationSummaryRecord,
   type CreateAttachmentInput,
   type CreateConversationRecord,
   type DailyUsageRecord,
+  type ListConversationsQuery,
+  type ListConversationsResult,
   type MessageAttachmentRecord,
   type MessageRole,
   type OcrStatus,
@@ -40,6 +41,7 @@ type MessageRow = {
   conversationId: string;
   role: MessageRole;
   content: string;
+  metaJson: unknown;
   createdAt: Date;
   attachments?: AttachmentRow[];
 };
@@ -49,6 +51,7 @@ type ConversationRow = {
   studentId: string;
   subject: string;
   title: string;
+  archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   lastMessageAt: Date;
@@ -63,9 +66,19 @@ const messageInclude = {
 export class PrismaConversationRepository implements ConversationRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async listSummaries(studentId: string): Promise<ConversationSummaryRecord[]> {
+  async listSummaries(
+    studentId: string,
+    query: ListConversationsQuery = {},
+  ): Promise<ListConversationsResult> {
     const rows = await this.prisma.conversation.findMany({
-      where: { studentId },
+      where: {
+        studentId,
+        ...(query.archived === undefined
+          ? {}
+          : query.archived
+            ? { archivedAt: { not: null } }
+            : { archivedAt: null }),
+      },
       orderBy: { lastMessageAt: 'desc' },
       include: {
         messages: {
@@ -75,15 +88,32 @@ export class PrismaConversationRepository implements ConversationRepository {
       },
     });
 
-    return rows.map((row) => ({
-      id: row.id,
-      subject: row.subject,
-      title: row.title,
-      preview: previewFromMessages(row.messages),
-      updatedAt: row.updatedAt,
-      messageCount: row.messages.filter((item) => item.role !== 'system')
-        .length,
-    }));
+    const needle = (query.q ?? '').trim().toLocaleLowerCase('fa');
+    const summaries = rows
+      .map((row) => ({
+        id: row.id,
+        subject: row.subject,
+        title: row.title,
+        preview: previewFromMessages(row.messages),
+        updatedAt: row.updatedAt,
+        messageCount: row.messages.filter((item) => item.role !== 'system')
+          .length,
+        archivedAt: row.archivedAt,
+      }))
+      .filter(
+        (item) =>
+          !needle ||
+          item.title.toLocaleLowerCase('fa').includes(needle) ||
+          item.preview.toLocaleLowerCase('fa').includes(needle),
+      );
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 20;
+    return {
+      items: summaries.slice((page - 1) * pageSize, page * pageSize),
+      total: summaries.length,
+      page,
+      pageSize,
+    };
   }
 
   async findByIdForStudent(
@@ -122,6 +152,7 @@ export class PrismaConversationRepository implements ConversationRepository {
               id: message.id,
               role: message.role,
               content: message.content,
+              metaJson: (message.metaJson ?? null) as never,
               createdAt: message.createdAt,
             })),
           },
@@ -150,6 +181,7 @@ export class PrismaConversationRepository implements ConversationRepository {
           conversationId: input.conversationId,
           role: message.role,
           content: message.content,
+          metaJson: (message.metaJson ?? null) as never,
           createdAt: message.createdAt,
         })),
       });
@@ -344,12 +376,61 @@ export class PrismaConversationRepository implements ConversationRepository {
     });
   }
 
+  async updateConversation(
+    id: string,
+    studentId: string,
+    patch: { title?: string; archived?: boolean },
+  ): Promise<ConversationRecord | null> {
+    const found = await this.prisma.conversation.findFirst({
+      where: { id, studentId },
+      select: { id: true },
+    });
+    if (!found) return null;
+    const row = await this.prisma.conversation.update({
+      where: { id },
+      data: {
+        ...(patch.title !== undefined ? { title: patch.title } : {}),
+        ...(patch.archived !== undefined
+          ? { archivedAt: patch.archived ? new Date() : null }
+          : {}),
+      },
+      include: {
+        messages: {
+          orderBy: { createdAt: 'asc' },
+          include: messageInclude,
+        },
+      },
+    });
+    return this.mapConversation(row);
+  }
+
+  async listMessagesPage(
+    id: string,
+    studentId: string,
+    options: { before?: Date; limit: number },
+  ): Promise<ChatMessageRecord[]> {
+    const rows = await this.prisma.message.findMany({
+      where: {
+        conversationId: id,
+        conversation: { studentId },
+        ...(options.before ? { createdAt: { lt: options.before } } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: options.limit,
+      include: messageInclude,
+    });
+    return rows
+      .map((row) => this.mapMessage(row))
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  }
+
   private mapConversation(row: ConversationRow): ConversationRecord {
     return {
       id: row.id,
       studentId: row.studentId,
       subject: row.subject,
       title: row.title,
+      archivedAt: row.archivedAt,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       lastMessageAt: row.lastMessageAt,
@@ -363,6 +444,7 @@ export class PrismaConversationRepository implements ConversationRepository {
       conversationId: row.conversationId,
       role: row.role,
       content: row.content,
+      metaJson: row.metaJson ?? null,
       createdAt: row.createdAt,
       attachments: (row.attachments ?? []).map((item) =>
         this.mapAttachment(item),

@@ -29,6 +29,7 @@
     "prisma:build:questions": "ts-node --compiler-options '{\"module\":\"commonjs\"}' prisma/build-fun-question-bank.ts",
     "prisma:seed:questions": "node prisma/run-seed-questions.cjs",
     "prisma:seed:rank": "ts-node --compiler-options '{\"module\":\"commonjs\"}' prisma/seed-rank-benchmarks.ts",
+    "prisma:seed:knowledge": "ts-node --compiler-options '{\"module\":\"commonjs\"}' prisma/seed-knowledge-samples.ts",
     "prisma:studio": "prisma studio",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
@@ -64,6 +65,7 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "tesseract.js": "^7.0.0",
+    "unpdf": "^1.9.1",
     "zod": "^4.4.3"
   },
   "devDependencies": {

@@ -9,6 +9,7 @@ coverage/
 # Environment
 .env
 .env.local
+.env.test
 .env.*.local
 
 # Prisma generated client

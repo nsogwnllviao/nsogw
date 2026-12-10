@@ -1,8 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { AuthUser } from '../../../common/auth';
+import { ConfigService } from '@nestjs/config';
 import { BillingFacade } from '../../billing/application/billing.facade';
 import { MediaFacade } from '../../media/application/media.facade';
 import { ProfileFacade } from '../../profile/application/profile.facade';
+import { AgentRunner, type Citation } from './agent/agent-runner';
+import { TUTOR_TOOLS } from './agent/tutor-tools';
+import type { AgentTool } from './agent/agent-runner';
 import {
   AiTutorDomainError,
   type AiTutorErrorCode,
@@ -59,6 +63,8 @@ export type SendMessageInput = {
 
 export type TutorStreamEvent =
   | { event: 'ocr'; data: { status: 'ok' | 'failed'; message: string } }
+  | { event: 'tool'; data: { name: string; status: 'start' | 'done' } }
+  | { event: 'citations'; data: { items: Citation[] } }
   | { event: 'token'; data: { text: string } }
   | { event: 'done'; data: ConversationRecord }
   | { event: 'error'; data: { code: string; message: string } };
@@ -75,6 +81,9 @@ export class SendMessageUseCase {
     private readonly media: MediaFacade,
     @Inject(OCR_PROVIDER)
     private readonly ocr: OcrProvider,
+    @Optional() private readonly agent?: AgentRunner,
+    @Optional() @Inject(TUTOR_TOOLS) private readonly tools?: AgentTool[],
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   async execute(
@@ -177,6 +186,7 @@ export class SendMessageUseCase {
       canUpgrade,
     };
 
+    let metaJson: unknown;
     const persist = async (assistantContent: string) => {
       const lastMessageAt = new Date();
       const userCount = conversation.messages.filter(
@@ -192,52 +202,105 @@ export class SendMessageUseCase {
         lastMessageAt,
         messages: [
           toMessageInput('user', content, now),
-          toMessageInput('assistant', assistantContent, lastMessageAt),
+          toMessageInput(
+            'assistant',
+            assistantContent,
+            lastMessageAt,
+            metaJson,
+          ),
         ],
         quota,
         linkAttachmentIds: attachments.map((item) => item.id),
       });
     };
 
-    try {
-      for await (const token of this.llm.stream(
-        {
-          messages: [
-            {
-              role: 'system',
-              content: buildSocraticSystemPrompt({
-                subject: conversation.subject,
-                grade: profile.student?.grade ?? null,
-                track: profile.student?.track ?? null,
-              }),
-            },
-            ...history,
-          ],
-        },
-        { signal: options.signal },
-      )) {
+    const systemPrompt = buildSocraticSystemPrompt({
+      subject: conversation.subject,
+      grade: profile.student?.grade ?? null,
+      track: profile.student?.track ?? null,
+    });
+    const emitTokens = async (texts: AsyncIterable<string> | string[]) => {
+      for await (const token of texts) {
         if (options.signal?.aborted) break;
         sawToken = true;
         tokens.push(token);
         await options.emit({ event: 'token', data: { text: token } });
       }
-    } catch (error) {
-      if (sawToken) {
-        const saved = await persist(tokens.join(''));
-        await options.emit({
-          event: 'done',
-          data: await hydrateConversationMedia(this.media, saved),
+    };
+
+    const agentEnabled =
+      (this.config?.get<boolean>('app.rag.enabled') ?? true) &&
+      this.agent != null;
+    let usedAgent = false;
+    if (agentEnabled && this.agent) {
+      try {
+        const result = await this.agent.run({
+          mode: 'tutor',
+          context: {
+            userId: authUser.id,
+            mode: 'tutor',
+            grade: profile.student?.grade ?? null,
+            track: profile.student?.track ?? null,
+            subjects: [conversation.subject],
+          },
+          systemPrompt,
+          messages: history,
+          tools: this.tools ?? [],
+          emit: (event) => options.emit(event),
         });
-        return;
+        if (options.signal?.aborted) return;
+        usedAgent = true;
+        metaJson = {
+          citations: result.citations,
+          agent: {
+            model: result.model,
+            steps: result.steps,
+            tools: result.tools,
+            latencyMs: result.latencyMs,
+          },
+        };
+        if (result.citations.length > 0) {
+          await options.emit({
+            event: 'citations',
+            data: { items: result.citations },
+          });
+        }
+        await emitTokens(splitForStream(result.text));
+      } catch {
+        // Any agent failure falls back to the legacy single-shot stream.
+        usedAgent = false;
+        metaJson = undefined;
       }
-      if (error instanceof AiTutorDomainError) {
-        await options.emit({
-          event: 'error',
-          data: { code: error.code, message: error.message },
-        });
-        return;
+    }
+
+    if (!usedAgent) {
+      try {
+        await emitTokens(
+          this.llm.stream(
+            {
+              messages: [{ role: 'system', content: systemPrompt }, ...history],
+            },
+            { signal: options.signal },
+          ),
+        );
+      } catch (error) {
+        if (sawToken) {
+          const saved = await persist(tokens.join(''));
+          await options.emit({
+            event: 'done',
+            data: await hydrateConversationMedia(this.media, saved),
+          });
+          return;
+        }
+        if (error instanceof AiTutorDomainError) {
+          await options.emit({
+            event: 'error',
+            data: { code: error.code, message: error.message },
+          });
+          return;
+        }
+        throw error;
       }
-      throw error;
     }
 
     if (!sawToken) {
@@ -329,4 +392,13 @@ export class SendMessageUseCase {
     }
     return next;
   }
+}
+
+/** Stream the final agent text in word/sentence-sized chunks for the UI. */
+function splitForStream(text: string): string[] {
+  if (!text) return [];
+  return text
+    .split(/\s+/u)
+    .filter(Boolean)
+    .map((part) => `${part} `);
 }

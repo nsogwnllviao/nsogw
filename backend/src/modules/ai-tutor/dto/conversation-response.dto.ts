@@ -27,6 +27,9 @@ export class ChatMessageResponseDto {
   @ApiProperty()
   content!: string;
 
+  @ApiPropertyOptional({ nullable: true })
+  metaJson!: unknown;
+
   @ApiProperty()
   createdAt!: string;
 
@@ -75,6 +78,9 @@ export class ConversationSummaryResponseDto {
 
   @ApiProperty()
   messageCount!: number;
+
+  @ApiPropertyOptional({ nullable: true })
+  archivedAt!: string | null;
 }
 
 export class DailyUsageResponseDto {

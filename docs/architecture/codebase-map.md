@@ -14,15 +14,17 @@ Evidence-backed module index. Commands, gates, and conventions live in the root 
 | `modules/profile` | user profile, student onboarding, invite codes, parent-child link, weekly study target | `application/`, `dto/` | `testing/` + `*.spec.ts` |
 | `modules/media` | uploads, MinIO signed URLs | `application/`, `infrastructure/` | `testing/` + `*.spec.ts` |
 | `modules/billing` | Zarinpal checkout/callback/webhook, fake gateway (non-prod only), plans | `application/`, `domain/`, `dto/` | `testing/` + `*.spec.ts` |
-| `modules/ai-tutor` | conversations, Socratic FA tutoring, quotas, OCR states | `application/`, `domain/subjects.ts`, `infrastructure/` | `testing/` + `*.spec.ts` |
-| `modules/analytics` | dashboards, widget prefs, `/dashboard/desktop` aggregate, weekly PDF + Persian font asset | `application/`, `domain/desktop.ts`, `assets/NotoNaskhArabic-Regular.ttf` | `testing/` + `*.spec.ts` |
-| `modules/workspace` | tasks, study sessions/stats (`/study/*`), `StudyController`, `getStudyOverview` facade | `application/`, `domain/study-*.ts`, `dto/` | `testing/` + `*.spec.ts` |
+| `modules/ai-tutor` | conversations (list/search/rename/archive/export), Socratic tutoring with tool-calling agent, quotas, OCR, SSE `tool`/`citations` events | `application/agent/{agent-runner,tutor-tools}.ts`, `application/{send-message,list-conversations,update-conversation}.use-case.ts`, `infrastructure/llm/`, `domain/{subjects,prompt-policy,conversation-title}.ts` | `testing/` + `*.spec.ts` |
+| `modules/knowledge` | document ingestion (PDF/text), chunking, OpenAI-compatible/fake embeddings, pgvector retrieval + citations, admin CRUD/reindex/search | `application/`, `domain/chunking.ts`, `infrastructure/{embedding,extract,persistence}/`, `testing/` | `*.spec.ts` (chunking, ingest, search) |
+| `modules/analytics` | dashboards, widget prefs, `/dashboard/desktop` aggregate, planner generation, rank estimate, report card + PDF, weekly PDF + Persian font asset | `application/planner/`, `application/{estimate-rank,get-report-card}.use-case.ts`, `domain/{desktop,rank-estimate,topic-catalog}.ts`, `infrastructure/report-card.pdf.ts`, `study-plan.controller.ts`, `assets/NotoNaskhArabic-Regular.ttf` | `testing/` + `*.spec.ts` |
+| `modules/workspace` | tasks, study sessions/stats (`/study/*`), study plans (`/study/plans` persistence/apply), facades | `application/study-plan.use-cases.ts`, `domain/{study-plan,plan-validation}.ts`, `infrastructure/persistence/prisma-study-plan.repository.ts`, `testing/in-memory-study-plan.repository.ts` | `testing/` + `*.spec.ts` |
+| `modules/messaging` | demo support threads, direct messages, unread/read state, non-prod autoresponder | `application/`, `domain/{thread,message}.ts`, `infrastructure/{persistence/support-account}/`, `messaging.controller.ts` | `testing/` + `*.spec.ts` |
 | `modules/exam` | exams, question bank, attempts/autosave/auto-grading, exam analytics + student exam signals | `application/*attempt*`, `domain/{attempt,scoring,exam-access,analytics}.ts`, `exam-attempts.controller.ts`, `dto/exam-attempt*.ts` | `testing/` + `*.spec.ts` |
 | `modules/health` | `GET /health`, `/ready` (unprefixed) | module dir | — |
 | `modules/mail` | console (dev) / SMTP (prod) mail driver | `domain/`, `infrastructure/` | `testing/` |
 | `prisma/` | schema, migrations, question-bank seed | `schema.prisma`, `migrations/`, `run-seed-questions.cjs` | — |
 
-Unit specs: 58 `*.spec.ts` under `backend/src` (rootDir `src`). E2E: single suite `backend/test/app.e2e-spec.ts` (needs live Postgres).
+Unit specs: co-located `*.spec.ts` under `backend/src` (rootDir `src`) across all modules including knowledge/messaging/planner/rank. E2E: single suite `backend/test/app.e2e-spec.ts` (needs live Postgres) covering study, exams, RAG citations, planner, messaging, rank/report, and history.
 
 ## Sync hazards (single-subtask updates, never two parallel edits)
 
@@ -31,10 +33,11 @@ Unit specs: 58 `*.spec.ts` under `backend/src` (rootDir `src`). E2E: single suit
 
 ## Frontend — `frontend/src/` (Next.js 16, RTL Persian UI)
 
-- `app/`: routes — `login`, `register`, `forgot-password`, `reset-password`, `verify-email`, `home`, `study`, `chat/[conversationId]`, `exams`, `exams/[id]/take`, `exams/attempts/[attemptId]/result`, `exams/analysis`, `question-bank`, `tasks`, `billing/result`, `profile`, `terms`, `privacy`.
-- `lib/`: `api/client.ts` (single 401 retry + cross-tab refresh lock), `auth`, `billing`, `chat`, `curriculum`, `dashboard`, `desktop`, `study`, `exams`, `tasks`, `calendar`, `legal`.
+- `app/`: routes — `login`, `register`, `forgot-password`, `reset-password`, `verify-email`, `home`, `study`, `planner`, `messages`, `reports`, `admin/knowledge`, `chat`, `chat/history`, `chat/[conversationId]`, `exams`, `exams/[id]/take`, `exams/attempts/[attemptId]/result`, `exams/analysis`, `question-bank`, `tasks`, `billing/result`, `profile`, `terms`, `privacy`.
+- `lib/`: `api/client.ts` (single 401 retry + cross-tab refresh lock), `auth`, `billing`, `chat`, `curriculum`, `dashboard`, `desktop`, `study`, `exams`, `tasks`, `planner`, `messaging`, `reports`, `knowledge`, `calendar`, `legal`.
 - `components/desktop/`: prefs-ordered widget home (`StudentDesktop`, `WidgetGrid`, `WidgetShell`, `CustomizeDrawer`); `components/study/`: timer, session form/stats/list workspace; `stores/study-timer-store.ts` persists timer timestamps.
 - `components/exams/`: builder/detail list plus `ExamTabs`, `ExamTakeWorkspace` (timer, debounced autosave, no key before submit), `ExamResultWorkspace`, `ExamAnalyticsWorkspace`.
+- `components/planner/`, `messaging/`, `reports/`, `knowledge/`: planner draft table + capacity checks, two-pane messenger with 4s visibility-aware polling, rank/report cards + PDF download, admin knowledge workspace. `components/chat/ChatThread.tsx` renders `metaJson.citations` and transient `tool` status.
 - `stores/` (Zustand), `components/`, `contexts/`.
 
 ## Gateway — `nginx/default.conf`

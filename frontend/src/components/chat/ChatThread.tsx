@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Sparkles } from "lucide-react";
-import type { ChatMessage } from "@/lib/chat/types";
+import { BookOpen, Sparkles } from "lucide-react";
+import type {
+  ChatCitation,
+  ChatMessage,
+  ChatMessageMeta,
+  ChatToolStatus,
+} from "@/lib/chat/types";
 
 type ChatThreadProps = {
   messages: ChatMessage[];
@@ -11,7 +16,27 @@ type ChatThreadProps = {
   title: string;
   subjectLabel: string;
   ocrNotice?: string | null;
+  toolStatus?: ChatToolStatus | null;
 };
+
+const TOOL_LABEL: Record<string, string> = {
+  search_textbook: "جستجو در دانشنامه",
+  get_my_weak_topics: "بررسی نقاط ضعف",
+  get_my_tasks: "بررسی تسکها",
+  get_my_study_stats: "بررسی زمان مطالعه",
+  get_my_exam_history: "بررسی آزمونها",
+};
+
+function citationsOf(message: ChatMessage): ChatCitation[] {
+  const meta = message.metaJson as ChatMessageMeta | null | undefined;
+  if (!meta || typeof meta !== "object" || !Array.isArray(meta.citations)) return [];
+  return meta.citations.filter(
+    (item) =>
+      item &&
+      typeof item.documentId === "string" &&
+      typeof item.title === "string",
+  );
+}
 
 export function ChatThread({
   messages,
@@ -20,6 +45,7 @@ export function ChatThread({
   title,
   subjectLabel,
   ocrNotice,
+  toolStatus,
 }: ChatThreadProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -73,6 +99,7 @@ export function ChatThread({
                   {message.content ? (
                     <p className="whitespace-pre-wrap">{message.content}</p>
                   ) : null}
+                  {!isUser ? <CitationList citations={citationsOf(message)} /> : null}
                 </div>
               </li>
             );
@@ -81,6 +108,16 @@ export function ChatThread({
           {ocrNotice ? (
             <li className="flex justify-start">
               <p className="text-xs text-muted-fg">{ocrNotice}</p>
+            </li>
+          ) : null}
+
+          {pending && toolStatus ? (
+            <li className="flex justify-start" role="status" aria-live="polite">
+              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-deep">
+                <BookOpen className="h-3.5 w-3.5" aria-hidden />
+                {TOOL_LABEL[toolStatus.name] ?? "دریافت اطلاعات"}
+                {toolStatus.status === "done" ? " — تکمیل شد" : "…"}
+              </p>
             </li>
           ) : null}
 
@@ -115,5 +152,24 @@ export function ChatThread({
         <div ref={bottomRef} />
       </div>
     </div>
+  );
+}
+
+function CitationList({ citations }: { citations: ChatCitation[] }) {
+  if (citations.length === 0) return null;
+  return (
+    <details className="mt-3 rounded-xl border border-border/70 bg-surface/60 px-3 py-2 text-xs">
+      <summary className="cursor-pointer font-bold text-primary-deep">
+        منابع ({citations.length})
+      </summary>
+      <ul className="mt-2 space-y-1">
+        {citations.map((citation) => (
+          <li key={`${citation.documentId}-${citation.page ?? "-"}`}>
+            {citation.title}
+            {citation.page ? `، ص. ${citation.page}` : ""}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

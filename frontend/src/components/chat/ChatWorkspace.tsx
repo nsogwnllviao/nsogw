@@ -8,15 +8,18 @@ import { useAuth } from "@/contexts/auth-context";
 import {
   createConversation,
   deleteConversation,
+  exportConversation,
   getConversation,
   getDailyUsage,
-  listConversations,
+  listConversationsPage,
   sendMessageStream,
+  updateConversation,
   uploadAttachment,
 } from "@/lib/api/chat";
 import {
   ChatError,
   type ChatErrorCode,
+  type ChatToolStatus,
   type Conversation,
   type ConversationSummary,
   type DailyUsage,
@@ -41,6 +44,9 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   const searchParams = useSearchParams();
 
   const [summaries, setSummaries] = useState<ConversationSummary[]>([]);
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyTotal, setHistoryTotal] = useState(0);
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [pickedSubject, setPickedSubject] = useState<SubjectId | null>(null);
   const [usage, setUsage] = useState<DailyUsage | null>(null);
@@ -49,6 +55,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   const [pending, setPending] = useState(false);
   const [streamingText, setStreamingText] = useState<string | null>(null);
   const [ocrNotice, setOcrNotice] = useState<string | null>(null);
+  const [toolStatus, setToolStatus] = useState<ChatToolStatus | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<ChatErrorCode | null>(null);
@@ -62,10 +69,15 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   }, [user]);
 
   const refreshMeta = useCallback(async () => {
-    const [nextList, nextUsage] = await Promise.all([listConversations(), getDailyUsage()]);
-    setSummaries(nextList);
+    const [nextList, nextUsage] = await Promise.all([
+      listConversationsPage({ q: historyQuery, page: 1, pageSize: 20 }),
+      getDailyUsage(),
+    ]);
+    setSummaries(nextList.items);
+    setHistoryTotal(nextList.total);
+    setHistoryPage(1);
     setUsage(nextUsage);
-  }, []);
+  }, [historyQuery]);
 
   useEffect(() => {
     let cancelled = false;
@@ -148,6 +160,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         onToken: (text) => {
           setStreamingText((current) => `${current ?? ""}${text}`);
         },
+        onTool: (status) => setToolStatus(status),
       },
     );
   }
@@ -156,6 +169,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     setError(null);
     setErrorCode(null);
     setOcrNotice(null);
+    setToolStatus(null);
     setPending(true);
     setStreamingText(null);
     try {
@@ -200,6 +214,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     setError(null);
     setErrorCode(null);
     setOcrNotice(null);
+    setToolStatus(null);
     setPending(true);
 
     const optimisticUser = {
@@ -247,6 +262,61 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     }
   }
 
+  async function handleRename(id: string, title: string) {
+    try {
+      const updated = await updateConversation(id, { title });
+      setSummaries((current) =>
+        current.map((item) => (item.id === id ? { ...item, title: updated.title } : item)),
+      );
+      if (conversationId === id) {
+        setConversation((current) => (current ? { ...current, title: updated.title } : current));
+      }
+    } catch (err) {
+      setError(err instanceof ChatError ? err.message : "تغییر نام ناموفق بود.");
+    }
+  }
+
+  async function handleArchive(id: string) {
+    try {
+      await updateConversation(id, { archived: true });
+      await refreshMeta();
+      if (conversationId === id) {
+        setConversation(null);
+        router.push("/chat");
+      }
+    } catch (err) {
+      setError(err instanceof ChatError ? err.message : "بایگانی ناموفق بود.");
+    }
+  }
+
+  async function handleSearch(query: string) {
+    setHistoryQuery(query);
+    try {
+      const result = await listConversationsPage({ q: query, page: 1, pageSize: 20 });
+      setSummaries(result.items);
+      setHistoryTotal(result.total);
+      setHistoryPage(1);
+    } catch (err) {
+      setError(err instanceof ChatError ? err.message : "جستجو ناموفق بود.");
+    }
+  }
+
+  async function handleLoadMore() {
+    const page = historyPage + 1;
+    try {
+      const result = await listConversationsPage({
+        q: historyQuery,
+        page,
+        pageSize: 20,
+      });
+      setSummaries((current) => [...current, ...result.items]);
+      setHistoryPage(page);
+      setHistoryTotal(result.total);
+    } catch (err) {
+      setError(err instanceof ChatError ? err.message : "بارگذاری بیشتر ناموفق بود.");
+    }
+  }
+
   async function handleDelete(id: string) {
     setError(null);
     setErrorCode(null);
@@ -278,9 +348,20 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
             <History className="h-4 w-4 text-primary-deep" aria-hidden />
             تاریخچه
           </button>
-          <p className="text-xs text-muted-fg">
-            {loadingList ? "…" : `${summaries.length} گفتگو`}
-          </p>
+          <div className="flex items-center gap-2">
+            {conversationId ? (
+              <button
+                type="button"
+                onClick={() => void exportConversation(conversationId).catch(() => undefined)}
+                className="inline-flex min-h-10 items-center rounded-xl border border-border px-3 text-xs font-bold"
+              >
+                دریافت متن
+              </button>
+            ) : null}
+            <p className="text-xs text-muted-fg">
+              {loadingList ? "…" : `${summaries.length} گفتگو`}
+            </p>
+          </div>
         </div>
 
         {error || limitReached ? (
@@ -302,6 +383,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
               pending={pending}
               streamingText={streamingText}
               ocrNotice={ocrNotice}
+              toolStatus={toolStatus}
               title={visibleConversation.title}
               subjectLabel={subjectLabel}
             />
@@ -342,6 +424,11 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
           router.push("/chat");
         }}
         onDelete={(id) => void handleDelete(id)}
+        onRename={(id, title) => void handleRename(id, title)}
+        onArchive={(id) => void handleArchive(id)}
+        onSearch={(query) => void handleSearch(query)}
+        onLoadMore={() => void handleLoadMore()}
+        hasMore={summaries.length < historyTotal}
       />
     </div>
   );

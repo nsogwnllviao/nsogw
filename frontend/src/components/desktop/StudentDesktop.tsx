@@ -29,12 +29,8 @@ import { CustomizeDrawer } from "./CustomizeDrawer";
 import { WidgetGrid } from "./WidgetGrid";
 import { WidgetShell, type WidgetStatus } from "./WidgetShell";
 
-/** Sections owned by phases 4/5/6: never rendered until their data exists. */
-const FUTURE_WIDGETS = new Set<WidgetId>([
-  "activePlan",
-  "rankEstimate",
-  "messagesUnread",
-]);
+/** Sections owned by later phases: never rendered until their data exists. */
+const FUTURE_WIDGETS = new Set<WidgetId>([]);
 
 const SPANS: Record<WidgetId, string> = {
   greeting: "xl:col-span-4",
@@ -55,6 +51,12 @@ function statusOf(data: DesktopResponse, id: WidgetId): WidgetStatus {
   switch (id) {
     case "studyToday":
       return data.widgets.studyToday ? "ok" : "empty";
+    case "activePlan":
+      return data.widgets.activePlan?.itemsToday.length ? "ok" : "empty";
+    case "messagesUnread":
+      return data.availability.messagesUnread === "ok" ? "ok" : "error";
+    case "rankEstimate":
+      return data.widgets.rankEstimate?.enabled ? "ok" : "empty";
     case "todayTasks":
       return data.widgets.todayTasks?.items.length ? "ok" : "empty";
     case "weakTopics":
@@ -298,6 +300,30 @@ function renderWidget(
         />
       );
     }
+    case "activePlan": {
+      const value = data.widgets.activePlan;
+      return shell(
+        value ? (
+          <div>
+            <p className="text-sm font-extrabold">{value.title}</p>
+            <ul className="mt-2 space-y-1">
+              {value.itemsToday.map((item) => (
+                <li key={item.id} className="flex items-center justify-between gap-2 text-xs">
+                  <span className="min-w-0 truncate">{item.title}</span>
+                  <span className="shrink-0 text-muted-fg">
+                    {toFaDigits(item.durationMinutes)} دقیقه
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <p className="text-xs text-muted-fg">برنامه فعالی برای امروز ندارید.</p>
+        ),
+        "/planner",
+        !value,
+      );
+    }
     case "weakTopics":
       return shell(
         <ul className="space-y-1.5">
@@ -379,6 +405,37 @@ function renderWidget(
         !value,
       );
     }
+    case "rankEstimate": {
+      const value = data.widgets.rankEstimate;
+      return shell(
+        value?.enabled ? (
+          <div>
+            <p className="font-display text-3xl font-extrabold text-primary-deep" dir="ltr">
+              {toFaDigits(value.traz)}
+            </p>
+            <p className="mt-1 text-xs text-muted-fg">
+              تراز تخمینی · رتبه حدودی {toFaDigits(value.rank)} — غیررسمی
+            </p>
+          </div>
+        ) : (
+          <p className="text-xs text-muted-fg">
+            برای تخمین رتبه، حداقل ۳ آزمون و ۵ روز مطالعه ثبت کنید.
+          </p>
+        ),
+        "/reports",
+        !value?.enabled,
+      );
+    }
+    case "messagesUnread":
+      return shell(
+        <div>
+          <p className="font-display text-3xl font-extrabold text-primary-deep">
+            {toFaDigits(data.widgets.messagesUnread)}
+          </p>
+          <p className="mt-1 text-xs text-muted-fg">پیام خواندهنشده از پشتیبانی</p>
+        </div>,
+        "/messages",
+      );
     case "tutorQuickAsk":
       return shell(
         <ul className="space-y-1.5">

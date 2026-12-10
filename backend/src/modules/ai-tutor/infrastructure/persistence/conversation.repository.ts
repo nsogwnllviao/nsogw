@@ -25,6 +25,7 @@ export type ChatMessageRecord = {
   conversationId: string;
   role: MessageRole;
   content: string;
+  metaJson?: unknown;
   createdAt: Date;
   attachments: MessageAttachmentRecord[];
 };
@@ -34,6 +35,7 @@ export type ConversationRecord = {
   studentId: string;
   subject: string;
   title: string;
+  archivedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
   lastMessageAt: Date;
@@ -47,6 +49,21 @@ export type ConversationSummaryRecord = {
   preview: string;
   updatedAt: Date;
   messageCount: number;
+  archivedAt: Date | null;
+};
+
+export type ListConversationsQuery = {
+  q?: string;
+  page?: number;
+  pageSize?: number;
+  archived?: boolean;
+};
+
+export type ListConversationsResult = {
+  items: ConversationSummaryRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
 };
 
 export type DailyUsageRecord = {
@@ -71,6 +88,7 @@ export type NewMessageInput = {
   role: MessageRole;
   content: string;
   createdAt: Date;
+  metaJson?: unknown;
 };
 
 export type CreateConversationRecord = {
@@ -127,7 +145,10 @@ export type QuestionEventRecord = {
 export const CONVERSATION_REPOSITORY = Symbol('CONVERSATION_REPOSITORY');
 
 export interface ConversationRepository {
-  listSummaries(studentId: string): Promise<ConversationSummaryRecord[]>;
+  listSummaries(
+    studentId: string,
+    query?: ListConversationsQuery,
+  ): Promise<ListConversationsResult>;
   findByIdForStudent(
     id: string,
     studentId: string,
@@ -149,6 +170,16 @@ export interface ConversationRepository {
     input: UpdateAttachmentOcrInput,
   ): Promise<MessageAttachmentRecord>;
   deleteForStudent(id: string, studentId: string): Promise<boolean>;
+  updateConversation(
+    id: string,
+    studentId: string,
+    patch: { title?: string; archived?: boolean },
+  ): Promise<ConversationRecord | null>;
+  listMessagesPage(
+    id: string,
+    studentId: string,
+    options: { before?: Date; limit: number },
+  ): Promise<ChatMessageRecord[]>;
   getUsage(userId: string, day: Date): Promise<DailyUsageRecord>;
   listProgressConversations(
     studentId: string,

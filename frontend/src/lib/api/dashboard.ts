@@ -9,7 +9,6 @@ import {
   DashboardError,
   type DashboardErrorCode,
   type ParentDashboardData,
-  type StudentDashboardData,
 } from "@/lib/dashboard/types";
 
 const DASHBOARD_ERROR_CODES: DashboardErrorCode[] = [
@@ -37,16 +36,6 @@ function toDashboardError(error: unknown, fallback: string): DashboardError {
   const code = getApiErrorCode(error);
   const message = getApiErrorMessage(error) ?? fallback;
   return new DashboardError(isDashboardErrorCode(code) ? code : "UNAUTHORIZED", message);
-}
-
-export async function getStudentDashboard(): Promise<StudentDashboardData> {
-  requireSession();
-  try {
-    const { data } = await api.get<StudentDashboardData>("/dashboard/student");
-    return data;
-  } catch (error) {
-    throw toDashboardError(error, "بارگذاری داشبورد ناموفق بود.");
-  }
 }
 
 export async function getParentDashboard(

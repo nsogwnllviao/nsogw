@@ -9,11 +9,13 @@ export function toMessageInput(
   role: NewMessageInput['role'],
   content: string,
   at = new Date(),
+  metaJson?: unknown,
 ): NewMessageInput {
   return {
     id: newId(),
     role,
     content,
     createdAt: at,
+    ...(metaJson !== undefined ? { metaJson } : {}),
   };
 }

@@ -1,6 +1,6 @@
 # Phase 5 — Demo messenger
 
-- **Status:** planned
+- **Status:** done
 - **Goal:** a working student ↔ support/teacher demo messenger with unread state and a safe, non-production autoresponder.
 - **Depends on:** phase 0
 - **Estimate:** 5–7 days
@@ -97,3 +97,10 @@ cd ../frontend && npm run lint && npm run build
 
 1. `feat(messaging): threads, messages, read state`
 2. `feat(messaging): demo autoresponder and messages UI`
+
+## Progress log (2026-12-10) — done
+
+- Messaging module: threads/participants/direct messages, unread/read math, content rules, idempotent support thread, 20/60s send throttle, 404 for non-participants, dev/test-only `simulate-reply`.
+- Demo autoresponder runs on the next read/write only (≥4s delay, ≤3 canned replies) and is disabled in production; support account from `MESSAGING_SUPPORT_USER_ID` or first `platform_admin`.
+- Desktop `messagesUnread` widget + AppShell unread badge; frontend `/messages` two-pane workspace with visibility-aware 4s polling, optimistic send and debounced read.
+- Verified: domain/use-case specs, e2e idempotent thread → send → reply → read → hidden from others, frontend lint/build.

@@ -1032,4 +1032,30 @@ GitHub Actions روی PR و `main`: lint و build هر دو سمت؛ تست وا
 
 ---
 
+
+## ۲۱. پنل دانشآموز (فازهای ۰ تا ۷)
+
+همه فازهای نقشه docs/roadmap/student-panel/ پیادهمسازی شدهاند. وضعیت as-built:
+
+| قابلیت | ماژول / مسیر | منبع واقعی |
+|---|---|---|
+| دسکتاپ ویجتی | analytics → /dashboard/desktop, /dashboard/prefs | application/get-desktop.use-case.ts, frontend/src/components/desktop/ |
+| جلسات و آمار مطالعه | workspace → /study/* | domain/study-session.ts, domain/study-stats.ts |
+| آزمون، نمره و تحلیل | exam → /exams/*/attempts, /exams/analysis | application/*attempt*.use-case.ts |
+| معلم RAG و عامل ابزاری | knowledge + ai-tutor | AgentRunner, createTutorTools, SearchKnowledgeUseCase |
+| برنامهریز هوشمند | analytics + workspace → /study/plans/* | application/planner/generate-study-plan.use-case.ts |
+| پیامرسان دمو | messaging → /messaging/* | application/messaging.use-cases.ts, domain/thread.ts |
+| تخمین رتبه و کارنامه | analytics → /dashboard/student/estimate, /reports/report-card/* | domain/rank-estimate.ts, infrastructure/report-card.pdf.ts |
+| تاریخچه گفتگو | ai-tutor → /conversations?q&page&archived, PATCH /conversations/:id | application/list-conversations.use-case.ts, update-conversation.use-case.ts |
+
+نکات معماری جدید:
+
+- AgentRunner با AGENT_MAX_STEPS / AGENT_TIMEOUT_MS محدود است؛ ابزارها فقط از allowlist مشخص اجرا میشوند. خطای ابزار بهصورت پیام امن به مدل برمیگردد و محتوایی لاگ نمیشود.
+- جستجوی برداری از pgvector با $queryRaw پارامتره استفاده میکند؛ نبود کلید embeddingRetrieval را بدون خطای بوت خاموش میکند (RAG_ENABLED, EMBEDDING_*).
+- پیامرسان در production replyخودکار ندارد (MESSAGING_DEMO_AUTOREPLY فقط غیر production). حساب پشتیبانی از MESSAGING_SUPPORT_USER_ID یا نخستین platform_admin گرفته میشود.
+- تخمین رتبه همیشه official:false و دارای disclaimer صریح است؛ با کمتر از ۳ آزمون یا ۵ روز مطالعه enabled:false برگردانده میشود (RANK_ESTIMATION_ENABLED).
+- GET /conversations بدون پارامتر صفحهمبندی همان آرایه قدیمی را میدهد؛ با q/page/pageSize/archived شکل items/total/page/pageSize برگردانده میشود.
+- PDF کارنامه از همان فونت NotoNaskhArabic-Regular.ttf و RTL helper هفتگی استفاده میکند.
+
+---
 **نگهداری این سند:** با هر ماژول جدید، جدول جدید، یا اتصال واقعی Redis/MinIO/Billing همین فایل را به‌روز کنید تا از سند پیشنهاد (`edusmart-backend-architecture.md`) جدا و قابل اتکا بماند.

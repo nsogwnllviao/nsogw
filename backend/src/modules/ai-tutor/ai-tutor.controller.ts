@@ -3,10 +3,13 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
+  Query,
   Req,
   Res,
   UseFilters,
@@ -31,6 +34,11 @@ import { AiTutorExceptionFilter } from './ai-tutor.exception-filter';
 import { AiTutorDomainError } from './domain/ai-tutor.errors';
 import { CreateConversationDto, SendMessageDto } from './dto/chat.dto';
 import {
+  ConversationMessagesQueryDto,
+  ListConversationsQueryDto,
+  UpdateConversationDto,
+} from './dto/conversation-history.dto';
+import {
   ConversationResponseDto,
   ConversationSummaryResponseDto,
   DailyUsageResponseDto,
@@ -52,9 +60,34 @@ export class AiTutorController {
   @Get()
   @ApiOperation({ summary: 'List the current student conversations' })
   @ApiOkResponse({ type: [ConversationSummaryResponseDto] })
-  async list(@CurrentUser() user: AuthUser) {
-    const items = await this.tutor.list(user);
-    return items.map(serializeSummary);
+  async list(
+    @CurrentUser() user: AuthUser,
+    @Query() query: ListConversationsQueryDto,
+  ) {
+    const paginated =
+      query.q !== undefined ||
+      query.page !== undefined ||
+      query.pageSize !== undefined ||
+      query.archived !== undefined;
+    if (!paginated) {
+      const items = await this.tutor.list(user);
+      return items.map(serializeSummary);
+    }
+    const result = await this.tutor.listPage(user, {
+      q: query.q,
+      page: query.page,
+      pageSize: query.pageSize,
+      archived:
+        query.archived === undefined
+          ? undefined
+          : query.archived === 'true' || query.archived === '1',
+    });
+    return {
+      items: result.items.map(serializeSummary),
+      total: result.total,
+      page: result.page,
+      pageSize: result.pageSize,
+    };
   }
 
   @Post()
@@ -203,6 +236,59 @@ export class AiTutorController {
     }
   }
 
+  @Patch(':id')
+  @ApiOperation({ summary: 'Rename or archive a conversation' })
+  @ApiOkResponse({ type: ConversationResponseDto })
+  async update(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: UpdateConversationDto,
+  ) {
+    const conversation = await this.tutor.update(user, id, {
+      title: body.title,
+      archived:
+        body.archived === undefined
+          ? undefined
+          : body.archived === 'true' || body.archived === '1',
+    });
+    return serializeConversation(conversation);
+  }
+
+  @Get(':id/messages')
+  @ApiOperation({ summary: 'Older messages for a conversation (paginated)' })
+  async messages(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: ConversationMessagesQueryDto,
+  ) {
+    return this.tutor.messages(
+      user,
+      id,
+      query.before ? new Date(query.before) : null,
+      query.limit ?? 30,
+    );
+  }
+
+  @Get(':id/export')
+  @Header('Content-Type', 'text/plain; charset=utf-8')
+  @ApiOperation({ summary: 'Export a conversation as plain text' })
+  async export(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const conversation = await this.tutor.getById(user, id);
+    const lines = [
+      `${conversation.title} — ${conversation.subject}`,
+      ...conversation.messages
+        .filter((message) => message.role !== 'system')
+        .map(
+          (message) =>
+            `${message.role === 'user' ? 'دانشآموز' : 'معلم'}: ${message.content}`,
+        ),
+    ];
+    return lines.join('\n\n');
+  }
+
   @Delete(':id')
   @HttpCode(204)
   @ApiOperation({ summary: 'Delete a conversation' })
@@ -225,6 +311,7 @@ export function serializeConversation(conversation: ConversationRecord) {
       id: message.id,
       role: message.role,
       content: message.content,
+      metaJson: message.metaJson ?? null,
       createdAt: message.createdAt.toISOString(),
       attachments: (message.attachments ?? []).map((attachment) => ({
         id: attachment.id,
@@ -247,5 +334,6 @@ function serializeSummary(item: ConversationSummaryRecord) {
     preview: item.preview,
     updatedAt: item.updatedAt.toISOString(),
     messageCount: item.messageCount,
+    archivedAt: item.archivedAt ? item.archivedAt.toISOString() : null,
   };
 }

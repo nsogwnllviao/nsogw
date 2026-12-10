@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { AuthUser } from '../../../common/auth';
 import { subjectLabel } from '../../ai-tutor/domain/subjects';
 import { ExamFacade } from '../../exam/application/exam.facade';
+import { MessagingFacade } from '../../messaging/application/messaging.facade';
 import { ProfileFacade } from '../../profile/application/profile.facade';
 import { WorkspaceFacade } from '../../workspace/application/workspace.facade';
 import { dateToDayKey } from '../../workspace/domain/dates';
@@ -17,6 +18,7 @@ import {
   AssembleProgressUseCase,
   rethrowProfileError,
 } from './assemble-progress.use-case';
+import { EstimateRankUseCase } from './estimate-rank.use-case';
 import { GetDashboardPrefsUseCase } from './get-dashboard-prefs.use-case';
 import { assertStudent } from './role-access';
 
@@ -39,6 +41,8 @@ export class GetDesktopUseCase {
     private readonly assemble: AssembleProgressUseCase,
     private readonly getPrefs: GetDashboardPrefsUseCase,
     private readonly exams: ExamFacade,
+    @Optional() private readonly messaging?: MessagingFacade,
+    @Optional() private readonly rank?: EstimateRankUseCase,
   ) {}
 
   async execute(authUser: AuthUser): Promise<DesktopResponse> {
@@ -53,6 +57,9 @@ export class GetDesktopUseCase {
       tasksResult,
       lastExamResult,
       nextExamResult,
+      activePlanResult,
+      unreadResult,
+      rankResult,
     ] = await Promise.allSettled([
       this.profiles.studentSnapshot(authUser.id).catch(rethrowProfileError),
       this.getPrefs.execute(authUser),
@@ -64,6 +71,15 @@ export class GetDesktopUseCase {
       }),
       this.exams.getLastExamScore(authUser.id),
       this.exams.getNextExamForStudent(authUser.id),
+      typeof this.workspace.getActivePlanToday === 'function'
+        ? this.workspace.getActivePlanToday(authUser.id)
+        : Promise.reject(new Error('active plan unavailable')),
+      this.messaging
+        ? this.messaging.unreadForStudent(authUser.id)
+        : Promise.reject(new Error('messaging unavailable')),
+      this.rank
+        ? this.rank.execute(authUser).catch(() => null)
+        : Promise.reject(new Error('rank unavailable')),
     ]);
 
     // Identity and preference ordering are required to render the page at all.
@@ -76,6 +92,7 @@ export class GetDesktopUseCase {
     const tasks = valueOf(tasksResult);
     const lastExamScore = valueOf(lastExamResult);
     const nextExam = valueOf(nextExamResult);
+    const activePlan = valueOf(activePlanResult);
 
     const availability: Record<string, WidgetAvailability> = {
       ...unavailableWidgets(),
@@ -91,6 +108,9 @@ export class GetDesktopUseCase {
     mark('todayTasks', tasks != null);
     mark('lastExamScore', lastExamResult.status === 'fulfilled');
     mark('nextExam', nextExamResult.status === 'fulfilled');
+    mark('activePlan', activePlanResult.status === 'fulfilled');
+    mark('messagesUnread', unreadResult.status === 'fulfilled');
+    mark('rankEstimate', rankResult.status === 'fulfilled');
 
     const weakTopics: TopicMasteryView[] = progress
       ? progress.weakTopics.map((topic) => ({
@@ -170,11 +190,27 @@ export class GetDesktopUseCase {
               estimatedMinutesToday: tasks.summary.estimatedMinutesToday,
             }
           : null,
-        activePlan: null,
+        activePlan: activePlan
+          ? {
+              planId: activePlan.planId,
+              title: activePlan.title,
+              itemsToday: activePlan.itemsToday.map((item) => ({
+                id: item.id,
+                day: item.day,
+                subject: item.subject,
+                topic: item.topic,
+                title: item.title,
+                durationMinutes: item.durationMinutes,
+                kind: item.kind,
+                taskId: item.taskId,
+                sortOrder: item.sortOrder,
+              })),
+            }
+          : null,
         weakTopics,
         nextExam,
         lastExamScore,
-        rankEstimate: null,
+        rankEstimate: valueOf(rankResult) ?? null,
         weeklyTrend: progress
           ? progress.weeklyTrend.map((week) => ({
               weekLabel: week.weekLabel,
@@ -183,7 +219,7 @@ export class GetDesktopUseCase {
             }))
           : [],
         tutorQuickAsk: { suggestedPrompts: prompts },
-        messagesUnread: 0,
+        messagesUnread: valueOf(unreadResult) ?? 0,
       },
       availability: availability,
       generatedAt: new Date().toISOString(),

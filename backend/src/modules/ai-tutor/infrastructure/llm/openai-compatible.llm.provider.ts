@@ -5,12 +5,18 @@ import type {
   LlmCompletionInput,
   LlmProvider,
   LlmStreamOptions,
+  LlmToolCall,
+  LlmTurnResult,
 } from './llm.provider';
 
 type OpenAiChatResponse = {
   choices?: Array<{
     message?: {
-      content?: string | Array<{ type?: string; text?: string }>;
+      content?: string | Array<{ type?: string; text?: string }> | null;
+      tool_calls?: Array<{
+        id?: string;
+        function?: { name?: string; arguments?: string };
+      }>;
     };
     delta?: {
       content?: string | Array<{ type?: string; text?: string }>;
@@ -38,6 +44,90 @@ export class OpenAiCompatibleLlmProvider implements LlmProvider {
       );
     }
     return content;
+  }
+
+  async completeWithTools(input: LlmCompletionInput): Promise<LlmTurnResult> {
+    const apiKey = (this.config.get<string>('app.llm.apiKey') ?? '').trim();
+    if (!apiKey) {
+      throw new AiTutorDomainError(
+        'LLM_UNAVAILABLE',
+        'سرویس معلم هوشمند پیکربندی نشده است. لطفاً بعداً تلاش کنید.',
+      );
+    }
+    const baseUrl = (
+      this.config.get<string>('app.llm.baseUrl') ?? 'https://api.openai.com/v1'
+    ).replace(/\/+$/, '');
+    const model = this.config.get<string>('app.llm.model') ?? 'gpt-4o-mini';
+    const timeoutMs = this.config.get<number>('app.llm.timeoutMs') ?? 60_000;
+
+    const body = {
+      model,
+      temperature: 0.4,
+      stream: false,
+      messages: input.messages,
+      ...(input.tools?.length ? { tools: input.tools } : {}),
+      ...(input.toolChoice ? { tool_choice: input.toolChoice } : {}),
+      ...(input.responseFormat
+        ? { response_format: input.responseFormat }
+        : {}),
+    };
+
+    let payload: OpenAiChatResponse | null = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      let response: Response;
+      try {
+        response = await fetch(`${baseUrl}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(
+            attempt === 0
+              ? body
+              : {
+                  ...body,
+                  tools: undefined,
+                  tool_choice: undefined,
+                  response_format: undefined,
+                },
+          ),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch {
+        this.logger.warn('LLM tool request failed without payload');
+        throw new AiTutorDomainError(
+          'LLM_UNAVAILABLE',
+          'دریافت پاسخ از معلم هوشمند ناموفق بود. لطفاً دوباره تلاش کنید.',
+        );
+      }
+      if (response.ok) {
+        payload = (await response
+          .json()
+          .catch(() => null)) as OpenAiChatResponse | null;
+        break;
+      }
+      const unsupportedTools =
+        attempt === 0 && input.tools?.length && response.status === 400;
+      this.logger.warn(`LLM tool HTTP ${response.status} without payload`);
+      if (!unsupportedTools) {
+        throw new AiTutorDomainError(
+          'LLM_UNAVAILABLE',
+          'دریافت پاسخ از معلم هوشمند ناموفق بود. لطفاً دوباره تلاش کنید.',
+        );
+      }
+    }
+
+    const message = payload?.choices?.[0]?.message;
+    const content = plainContent(message?.content);
+    const toolCalls: LlmToolCall[] = (message?.tool_calls ?? [])
+      .map((call) => ({
+        id: call.id ?? '',
+        name: call.function?.name ?? '',
+        arguments: call.function?.arguments ?? '{}',
+      }))
+      .filter((call) => call.name.length > 0);
+    return { content, toolCalls };
   }
 
   async *stream(
@@ -163,4 +253,17 @@ export class OpenAiCompatibleLlmProvider implements LlmProvider {
     }
     return null;
   }
+}
+
+function plainContent(
+  raw: string | Array<{ text?: string }> | null | undefined,
+): string | null {
+  if (typeof raw === 'string') return raw;
+  if (Array.isArray(raw)) {
+    const text = raw
+      .map((part) => (typeof part.text === 'string' ? part.text : ''))
+      .join('');
+    return text.length > 0 ? text : null;
+  }
+  return null;
 }

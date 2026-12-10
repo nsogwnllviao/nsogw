@@ -1,6 +1,6 @@
 # Phase 3 — RAG knowledge base and agent tutor
 
-- **Status:** planned
+- **Status:** done
 - **Goal:** a tool-using tutor grounded in textbooks and internal content, with citations, plus an admin ingestion workflow.
 - **Depends on:** phase 0
 - **Estimate:** 10–14 days
@@ -106,3 +106,12 @@ cd ../frontend && npm run lint && npm run build
 1. `feat(knowledge): module, embedding provider, ingestion and retrieval`
 2. `feat(ai): tool-calling provider and agent runner`
 3. `feat(ai): grounded tutor with citations and admin knowledge UI`
+
+## Progress log (2026-12-09/10) — done
+
+- Knowledge module: chunking, file rules, PDF/text extraction (`unpdf`), OpenAI-compatible + fake embeddings, Prisma pgvector repository + in-memory double, ingest/search/list/delete/reindex use cases, admin CRUD + search routes.
+- LLM tool contract + `AgentRunner` with allowlist, Zod validation, timeout/step budget, terminal tools and safe tool errors; tutor tools (search_textbook + four student tools); planner tools live in analytics.
+- Assistant messages persist `metaJson.citations` + `metaJson.agent`; SSE emits additive `tool` and `citations` events with fallback to the legacy stream. Prompt injection rules added to `prompt-policy.ts`.
+- Frontend: `/admin/knowledge` workspace (upload/paste/list/status/reindex/delete/search), chat citation rendering + transient tool status.
+- Seeds: `npm run prisma:seed:knowledge` adds three original non-production sample texts.
+- Verified: backend unit + e2e (RAG citation and RAG-disabled scenarios), frontend lint/build.

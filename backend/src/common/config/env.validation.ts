@@ -62,6 +62,7 @@ export const envSchema = z
     AGENT_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
     EXAM_ESSAY_LLM_GRADING: booleanString.default(false),
     MESSAGING_DEMO_AUTOREPLY: booleanString.default(false),
+    MESSAGING_SUPPORT_USER_ID: z.string().optional().default(''),
     RANK_ESTIMATION_ENABLED: booleanString.default(true),
 
     PAYMENT_PROVIDER: z.enum(['fake', 'zarinpal']).default('fake'),

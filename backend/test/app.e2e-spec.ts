@@ -5,7 +5,12 @@ import {
   FastifyAdapter,
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
+import { ConfigService } from '@nestjs/config';
 import { AppModule } from '../src/app.module';
+import { PrismaService } from '../src/prisma/prisma.service';
+import { LLM_PROVIDER } from '../src/modules/ai-tutor/infrastructure/llm/llm.provider';
+import { FakeLlmProvider } from '../src/modules/ai-tutor/testing/fake-llm.provider';
+import { KnowledgeFacade } from '../src/modules/knowledge/application/knowledge.facade';
 import { MAILER } from '../src/modules/mail/domain/mailer';
 import { InMemoryMailer } from '../src/modules/mail/testing/in-memory.mailer';
 
@@ -21,6 +26,7 @@ describe('Novis API (e2e)', () => {
   let app: NestFastifyApplication;
   let accessToken: string;
   let email: string;
+  let createdUserId: string;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -62,6 +68,7 @@ describe('Novis API (e2e)', () => {
     }
     const created = JSON.parse(registered.payload) as AuthBody;
     accessToken = created.accessToken;
+    createdUserId = created.user.id;
   }, 60_000);
 
   afterAll(async () => {
@@ -640,6 +647,426 @@ describe('Novis API (e2e)', () => {
     expect((JSON.parse(participants.payload) as { total: number }).total).toBe(
       1,
     );
+  }, 60_000);
+
+  it('grounds a tutor answer in an ingested document and disables retrieval on demand', async () => {
+    const adminEmail = `e2e-admin-${randomUUID()}@novis.test`;
+    const registered = await inject('POST', `${API}/auth/register`, {
+      payload: {
+        email: adminEmail,
+        password: 'ci-pass-1234',
+        fullName: 'مدیر دانشنامه',
+        role: 'teacher',
+        acceptedTerms: true,
+      },
+    });
+    expect(registered.statusCode).toBe(201);
+    const adminToken = (JSON.parse(registered.payload) as AuthBody).accessToken;
+    await app.get(PrismaService).user.update({
+      where: { email: adminEmail },
+      data: { role: 'platform_admin' },
+    });
+
+    const config = app.get(ConfigService);
+    const originalRag = config.get<boolean>('app.rag.enabled');
+    config.set('app.rag.enabled', true);
+    const content = `فصل اول: مشتق (${randomUUID()})\n${'مشتق تابعی است که نرخ تغییرات آن را نشان می\u200dدهد. '.repeat(30)}`;
+    const denied = await inject('POST', `${API}/knowledge/documents/text`, {
+      token: accessToken,
+      payload: { title: 'منبع آزمون', subject: 'math', content },
+    });
+    expect(denied.statusCode).toBe(403);
+
+    const created = await inject('POST', `${API}/knowledge/documents/text`, {
+      token: adminToken,
+      payload: { title: 'منبع مشتق', subject: 'math', content },
+    });
+    expect(created.statusCode).toBe(201);
+    const documentId = (JSON.parse(created.payload) as { id: string }).id;
+    await app.get(KnowledgeFacade).waitForIdle();
+
+    const ready = await inject(
+      'GET',
+      `${API}/knowledge/documents/${documentId}`,
+      {
+        token: adminToken,
+      },
+    );
+    expect(ready.statusCode).toBe(200);
+    expect(JSON.parse(ready.payload)).toMatchObject({
+      status: 'ready',
+      title: 'منبع مشتق',
+    });
+
+    const conversation = await inject('POST', `${API}/conversations`, {
+      token: accessToken,
+      payload: { subject: 'math' },
+    });
+    expect(conversation.statusCode).toBe(201);
+    const conversationId = (JSON.parse(conversation.payload) as { id: string })
+      .id;
+
+    const storedChunk = await app.get(PrismaService).knowledgeChunk.findFirst({
+      where: { documentId },
+      orderBy: { chunkIndex: 'asc' },
+    });
+    expect(storedChunk?.content.length).toBeGreaterThan(0);
+    const llm = app.get<FakeLlmProvider>(LLM_PROVIDER);
+    llm.queueTurn({
+      toolCalls: [
+        {
+          id: 'rag-1',
+          name: 'search_textbook',
+          arguments: JSON.stringify({ query: 'مشتق', subject: 'math' }),
+        },
+      ],
+    });
+    llm.queueTurn({ content: 'پاسخ بر اساس کتاب' });
+    const grounded = await inject(
+      'POST',
+      `${API}/conversations/${conversationId}/messages`,
+      { token: accessToken, payload: { content: 'مشتق را توضیح بده' } },
+    );
+    expect(grounded.statusCode).toBe(200);
+    const groundedBody = JSON.parse(grounded.payload) as {
+      messages: Array<{
+        role: string;
+        metaJson?: { citations?: Array<{ title: string }> };
+      }>;
+    };
+    const assistant = groundedBody.messages
+      .filter((m) => m.role === 'assistant')
+      .pop();
+    expect(assistant?.metaJson?.citations?.[0]?.title).toBe('منبع مشتق');
+
+    config.set('app.rag.enabled', false);
+    llm.turns.length = 0;
+    const plain = await inject(
+      'POST',
+      `${API}/conversations/${conversationId}/messages`,
+      { token: accessToken, payload: { content: 'سوال دوم' } },
+    );
+    expect(plain.statusCode).toBe(200);
+    const plainBody = JSON.parse(plain.payload) as {
+      messages: Array<{ role: string; metaJson?: { citations?: unknown[] } }>;
+    };
+    const plainAssistant = plainBody.messages
+      .filter((m) => m.role === 'assistant')
+      .pop();
+    expect(plainAssistant?.metaJson ?? null).toBeNull();
+    config.set('app.rag.enabled', originalRag);
+  }, 60_000);
+
+  it('generates, edits and applies a study plan idempotently', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Tehran',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+    const weekday = (new Date(`${today}T12:00:00+03:30`).getUTCDay() + 1) % 7;
+    const weekStart = new Date(`${today}T00:00:00.000Z`);
+    weekStart.setUTCDate(weekStart.getUTCDate() - weekday);
+    const day = weekStart.toISOString().slice(0, 10);
+
+    const llm = app.get<FakeLlmProvider>(LLM_PROVIDER);
+    llm.queueTurn({
+      content: JSON.stringify({
+        weekStart: day,
+        title: 'برنامه آزمونی',
+        rationale: 'بر اساس نقاط ضعف',
+        items: [
+          {
+            day,
+            subject: 'math',
+            topic: 'معادله درجه دو',
+            title: 'مرور معادله',
+            durationMinutes: 45,
+          },
+        ],
+      }),
+    });
+
+    const generated = await inject('POST', `${API}/study/plans/generate`, {
+      token: accessToken,
+      payload: { weekStart: day, dailyMinutes: 60 },
+    });
+    expect(generated.statusCode).toBe(200);
+    const draft = JSON.parse(generated.payload) as {
+      id: string;
+      status: string;
+      fallback: boolean;
+      items: Array<{ id: string; durationMinutes: number }>;
+    };
+    expect(draft.status).toBe('draft');
+    expect(draft.fallback).toBe(false);
+    expect(draft.items).toHaveLength(1);
+
+    const patched = await inject('PATCH', `${API}/study/plans/${draft.id}`, {
+      token: accessToken,
+      payload: {
+        items: [
+          {
+            id: draft.items[0].id,
+            day,
+            subject: 'math',
+            title: 'مرور اصلاحشده',
+            durationMinutes: 30,
+          },
+        ],
+      },
+    });
+    expect(patched.statusCode).toBe(200);
+
+    const applied = await inject(
+      'POST',
+      `${API}/study/plans/${draft.id}/apply`,
+      { token: accessToken },
+    );
+    expect(applied.statusCode).toBe(200);
+    expect(JSON.parse(applied.payload)).toMatchObject({ status: 'active' });
+
+    const again = await inject('POST', `${API}/study/plans/${draft.id}/apply`, {
+      token: accessToken,
+    });
+    expect(again.statusCode).toBe(200);
+
+    const tasks = await inject('GET', `${API}/tasks`, { token: accessToken });
+    expect(tasks.statusCode).toBe(200);
+    const taskBody = JSON.parse(tasks.payload) as {
+      items: Array<{ title: string }>;
+    };
+    expect(
+      taskBody.items.filter((task) => task.title === 'مرور اصلاحشده'),
+    ).toHaveLength(1);
+
+    const otherEmail = `e2e-other-plan-${randomUUID()}@novis.test`;
+    const otherRegister = await inject('POST', `${API}/auth/register`, {
+      payload: {
+        email: otherEmail,
+        password: 'ci-pass-1234',
+        fullName: 'دانشآموز دیگری',
+        role: 'student',
+        acceptedTerms: true,
+        parentalConsent: true,
+      },
+    });
+    expect(otherRegister.statusCode).toBe(201);
+    const otherToken = (JSON.parse(otherRegister.payload) as AuthBody)
+      .accessToken;
+    const denied = await inject('GET', `${API}/study/plans/${draft.id}`, {
+      token: otherToken,
+    });
+    expect(denied.statusCode).toBe(404);
+  }, 60_000);
+
+  it('opens a demo support thread, replies, reads and hides it from others', async () => {
+    const supportEmail = `e2e-support-${randomUUID()}@novis.test`;
+    const registered = await inject('POST', `${API}/auth/register`, {
+      payload: {
+        email: supportEmail,
+        password: 'ci-pass-1234',
+        fullName: 'پشتیبانی آزمون',
+        role: 'teacher',
+        acceptedTerms: true,
+      },
+    });
+    expect(registered.statusCode).toBe(201);
+    await app.get(PrismaService).user.update({
+      where: { email: supportEmail },
+      data: { role: 'platform_admin' },
+    });
+
+    const opened = await inject('POST', `${API}/messaging/threads`, {
+      token: accessToken,
+      payload: {},
+    });
+    expect(opened.statusCode).toBe(201);
+    const threadId = (JSON.parse(opened.payload) as { thread: { id: string } })
+      .thread.id;
+
+    const again = await inject('POST', `${API}/messaging/threads`, {
+      token: accessToken,
+      payload: {},
+    });
+    expect(again.statusCode).toBe(200);
+    expect(
+      (JSON.parse(again.payload) as { thread: { id: string } }).thread.id,
+    ).toBe(threadId);
+
+    const sent = await inject(
+      'POST',
+      `${API}/messaging/threads/${threadId}/messages`,
+      { token: accessToken, payload: { content: 'سوال من درباره مشتق است' } },
+    );
+    expect(sent.statusCode).toBe(201);
+
+    const reply = await inject(
+      'POST',
+      `${API}/messaging/threads/${threadId}/simulate-reply`,
+      { token: accessToken, payload: { content: 'پاسخ دمو' } },
+    );
+    expect(reply.statusCode).toBe(201);
+
+    const messages = await inject(
+      'GET',
+      `${API}/messaging/threads/${threadId}/messages`,
+      { token: accessToken },
+    );
+    expect(messages.statusCode).toBe(200);
+    const body = JSON.parse(messages.payload) as Array<{ content: string }>;
+    expect(body.map((message) => message.content)).toEqual(
+      expect.arrayContaining(['پاسخ دمو']),
+    );
+
+    const read = await inject(
+      'POST',
+      `${API}/messaging/threads/${threadId}/read`,
+      { token: accessToken },
+    );
+    expect(read.statusCode).toBe(200);
+    expect(JSON.parse(read.payload)).toMatchObject({ unreadCount: 0 });
+
+    const otherEmail = `e2e-other-message-${randomUUID()}@novis.test`;
+    const otherRegister = await inject('POST', `${API}/auth/register`, {
+      payload: {
+        email: otherEmail,
+        password: 'ci-pass-1234',
+        fullName: 'دانشآموز بیگانه',
+        role: 'student',
+        acceptedTerms: true,
+        parentalConsent: true,
+      },
+    });
+    expect(otherRegister.statusCode).toBe(201);
+    const otherToken = (JSON.parse(otherRegister.payload) as AuthBody)
+      .accessToken;
+    const hidden = await inject(
+      'GET',
+      `${API}/messaging/threads/${threadId}/messages`,
+      { token: otherToken },
+    );
+    expect(hidden.statusCode).toBe(404);
+  }, 60_000);
+
+  it('serves an honest rank estimate and a Persian report card PDF', async () => {
+    await app.get(PrismaService).rankBenchmark.upsert({
+      where: {
+        year_track_traz: { year: 1404, track: 'math-physics', traz: 10000 },
+      },
+      create: {
+        year: 1404,
+        track: 'math-physics',
+        traz: 10000,
+        rank: 1000,
+        source: 'illustrative',
+      },
+      update: { rank: 1000 },
+    });
+
+    const estimate = await inject('GET', `${API}/dashboard/student/estimate`, {
+      token: accessToken,
+    });
+    expect(estimate.statusCode).toBe(200);
+    const estimateBody = JSON.parse(estimate.payload) as {
+      enabled: boolean;
+      reason?: string;
+    };
+    expect(estimateBody.enabled === false ? estimateBody.reason : 'ok').toMatch(
+      /insufficient_data|ok/,
+    );
+
+    const card = await inject(
+      'GET',
+      `${API}/reports/report-card/${createdUserId}`,
+      {
+        token: accessToken,
+      },
+    );
+    expect(card.statusCode).toBe(200);
+    expect(JSON.parse(card.payload)).toMatchObject({
+      student: { id: createdUserId },
+    });
+
+    const pdf = await inject(
+      'GET',
+      `${API}/reports/report-card/${createdUserId}/pdf`,
+      { token: accessToken },
+    );
+    expect(pdf.statusCode).toBe(200);
+    expect(pdf.headers['content-type']).toContain('application/pdf');
+    expect(pdf.rawPayload.slice(0, 4).toString()).toBe('%PDF');
+
+    const denied = await inject(
+      'GET',
+      `${API}/reports/report-card/${randomUUID()}`,
+      { token: accessToken },
+    );
+    expect(denied.statusCode).toBe(403);
+  }, 60_000);
+
+  it('searches, renames and archives conversations without breaking the list', async () => {
+    const created = await inject('POST', `${API}/conversations`, {
+      token: accessToken,
+      payload: { subject: 'math', firstMessage: 'جستجوی ویژه ۱۲۳' },
+    });
+    expect(created.statusCode).toBe(201);
+    const id = (JSON.parse(created.payload) as { id: string }).id;
+
+    const legacy = await inject('GET', `${API}/conversations`, {
+      token: accessToken,
+    });
+    expect(Array.isArray(JSON.parse(legacy.payload))).toBe(true);
+
+    const searched = await inject(
+      'GET',
+      `${API}/conversations?q=${encodeURIComponent('جستجوی ویژه')}`,
+      { token: accessToken },
+    );
+    expect(searched.statusCode).toBe(200);
+    const body = JSON.parse(searched.payload) as {
+      items: Array<{ id: string }>;
+      total: number;
+    };
+    expect(body.items.some((item) => item.id === id)).toBe(true);
+    expect(body.total).toBeGreaterThanOrEqual(1);
+
+    const renamed = await inject('PATCH', `${API}/conversations/${id}`, {
+      token: accessToken,
+      payload: { title: 'گفتگوی تغییرنامشته' },
+    });
+    expect(renamed.statusCode).toBe(200);
+    expect(JSON.parse(renamed.payload)).toMatchObject({
+      title: 'گفتگوی تغییرنامشته',
+    });
+
+    const archived = await inject('PATCH', `${API}/conversations/${id}`, {
+      token: accessToken,
+      payload: { archived: true },
+    });
+    expect(archived.statusCode).toBe(200);
+
+    const activeList = await inject('GET', `${API}/conversations`, {
+      token: accessToken,
+    });
+    expect(
+      (JSON.parse(activeList.payload) as Array<{ id: string }>).some(
+        (item) => item.id === id,
+      ),
+    ).toBe(false);
+
+    const archivedList = await inject(
+      'GET',
+      `${API}/conversations?archived=true`,
+      { token: accessToken },
+    );
+    expect(
+      (
+        JSON.parse(archivedList.payload) as {
+          items: Array<{ id: string }>;
+        }
+      ).items.some((item) => item.id === id),
+    ).toBe(true);
   }, 60_000);
 });
 

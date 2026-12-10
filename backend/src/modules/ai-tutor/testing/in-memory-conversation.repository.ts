@@ -8,10 +8,11 @@ import {
   type AppendTurnRecord,
   type ConversationRecord,
   type ConversationRepository,
-  type ConversationSummaryRecord,
   type CreateAttachmentInput,
   type CreateConversationRecord,
   type DailyUsageRecord,
+  type ListConversationsQuery,
+  type ListConversationsResult,
   type MessageAttachmentRecord,
   type ProgressConversationRecord,
   type QuestionEventRecord,
@@ -61,9 +62,20 @@ export class InMemoryConversationRepository implements ConversationRepository {
     this.usage.set(this.usageKey(userId, usage.date), { ...usage });
   }
 
-  async listSummaries(studentId: string): Promise<ConversationSummaryRecord[]> {
-    return [...this.conversations.values()]
+  async listSummaries(
+    studentId: string,
+    query: ListConversationsQuery = {},
+  ): Promise<ListConversationsResult> {
+    const needle = (query.q ?? '').trim().toLocaleLowerCase('fa');
+    const items = [...this.conversations.values()]
       .filter((item) => item.studentId === studentId)
+      .filter((item) =>
+        query.archived === undefined
+          ? true
+          : query.archived
+            ? item.archivedAt != null
+            : item.archivedAt == null,
+      )
       .sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime())
       .map((item) => ({
         id: item.id,
@@ -74,7 +86,22 @@ export class InMemoryConversationRepository implements ConversationRepository {
         messageCount: item.messages.filter(
           (message) => message.role !== 'system',
         ).length,
-      }));
+        archivedAt: item.archivedAt ?? null,
+      }))
+      .filter(
+        (item) =>
+          !needle ||
+          item.title.toLocaleLowerCase('fa').includes(needle) ||
+          item.preview.toLocaleLowerCase('fa').includes(needle),
+      );
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 20;
+    return {
+      items: items.slice((page - 1) * pageSize, page * pageSize),
+      total: items.length,
+      page,
+      pageSize,
+    };
   }
 
   async findByIdForStudent(
@@ -95,6 +122,7 @@ export class InMemoryConversationRepository implements ConversationRepository {
       studentId: input.studentId,
       subject: input.subject,
       title: input.title,
+      archivedAt: null,
       createdAt: input.createdAt,
       updatedAt: input.lastMessageAt,
       lastMessageAt: input.lastMessageAt,
@@ -103,6 +131,7 @@ export class InMemoryConversationRepository implements ConversationRepository {
         conversationId: input.id,
         role: message.role,
         content: message.content,
+        metaJson: message.metaJson ?? null,
         createdAt: message.createdAt,
         attachments: [],
       })),
@@ -128,6 +157,7 @@ export class InMemoryConversationRepository implements ConversationRepository {
         conversationId: existing.id,
         role: message.role,
         content: message.content,
+        metaJson: message.metaJson ?? null,
         createdAt: message.createdAt,
         attachments: [],
       })),
@@ -215,6 +245,35 @@ export class InMemoryConversationRepository implements ConversationRepository {
       }
     }
     return true;
+  }
+
+  async updateConversation(
+    id: string,
+    studentId: string,
+    patch: { title?: string; archived?: boolean },
+  ) {
+    const row = this.conversations.get(id);
+    if (!row || row.studentId !== studentId) return null;
+    if (patch.title !== undefined) row.title = patch.title;
+    if (patch.archived !== undefined) {
+      row.archivedAt = patch.archived ? new Date() : null;
+    }
+    return this.hydrate(cloneConversation(row));
+  }
+
+  async listMessagesPage(
+    id: string,
+    studentId: string,
+    options: { before?: Date; limit: number },
+  ) {
+    const row = this.conversations.get(id);
+    if (!row || row.studentId !== studentId) return [];
+    return row.messages
+      .filter(
+        (message) => !options.before || message.createdAt < options.before,
+      )
+      .slice(-options.limit)
+      .map((message) => ({ ...message }));
   }
 
   async listProgressConversations(

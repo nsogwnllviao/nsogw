@@ -1,10 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { AuthUser } from '../../../common/auth';
 import { MediaFacade } from '../../media/application/media.facade';
 import type {
   ConversationRecord,
   ConversationSummaryRecord,
   DailyUsageRecord,
+  ListConversationsQuery,
+  ListConversationsResult,
   ProgressConversationRecord,
   QuestionEventRecord,
 } from '../infrastructure/persistence/conversation.repository';
@@ -15,6 +17,10 @@ import { GetDailyUsageUseCase } from './get-daily-usage.use-case';
 import { GetProgressSignalsUseCase } from './get-progress-signals.use-case';
 import { hydrateConversationMedia } from './hydrate-media';
 import { ListConversationsUseCase } from './list-conversations.use-case';
+import {
+  GetConversationMessagesUseCase,
+  UpdateConversationUseCase,
+} from './update-conversation.use-case';
 import {
   SendMessageUseCase,
   type TutorStreamEvent,
@@ -36,10 +42,37 @@ export class AiTutorFacade {
     private readonly progressSignals: GetProgressSignalsUseCase,
     private readonly uploadAttachment: UploadAttachmentUseCase,
     private readonly media: MediaFacade,
+    @Optional()
+    private readonly updateConversationUseCase?: UpdateConversationUseCase,
+    @Optional()
+    private readonly conversationMessages?: GetConversationMessagesUseCase,
   ) {}
 
   list(authUser: AuthUser): Promise<ConversationSummaryRecord[]> {
     return this.listConversations.execute(authUser);
+  }
+
+  listPage(
+    authUser: AuthUser,
+    query: ListConversationsQuery,
+  ): Promise<ListConversationsResult> {
+    return this.listConversations.executePage(authUser, query);
+  }
+
+  update(
+    authUser: AuthUser,
+    id: string,
+    patch: { title?: string; archived?: boolean },
+  ): Promise<ConversationRecord> {
+    if (!this.updateConversationUseCase)
+      throw new Error('Conversation update unavailable');
+    return this.updateConversationUseCase.execute(authUser, id, patch);
+  }
+
+  messages(authUser: AuthUser, id: string, before: Date | null, limit: number) {
+    if (!this.conversationMessages)
+      throw new Error('Conversation messages unavailable');
+    return this.conversationMessages.execute(authUser, id, before, limit);
   }
 
   async getById(authUser: AuthUser, id: string): Promise<ConversationRecord> {

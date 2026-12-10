@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { MessageSquarePlus, Trash2, X } from "lucide-react";
+import { Archive, History, MessageSquarePlus, Pencil, Search, Trash2, X } from "lucide-react";
 import { SUBJECTS } from "@/lib/auth/types";
 import type { ConversationSummary, DailyUsage } from "@/lib/chat/types";
 import { needsRenewalCta } from "@/lib/chat/types";
@@ -15,6 +16,11 @@ type ChatSidebarProps = {
   onSelect: (id: string) => void;
   onNew: () => void;
   onDelete: (id: string) => void;
+  onRename?: (id: string, title: string) => void;
+  onArchive?: (id: string) => void;
+  onSearch?: (query: string) => void;
+  onLoadMore?: () => void;
+  hasMore?: boolean;
 };
 
 function formatRelative(iso: string) {
@@ -41,7 +47,23 @@ export function ChatSidebar({
   onSelect,
   onNew,
   onDelete,
+  onRename,
+  onArchive,
+  onSearch,
+  onLoadMore,
+  hasMore,
 }: ChatSidebarProps) {
+  const [search, setSearch] = useState("");
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [draftTitle, setDraftTitle] = useState("");
+
+  useEffect(() => {
+    if (!onSearch) return;
+    const timer = setTimeout(() => onSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search, onSearch]);
+
   return (
     <>
       {open ? (
@@ -74,6 +96,21 @@ export function ChatSidebar({
         </div>
 
         <div className="border-b border-border/70 px-4 py-3">
+          {onSearch ? (
+            <label className="mb-2 block">
+              <span className="sr-only">جستجوی گفتگوها</span>
+              <span className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3">
+                <Search className="h-4 w-4 text-muted-fg" aria-hidden />
+                <input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  maxLength={100}
+                  placeholder="جستجو در گفتگوها…"
+                  className="min-h-10 w-full bg-transparent text-sm outline-none"
+                />
+              </span>
+            </label>
+          ) : null}
           <button type="button" className="btn-primary w-full text-sm" onClick={onNew}>
             <MessageSquarePlus className="h-4 w-4" aria-hidden />
             گفتگوی جدید
@@ -106,7 +143,7 @@ export function ChatSidebar({
                 const subject = SUBJECTS.find((s) => s.id === item.subject)?.label;
                 const active = item.id === activeId;
                 return (
-                  <li key={item.id}>
+                  <li key={item.id} className="relative">
                     <div
                       className={`group flex items-stretch gap-1 rounded-2xl transition ${
                         active ? "bg-soft/80" : "hover:bg-soft/40"
@@ -118,7 +155,18 @@ export function ChatSidebar({
                         className="min-w-0 flex-1 px-3 py-2.5 text-start"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-sm font-bold">{item.title}</span>
+                          {renamingId === item.id ? (
+                            <input
+                              value={draftTitle}
+                              onChange={(event) => setDraftTitle(event.target.value)}
+                              onClick={(event) => event.stopPropagation()}
+                              maxLength={120}
+                              aria-label="عنوان جدید گفتگو"
+                              className="min-h-9 w-full rounded-lg border border-border bg-surface px-2 text-sm"
+                            />
+                          ) : (
+                            <span className="truncate text-sm font-bold">{item.title}</span>
+                          )}
                           <span className="shrink-0 text-[11px] text-muted-fg">
                             {formatRelative(item.updatedAt)}
                           </span>
@@ -128,24 +176,93 @@ export function ChatSidebar({
                           {item.preview ? ` · ${item.preview}` : ""}
                         </p>
                       </button>
+                      {(onRename || onArchive) && renamingId === item.id ? (
+                        <button
+                          type="button"
+                          className="me-1 my-1 rounded-xl bg-primary px-2 text-xs font-bold text-on-primary"
+                          onClick={() => {
+                            onRename?.(item.id, draftTitle);
+                            setRenamingId(null);
+                          }}
+                        >
+                          ذخیره
+                        </button>
+                      ) : null}
+                      {(onRename || onArchive) ? (
+                        <button
+                          type="button"
+                          className="my-1 inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-xl text-muted-fg hover:bg-soft"
+                          aria-label={`گزینههای ${item.title}`}
+                          aria-expanded={menuId === item.id}
+                          onClick={() => {
+                            setMenuId(menuId === item.id ? null : item.id);
+                            setDraftTitle(item.title);
+                          }}
+                        >
+                          <span aria-hidden>⋯</span>
+                        </button>
+                      ) : null}
                       <button
                         type="button"
-                        className="me-1 my-1 inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-xl text-muted-fg opacity-100 transition hover:bg-soft hover:text-foreground focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                        className="me-1 my-1 inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-xl text-muted-fg transition hover:bg-soft hover:text-foreground"
                         aria-label={`حذف ${item.title}`}
                         onClick={() => onDelete(item.id)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
+                      {menuId === item.id ? (
+                        <div className="absolute z-10 mt-10 w-40 rounded-xl border border-border bg-surface p-1 shadow-lg">
+                          {onRename ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRenamingId(item.id);
+                                setMenuId(null);
+                              }}
+                              className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-xs font-bold"
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden /> تغییر نام
+                            </button>
+                          ) : null}
+                          {onArchive ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onArchive(item.id);
+                                setMenuId(null);
+                              }}
+                              className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-xs font-bold"
+                            >
+                              <Archive className="h-3.5 w-3.5" aria-hidden /> بایگانی
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </div>
                   </li>
                 );
               })}
             </ul>
           )}
+          {hasMore && onLoadMore ? (
+            <button
+              type="button"
+              onClick={onLoadMore}
+              className="mt-2 min-h-10 w-full rounded-xl border border-border text-xs font-bold"
+            >
+              بیشتر
+            </button>
+          ) : null}
         </div>
 
-        <div className="border-t border-border/70 px-4 py-3 text-xs text-muted-fg">
-          <Link href="/home" className="font-semibold text-primary-deep hover:underline">
+        <div className="flex items-center justify-between border-t border-border/70 px-4 py-3 text-xs text-muted-fg">
+          <Link
+            href="/chat/history"
+            className="inline-flex items-center gap-1 font-semibold text-primary-deep hover:underline"
+          >
+            <History className="h-3.5 w-3.5" aria-hidden /> تاریخچه کامل
+          </Link>
+          <Link href="/home" className="hover:underline">
             بازگشت به خانه
           </Link>
         </div>

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import { AiTutorFacade } from '../../ai-tutor/application/ai-tutor.facade';
 import type { QuestionEventRecord } from '../../ai-tutor/infrastructure/persistence/conversation.repository';
 import { ExamFacade } from '../../exam/application/exam.facade';
@@ -14,6 +14,7 @@ import { addDayKey, tehranDayKey } from '../domain/calendar';
 @Injectable()
 export class AssembleProgressUseCase {
   constructor(
+    @Inject(forwardRef(() => AiTutorFacade))
     private readonly tutor: AiTutorFacade,
     private readonly profiles: ProfileFacade,
     private readonly exams: ExamFacade,
