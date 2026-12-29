@@ -30,7 +30,7 @@ env:
 
 jobs:
   backend:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, novis]
     timeout-minutes: 20
     defaults:
       run:
@@ -40,10 +40,10 @@ jobs:
       PORT: '3001'
       API_PREFIX: api/v1
       CORS_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
-      DATABASE_URL: postgresql://novis:novis@127.0.0.1:5432/novis?schema=public
+      DATABASE_URL: postgresql://novis:novis@127.0.0.1:15432/novis?schema=public
       REDIS_HOST: localhost
-      REDIS_PORT: '6379'
-      REDIS_URL: redis://localhost:6379
+      REDIS_PORT: '16379'
+      REDIS_URL: redis://localhost:16379
       MINIO_ENDPOINT: localhost
       MINIO_API_PORT: '9000'
       MINIO_BUCKET: novis
@@ -94,7 +94,7 @@ jobs:
           retention-days: 7
 
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, novis]
     timeout-minutes: 15
     defaults:
       run:
@@ -117,11 +117,14 @@ jobs:
       - run: npm run build
 
   integration:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, novis]
     timeout-minutes: 20
     defaults:
       run:
         working-directory: backend
+    # Host ports remapped (15432/16379): the self-hosted runner runs on
+    # the production server, where system postgres/redis already own
+    # 5432/6379. Env URLs below match these ports.
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -130,21 +133,30 @@ jobs:
           POSTGRES_PASSWORD: novis
           POSTGRES_DB: novis
         ports:
-          - 5432:5432
+          - 15432:5432
         options: >-
           --health-cmd "pg_isready -U novis -d novis"
           --health-interval 5s
           --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 16379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
           --health-retries 10
     env:
       NODE_ENV: test
       PORT: '3001'
       API_PREFIX: api/v1
       CORS_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
-      DATABASE_URL: postgresql://novis:novis@127.0.0.1:5432/novis?schema=public
+      DATABASE_URL: postgresql://novis:novis@127.0.0.1:15432/novis?schema=public
       REDIS_HOST: localhost
-      REDIS_PORT: '6379'
-      REDIS_URL: redis://localhost:6379
+      REDIS_PORT: '16379'
+      REDIS_URL: redis://localhost:16379
       MINIO_ENDPOINT: localhost
       MINIO_API_PORT: '9000'
       MINIO_BUCKET: novis
@@ -180,7 +192,7 @@ jobs:
       - run: npm run test:e2e -- --runInBand --forceExit
 
   docker:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, novis]
     timeout-minutes: 40
     env:
       NEXT_PUBLIC_API_URL: /api/v1
@@ -231,7 +243,7 @@ jobs:
   # #34: supply-chain security job. The audit half is mirrored in
   # `.gitlab-ci.yml` (job `security`); CodeQL is GitHub-only.
   security:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, novis]
     timeout-minutes: 20
     permissions:
       contents: read

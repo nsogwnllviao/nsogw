@@ -40,6 +40,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Check out repository (pinned host key)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify pinned staging host key
+        shell: bash
+        env:
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+          STAGING_SSH_PORT: ${{ secrets.STAGING_SSH_PORT }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          ssh-keyscan -T 30 -p "${STAGING_SSH_PORT:-9011}" -t ed25519,ecdsa,rsa "${STAGING_HOST:-novis.avyd.ir}" > "$RUNNER_TEMP/scanned-known-hosts" 2>/dev/null
+          pinned="$(grep -vE '^(#|$)' ops/staging/staging-host-known-hosts | awk '{print $2" "$3}' | sort)"
+          presented="$(grep -vE '^(#|$)' "$RUNNER_TEMP/scanned-known-hosts" | awk '{print $2" "$3}' | sort)"
+          if [ -z "$pinned" ] || [ -z "$presented" ] || [ "$pinned" != "$presented" ]; then
+            echo "::error::SSH host key does not match ops/staging/staging-host-known-hosts (possible MITM or host-key rotation)"
+            exit 1
+          fi
+          grep -vE '^#' "$RUNNER_TEMP/scanned-known-hosts" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+          echo "SSH host key verified against pin."
+
       - name: Deploy to staging server over SSH
         shell: bash
         env:
@@ -78,7 +102,10 @@ jobs:
           printf '%s\n' "$STAGING_SSH_KEY" > "$RUNNER_TEMP/staging_key"
           ssh -i "$RUNNER_TEMP/staging_key" \
             -p "${STAGING_SSH_PORT:-9011}" \
+            -o IdentitiesOnly=yes \
             -o BatchMode=yes \
-            -o StrictHostKeyChecking=accept-new \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null \
             "${STAGING_USER:-root}@${STAGING_HOST}" \
             "cd /root/srv/novis && STAGING_DIR=/root/srv/novis STAGING_HEALTH_URL=https://novis.avyd.ir DEPLOY_REF=$DEPLOY_TARGET_SHA sh ops/staging/deploy.sh"
