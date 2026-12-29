@@ -31,7 +31,7 @@ env:
 jobs:
   backend:
     runs-on: [self-hosted, linux, x64, novis]
-    timeout-minutes: 20
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: backend
@@ -244,7 +244,9 @@ jobs:
   # `.gitlab-ci.yml` (job `security`); CodeQL is GitHub-only.
   security:
     runs-on: [self-hosted, linux, x64, novis]
-    timeout-minutes: 20
+    # 45m: CodeQL init+analyze exceeds 20m on the shared self-hosted
+    # runner (observed timeout-cancel Dec 2026); ceiling only.
+    timeout-minutes: 45
     permissions:
       contents: read
       security-events: write
