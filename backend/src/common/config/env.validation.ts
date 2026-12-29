@@ -8,6 +8,17 @@ const booleanString = z
   .union([z.boolean(), z.enum(['true', 'false', '1', '0'])])
   .transform((value) => value === true || value === 'true' || value === '1');
 
+// Placeholder JWT secrets shipped in compose/env examples (#17). Their
+// prefixes are also rejected in production even when padded to >=32 chars.
+const KNOWN_PLACEHOLDER_JWT_SECRETS = new Set([
+  'change-me-access-secret-dev-only',
+  'change-me-refresh-secret-dev-only',
+  'ci-access-secret-16',
+  'ci-refresh-secret-16',
+]);
+const PLACEHOLDER_JWT_SECRET_PREFIXES = ['change-me', 'fill-me'];
+const PROD_JWT_SECRET_MIN_LENGTH = 32;
+
 export const envSchema = z
   .object({
     NODE_ENV: z
@@ -37,9 +48,19 @@ export const envSchema = z
     MINIO_PUBLIC_ENDPOINT: z.string().optional(),
     MINIO_PUBLIC_PORT: z.coerce.number().int().positive().optional(),
     MINIO_PUBLIC_USE_SSL: z.union([z.boolean(), z.string()]).optional(),
+    // S3 request timeouts (#123): AWS SDK defaults both to 0 (no cap), so a
+    // suspended storage endpoint can pin an upload indefinitely.
+    MINIO_CONNECT_TIMEOUT_MS: z.coerce.number().int().positive().default(2_000),
+    MINIO_REQUEST_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(30_000),
 
     OCR_PROVIDER: z.enum(['tesseract', 'google-vision', 'fake']).optional(),
     GOOGLE_VISION_API_KEY: z.string().optional().default(''),
+    OCR_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
+    OCR_BACKOFF_MS: z.coerce.number().int().positive().default(1000),
 
     JWT_ACCESS_SECRET: z.string().min(16),
     JWT_REFRESH_SECRET: z.string().min(16),
@@ -61,12 +82,19 @@ export const envSchema = z
     AGENT_MAX_STEPS: z.coerce.number().int().min(1).max(10).default(4),
     AGENT_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
     EXAM_ESSAY_LLM_GRADING: booleanString.default(false),
-    MESSAGING_DEMO_AUTOREPLY: booleanString.default(false),
+    // No schema default (#258): configuration.ts owns the environment-aware
+    // default (true outside production, false in production). A zod default
+    // here would be written back into process.env by @nestjs/config and make
+    // that fallback dead.
+    MESSAGING_DEMO_AUTOREPLY: booleanString.optional(),
     MESSAGING_SUPPORT_USER_ID: z.string().optional().default(''),
     RANK_ESTIMATION_ENABLED: booleanString.default(true),
 
     PAYMENT_PROVIDER: z.enum(['fake', 'zarinpal']).default('fake'),
     ZARINPAL_MERCHANT_ID: z.string().optional().default(''),
+    // Personal access token for POST /pg/v4/payment/refund.json (#6).
+    // Optional: checkout works without it; refunds fail closed until set.
+    ZARINPAL_ACCESS_TOKEN: z.string().optional().default(''),
     ZARINPAL_SANDBOX: z
       .union([z.boolean(), z.string()])
       .transform((value) => value === true || value === 'true')
@@ -86,6 +114,20 @@ export const envSchema = z
       .default(false),
     MAIL_FROM: z.string().optional().default('Novis <noreply@novis.app>'),
     MAIL_TLS_SERVERNAME: z.string().optional().default(''),
+    // SMTP timeouts (#123): nodemailer defaults are 2 min to connect, 30 s for
+    // the greeting and 10 min of socket inactivity, which pins the signup or
+    // password-reset request that awaits the send.
+    MAIL_CONNECTION_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(10_000),
+    MAIL_GREETING_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(10_000),
+    MAIL_SOCKET_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
 
     SENTRY_DSN: z.string().optional().default(''),
     SENTRY_ENVIRONMENT: z.string().optional().default(''),
@@ -101,11 +143,46 @@ export const envSchema = z
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
 
+    const jwtSecrets: Array<[string, string]> = [
+      ['JWT_ACCESS_SECRET', env.JWT_ACCESS_SECRET],
+      ['JWT_REFRESH_SECRET', env.JWT_REFRESH_SECRET],
+    ];
+    for (const [field, secret] of jwtSecrets) {
+      const normalized = secret.trim().toLowerCase();
+      if (
+        KNOWN_PLACEHOLDER_JWT_SECRETS.has(normalized) ||
+        PLACEHOLDER_JWT_SECRET_PREFIXES.some((prefix) =>
+          normalized.startsWith(prefix),
+        )
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [field],
+          message: `${field} must not be a known placeholder/default in production; generate a random secret (e.g. openssl rand -hex 32)`,
+        });
+      } else if (secret.length < PROD_JWT_SECRET_MIN_LENGTH) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [field],
+          message: `${field} must be at least ${PROD_JWT_SECRET_MIN_LENGTH} characters in production; generate a random secret (e.g. openssl rand -hex 32)`,
+        });
+      }
+    }
+
     if (env.PAYMENT_PROVIDER === 'fake') {
       ctx.addIssue({
         code: 'custom',
         path: ['PAYMENT_PROVIDER'],
         message: 'PAYMENT_PROVIDER=fake is not allowed in production',
+      });
+    }
+
+    if (env.MAIL_DRIVER === 'console') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MAIL_DRIVER'],
+        message:
+          'MAIL_DRIVER=console is not allowed in production; set MAIL_DRIVER=smtp with MAIL_HOST',
       });
     }
 

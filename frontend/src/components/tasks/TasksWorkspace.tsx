@@ -22,8 +22,9 @@ import {
 } from "@/lib/api/tasks";
 import { getSubjectLabel } from "@/lib/curriculum";
 import type { SubjectId, User } from "@/lib/auth/types";
-import { FormError } from "@/components/auth/FormFields";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { TaskForm } from "@/components/tasks/TaskForm";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DashboardPage, DashboardPanel, PageHero } from "@/components/dashboard/ui";
 import {
   JALALI_WEEKDAYS,
@@ -58,8 +59,8 @@ type ViewMode = "list" | "calendar";
 const WEEKDAYS = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
 
 function priorityClass(priority: TaskPriority): string {
-  if (priority === "urgent") return "border-accent/40 bg-accent/10 text-accent";
-  if (priority === "important") return "border-primary/35 bg-soft text-primary-deep";
+  if (priority === "urgent") return "border-accent/40 bg-accent/10 text-accent-ink";
+  if (priority === "important") return "border-primary/35 bg-soft text-primary-strong";
   return "border-border bg-soft/40 text-muted-fg";
 }
 
@@ -89,6 +90,9 @@ export function TasksWorkspace() {
   const [editing, setEditing] = useState<Task | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [pendingDeleteTask, setPendingDeleteTask] = useState<Task | null>(null);
+  const [deletingTask, setDeletingTask] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [jalaliMonth, setJalaliMonth] = useState(() => {
     const today = tehranJalaliToday();
     return { jy: today.jy, jm: today.jm };
@@ -114,7 +118,7 @@ export function TasksWorkspace() {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof TaskError ? err.message : "بارگذاری فرزندان ناموفق بود.",
+            err instanceof TaskError ? err.message : "بارگذاری فرزندان ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -124,7 +128,7 @@ export function TasksWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, reloadKey]);
 
   useEffect(() => {
     if (!user) return;
@@ -155,7 +159,7 @@ export function TasksWorkspace() {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof TaskError ? err.message : "بارگذاری تسک‌ها ناموفق بود.",
+            err instanceof TaskError ? err.message : "بارگذاری تسک‌ها ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -165,7 +169,7 @@ export function TasksWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user, isParent, studentId, status, jalaliMonth]);
+  }, [user, isParent, studentId, status, jalaliMonth, reloadKey]);
 
   const summary = list?.summary ?? calendar?.summary ?? emptySummary();
   const items = list?.items ?? [];
@@ -218,7 +222,7 @@ export function TasksWorkspace() {
       setEditing(null);
       await reload();
     } catch (err) {
-      setFormError(err instanceof TaskError ? err.message : "ذخیره تسک ناموفق بود.");
+      setFormError(err instanceof TaskError ? err.message : "ذخیره تسک ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setSubmitting(false);
     }
@@ -231,21 +235,31 @@ export function TasksWorkspace() {
       });
       await reload();
     } catch (err) {
-      setError(err instanceof TaskError ? err.message : "تغییر وضعیت ناموفق بود.");
+      setError(err instanceof TaskError ? err.message : "تغییر وضعیت ناموفق بود. دوباره تلاش کنید.");
     }
   }
 
-  async function handleDelete(task: Task) {
-    if (!window.confirm("این تسک حذف شود؟")) return;
+  function requestDelete(task: Task) {
+    setPendingDeleteTask(task);
+  }
+
+  async function confirmDelete() {
+    if (!pendingDeleteTask || deletingTask) return;
+    const task = pendingDeleteTask;
+    setDeletingTask(true);
     try {
       await deleteTask(task.id);
+      setPendingDeleteTask(null);
       if (editing?.id === task.id) {
         setFormOpen(false);
         setEditing(null);
       }
       await reload();
     } catch (err) {
-      setError(err instanceof TaskError ? err.message : "حذف تسک ناموفق بود.");
+      setError(err instanceof TaskError ? err.message : "حذف تسک ناموفق بود. دوباره تلاش کنید.");
+      setPendingDeleteTask(null);
+    } finally {
+      setDeletingTask(false);
     }
   }
 
@@ -263,7 +277,7 @@ export function TasksWorkspace() {
 
   if (!user) return null;
 
-  if (isParent && childrenReady && children.length === 0) {
+  if (isParent && childrenReady && children.length === 0 && !error) {
     return (
       <DashboardPage>
         <DashboardPanel padding="p-8" className="mx-auto max-w-lg text-center">
@@ -296,7 +310,7 @@ export function TasksWorkspace() {
             <label className="mt-3 block max-w-xs">
               <span className="mb-1 block text-xs font-semibold text-muted-fg">فرزند</span>
               <select
-                className="field-control min-h-10"
+                className="field-control min-h-11"
                 value={studentId}
                 onChange={(event) => setStudentId(event.target.value)}
               >
@@ -337,7 +351,7 @@ export function TasksWorkspace() {
         <label className="flex items-center gap-2 text-sm">
           <span className="font-semibold text-muted-fg">وضعیت</span>
           <select
-            className="field-control min-h-10 w-44"
+            className="field-control min-h-11 w-44"
             value={status}
             onChange={(event) => setStatus(event.target.value as TaskStatus | "")}
           >
@@ -350,9 +364,11 @@ export function TasksWorkspace() {
       </div>
 
       {error ? (
-        <div className="mt-4">
-          <FormError message={error} />
-        </div>
+        <ErrorState
+          message={error}
+          onRetry={() => setReloadKey((key) => key + 1)}
+          className="mt-4"
+        />
       ) : null}
 
       {isParent && !childrenReady ? (
@@ -376,7 +392,7 @@ export function TasksWorkspace() {
           items={items}
           onToggle={toggleDone}
           onEdit={openEdit}
-          onDelete={handleDelete}
+          onDelete={requestDelete}
         />
       ) : (
         <CalendarView
@@ -406,6 +422,20 @@ export function TasksWorkspace() {
           onSubmit={handleCreate}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={pendingDeleteTask !== null}
+        title="حذف تسک"
+        description={
+          pendingDeleteTask
+            ? `تسک «${pendingDeleteTask.title}» حذف شود؟ این عمل برگشت‌پذیر نیست.`
+            : ""
+        }
+        confirmLabel="حذف تسک"
+        busy={deletingTask}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDeleteTask(null)}
+      />
     </DashboardPage>
   );
 }
@@ -424,7 +454,7 @@ function SummaryCard({
       <p className="text-[11px] font-semibold text-muted-fg">{label}</p>
       <p
         className={`mt-0.5 text-2xl font-extrabold leading-none ${
-          tone === "accent" && value > 0 ? "text-accent" : "text-primary-deep"
+          tone === "accent" && value > 0 ? "text-accent-ink" : "text-primary-deep"
         }`}
       >
         {toFaDigits(value)}
@@ -448,8 +478,8 @@ function ViewButton({
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm font-bold ${
-        active ? "bg-soft text-primary-deep" : "text-muted-fg hover:text-foreground"
+      className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm font-bold ${
+        active ? "bg-soft text-primary-strong" : "text-muted-fg hover:text-foreground"
       }`}
     >
       <Icon className="h-4 w-4" aria-hidden />
@@ -491,9 +521,9 @@ function TaskListView({
             <button
               type="button"
               onClick={() => onToggle(task)}
-              className={`mt-0.5 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border ${
+              className={`mt-0.5 inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border ${
                 task.status === "done"
-                  ? "border-primary bg-primary text-on-primary"
+                  ? "border-primary-strong bg-primary-strong text-on-primary"
                   : "border-border bg-surface text-transparent"
               }`}
               aria-label={task.status === "done" ? "بازگرداندن به انجام‌نشده" : "علامت انجام شد"}
@@ -528,7 +558,7 @@ function TaskListView({
               <button
                 type="button"
                 onClick={() => onDelete(task)}
-                className="inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg text-muted-fg hover:bg-soft hover:text-accent"
+                className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-muted-fg hover:bg-soft hover:text-accent-ink"
                 aria-label="حذف تسک"
               >
                 <Trash2 className="h-4 w-4" />
@@ -560,7 +590,7 @@ function CalendarView({
         <button
           type="button"
           onClick={onPrev}
-          className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border border-border"
+          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border"
           aria-label="ماه شمسی قبل"
         >
           <ChevronRight className="h-4 w-4" />
@@ -569,7 +599,7 @@ function CalendarView({
         <button
           type="button"
           onClick={onNext}
-          className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border border-border"
+          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border"
           aria-label="ماه شمسی بعد"
         >
           <ChevronLeft className="h-4 w-4" />

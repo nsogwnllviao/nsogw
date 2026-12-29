@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronDown, ChevronUp, RotateCcw, X } from "lucide-react";
+import { useFocusTrap } from "@/lib/a11y/focus-trap";
 import {
   DEFAULT_DASHBOARD_PREFS,
   WIDGET_LABELS,
@@ -33,11 +34,14 @@ export function CustomizeDrawer({
   error = null,
 }: CustomizeDrawerProps) {
   const reduce = useReducedMotion();
+  const drawerRef = useRef<HTMLElement>(null);
   // Mount with a fresh `key` whenever the drawer opens so the draft starts
   // from the latest server preferences without a setState-in-effect sync.
   const [draft, setDraft] = useState<DashboardWidgetPref[]>(
     () => normalizePrefs(prefs).widgets,
   );
+
+  useFocusTrap(drawerRef, { active: open, onEscape: onClose });
 
   function toggle(id: DashboardWidgetPref["id"]) {
     setDraft((current) =>
@@ -78,10 +82,12 @@ export function CustomizeDrawer({
             onClick={onClose}
           />
           <motion.aside
+            ref={drawerRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="customize-title"
-            className="fixed inset-y-0 start-0 z-50 flex w-[min(100%,24rem)] flex-col border-e border-border/70 bg-surface shadow-[var(--shadow-lift)]"
+            tabIndex={-1}
+            className="fixed inset-y-0 start-0 z-50 flex w-[min(100%,24rem)] flex-col border-e border-border/70 bg-surface shadow-[var(--shadow-lift)] outline-none"
             initial={reduce ? false : { x: "100%" }}
             animate={{ x: 0 }}
             exit={reduce ? undefined : { x: "100%" }}
@@ -94,7 +100,7 @@ export function CustomizeDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl text-muted-fg transition hover:bg-soft/60 hover:text-foreground"
+                className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl text-muted-fg transition hover:bg-soft/60 hover:text-foreground"
                 aria-label="بستن"
               >
                 <X className="h-4 w-4" />
@@ -111,7 +117,7 @@ export function CustomizeDrawer({
                     key={widget.id}
                     className="flex items-center gap-2 rounded-xl border border-border/70 bg-soft/20 p-2"
                   >
-                    <label className="flex min-w-0 flex-1 items-center gap-2">
+                    <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2">
                       <input
                         type="checkbox"
                         checked={widget.visible}
@@ -127,7 +133,7 @@ export function CustomizeDrawer({
                       onClick={() => move(index, -1)}
                       disabled={index === 0}
                       aria-label={`بالا بردن ${WIDGET_LABELS[widget.id]}`}
-                      className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg text-muted-fg transition hover:bg-soft/60 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-muted-fg transition hover:bg-soft/60 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ChevronUp className="h-4 w-4" aria-hidden />
                     </button>
@@ -136,7 +142,7 @@ export function CustomizeDrawer({
                       onClick={() => move(index, 1)}
                       disabled={index === draft.length - 1}
                       aria-label={`پایین بردن ${WIDGET_LABELS[widget.id]}`}
-                      className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg text-muted-fg transition hover:bg-soft/60 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-muted-fg transition hover:bg-soft/60 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ChevronDown className="h-4 w-4" aria-hidden />
                     </button>
@@ -147,7 +153,7 @@ export function CustomizeDrawer({
 
             <footer className="space-y-2 border-t border-border/70 px-4 py-3">
               {error ? (
-                <p role="alert" className="text-xs font-bold text-accent">
+                <p role="alert" className="text-xs font-bold text-danger">
                   {error}
                 </p>
               ) : null}

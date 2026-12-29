@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/require-await */
 import { randomUUID } from 'node:crypto';
-import type { ExamAttemptRecord } from '../domain/attempt';
+import {
+  assertAttemptInProgress,
+  type ExamAttemptRecord,
+} from '../domain/attempt';
+import { ExamDomainError } from '../domain/exam.errors';
 import type {
   CreateAttemptInput,
   ExamAttemptRepository,
@@ -59,7 +63,11 @@ export class InMemoryExamAttemptRepository implements ExamAttemptRepository {
 
   async saveAnswers(input: SaveAnswersInput): Promise<ExamAttemptRecord> {
     const attempt = this.attempts.get(input.attemptId);
-    if (!attempt) throw new Error(`missing attempt ${input.attemptId}`);
+    if (!attempt)
+      throw new ExamDomainError('NOT_FOUND', 'تلاش آزمون یافت نشد.');
+    // Mirror the Prisma transaction guard (#115): a late autosave must not
+    // touch a submitted attempt's graded answers.
+    assertAttemptInProgress(attempt);
     const answers = attempt.answers ?? [];
     for (const draft of input.answers) {
       const existing = answers.find(
@@ -70,10 +78,7 @@ export class InMemoryExamAttemptRepository implements ExamAttemptRepository {
       if (existing) {
         existing.selectedKey = selectedKey;
         existing.essayText = essayText;
-        existing.isCorrect = null;
-        existing.awardedPoints = null;
-        existing.grader = null;
-        existing.gradedAt = null;
+        // Draft fields only: grading written by submit is never cleared.
         existing.updatedAt = input.now;
       } else {
         answers.push({
@@ -97,28 +102,48 @@ export class InMemoryExamAttemptRepository implements ExamAttemptRepository {
 
   async submit(input: SubmitAttemptInput): Promise<ExamAttemptRecord> {
     const attempt = this.attempts.get(input.attemptId);
-    if (!attempt) throw new Error(`missing attempt ${input.attemptId}`);
+    if (!attempt)
+      throw new ExamDomainError('NOT_FOUND', 'تلاش آزمون یافت نشد.');
     if (attempt.status !== 'in_progress') return structuredClone(attempt);
 
-    for (const scored of input.answers) {
-      const answer = attempt.answers?.find(
+    // Grade from the answers stored at claim time: no await separates the
+    // status check from the writes, mirroring the Prisma transaction (#227).
+    const graded = input.grade(attempt.answers ?? []);
+    const answers = attempt.answers ?? [];
+    for (const scored of graded.answers) {
+      const answer = answers.find(
         (item) => item.examQuestionId === scored.examQuestionId,
       );
-      if (!answer) continue;
-      answer.isCorrect = scored.isCorrect;
-      answer.awardedPoints = scored.awardedPoints;
-      answer.grader = scored.grader;
-      answer.gradedAt = scored.grader ? input.now : null;
-      answer.updatedAt = input.now;
+      const grading = {
+        isCorrect: scored.isCorrect,
+        awardedPoints: scored.awardedPoints,
+        grader: scored.grader,
+        gradedAt: scored.grader ? input.now : null,
+        updatedAt: input.now,
+      };
+      if (answer) {
+        Object.assign(answer, grading);
+        continue;
+      }
+      // Mirror the Prisma upsert: an untouched question gets a blank row.
+      answers.push({
+        id: randomUUID(),
+        attemptId: attempt.id,
+        examQuestionId: scored.examQuestionId,
+        selectedKey: null,
+        essayText: null,
+        ...grading,
+      });
     }
+    attempt.answers = answers;
     attempt.status = 'submitted';
     attempt.submittedAt = input.now;
     attempt.durationSeconds = input.durationSeconds;
-    attempt.score = input.score;
-    attempt.maxScore = input.maxScore;
-    attempt.correctCount = input.correctCount;
-    attempt.wrongCount = input.wrongCount;
-    attempt.blankCount = input.blankCount;
+    attempt.score = graded.score;
+    attempt.maxScore = graded.maxScore;
+    attempt.correctCount = graded.correctCount;
+    attempt.wrongCount = graded.wrongCount;
+    attempt.blankCount = graded.blankCount;
     attempt.updatedAt = input.now;
     return structuredClone(attempt);
   }
@@ -128,6 +153,23 @@ export class InMemoryExamAttemptRepository implements ExamAttemptRepository {
       .filter((attempt) => attempt.examId === examId)
       .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
       .map((attempt) => structuredClone(attempt));
+  }
+
+  async listForExamPaged(
+    examId: string,
+    options: { skip: number; take: number },
+  ): Promise<ExamAttemptRecord[]> {
+    return [...this.attempts.values()]
+      .filter((attempt) => attempt.examId === examId)
+      .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
+      .slice(options.skip, options.skip + options.take)
+      .map((attempt) => structuredClone(attempt));
+  }
+
+  async countForExam(examId: string): Promise<number> {
+    return [...this.attempts.values()].filter(
+      (attempt) => attempt.examId === examId,
+    ).length;
   }
 
   async listForStudent(

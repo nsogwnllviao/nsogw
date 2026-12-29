@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarCheck, Sparkles } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
@@ -19,14 +19,20 @@ import {
   type PlanItemInput,
   type StudyPlan,
 } from "@/lib/planner/types";
+import { runApplyFlow } from "@/lib/planner/apply-flow";
+import { planEditState } from "@/lib/planner/edit-state";
+import { formatFaDate, toFaDigits } from "@/lib/calendar/jalali";
+import { currentWeekStart, weekDays } from "@/lib/planner/week";
 import {
   DashboardPage,
   DashboardPanel,
   PageHero,
   PanelHeader,
 } from "@/components/dashboard/ui";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { PlanDraftTable } from "./PlanDraftTable";
-import { PlanForm, weekDays } from "./PlanForm";
+import { PlanForm } from "./PlanForm";
 import { PlanStatus } from "./PlanStatus";
 
 const GENERATE_STEPS = [
@@ -45,7 +51,7 @@ export function PlannerWorkspace() {
   const [draft, setDraft] = useState<GeneratedStudyPlan | null>(null);
   const [items, setItems] = useState<PlanItemInput[]>([]);
   const [form, setForm] = useState<GeneratePlanInput>({
-    weekStart: new Date().toISOString().slice(0, 10),
+    weekStart: currentWeekStart(),
     dailyMinutes: 60,
     daysOff: [],
     focusSubjects: [],
@@ -54,9 +60,17 @@ export function PlannerWorkspace() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [applyConfirmOpen, setApplyConfirmOpen] = useState(false);
+  const [pendingDeletePlan, setPendingDeletePlan] =
+    useState<StudyPlan | null>(null);
+  const [deletingPlan, setDeletingPlan] = useState(false);
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  // Re-entry guard for applying: a second call is a no-op until the first
+  // settles, independently of the buttons' disabled state (#46).
+  const applyingRef = useRef(false);
 
   const reload = useCallback(async () => {
     setPlans(await listStudyPlans());
@@ -68,7 +82,7 @@ export function PlannerWorkspace() {
     void Promise.resolve()
       .then(() => reload())
       .catch((err: unknown) => {
-        if (!cancelled) setError(messageOf(err, "بارگذاری برنامهها ناموفق بود."));
+        if (!cancelled) setError(messageOf(err, "بارگذاری برنامه‌ها ناموفق بود. دوباره تلاش کنید."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -76,7 +90,7 @@ export function PlannerWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user, reload]);
+  }, [user, reload, reloadKey]);
 
   async function generate() {
     setGenerating(true);
@@ -106,7 +120,7 @@ export function PlannerWorkspace() {
       );
       await reload();
     } catch (err) {
-      setError(messageOf(err, "ساخت برنامه ناموفق بود."));
+      setError(messageOf(err, "ساخت برنامه ناموفق بود. دوباره تلاش کنید."));
     } finally {
       clearInterval(timer);
       setGenerating(false);
@@ -114,7 +128,7 @@ export function PlannerWorkspace() {
   }
 
   async function saveDraft() {
-    if (!draft) return;
+    if (!draft || draft.status !== "draft") return;
     setSaving(true);
     setError(null);
     try {
@@ -122,28 +136,38 @@ export function PlannerWorkspace() {
       setDraft({ ...draft, ...updated });
       setNotice("تغییرات پیشنویس ذخیره شد.");
     } catch (err) {
-      setError(messageOf(err, "ذخیره پیشنویس ناموفق بود."));
+      setError(messageOf(err, "ذخیره پیشنویس ناموفق بود. دوباره تلاش کنید."));
     } finally {
       setSaving(false);
     }
   }
 
-  async function apply() {
-    if (!draft) return;
-    if (!window.confirm(`تعداد ${items.length} تسک ساخته شود؟`)) return;
-    setSaving(true);
-    setError(null);
-    try {
-      await saveDraftSilently();
-      const applied = await applyStudyPlan(draft.id);
-      setDraft({ ...draft, ...applied });
-      setNotice("برنامه اعمال شد و تسکها ساخته شدند.");
-      await reload();
-    } catch (err) {
-      setError(messageOf(err, "اعمال برنامه ناموفق بود."));
-    } finally {
-      setSaving(false);
-    }
+  function requestApply() {
+    if (!draft || draft.status !== "draft") return;
+    setApplyConfirmOpen(true);
+  }
+
+  async function confirmApply() {
+    if (!draft || draft.status !== "draft" || saving) return;
+    await runApplyFlow({
+      applyingRef,
+      saveDraft: saveDraftSilently,
+      applyPlan: () => applyStudyPlan(draft.id),
+      reload,
+      onStart: () => {
+        setSaving(true);
+        setError(null);
+      },
+      onApplied: (applied) => {
+        setDraft({ ...draft, ...applied });
+        setNotice("برنامه اعمال شد و تسک‌ها ساخته شدند.");
+      },
+      onError: setError,
+      onSettled: () => {
+        setSaving(false);
+        setApplyConfirmOpen(false);
+      },
+    });
   }
 
   async function saveDraftSilently() {
@@ -174,19 +198,31 @@ export function PlannerWorkspace() {
     }
   }
 
-  async function remove(plan: StudyPlan) {
-    if (!window.confirm(`برنامه «${plan.title}» حذف شود؟`)) return;
+  function requestRemove(plan: StudyPlan) {
+    setPendingDeletePlan(plan);
+  }
+
+  async function confirmRemove() {
+    if (!pendingDeletePlan || deletingPlan) return;
+    const plan = pendingDeletePlan;
+    setDeletingPlan(true);
     try {
       await deleteStudyPlan(plan.id);
+      setPendingDeletePlan(null);
       if (draft?.id === plan.id) setDraft(null);
       await reload();
     } catch (err) {
-      setError(messageOf(err, "حذف برنامه ناموفق بود."));
+      setError(messageOf(err, "حذف برنامه ناموفق بود. دوباره تلاش کنید."));
+      setPendingDeletePlan(null);
+    } finally {
+      setDeletingPlan(false);
     }
   }
 
-  const weekStart = draft?.weekStart ?? form.weekStart ?? new Date().toISOString().slice(0, 10);
+  const weekStart = draft?.weekStart ?? form.weekStart ?? currentWeekStart();
   const perDayLimit = form.dailyMinutes ?? 60;
+  // Only drafts have a save path; applied/archived plans are read-only (#202).
+  const editState = draft ? planEditState(draft.status) : null;
   const overCapacity = weekDays(weekStart).some(
     (day) =>
       items
@@ -198,8 +234,8 @@ export function PlannerWorkspace() {
     <DashboardPage>
       <PageHero
         kicker="دستیار تحصیلی"
-        title="برنامه\u200cریزی مطالعه"
-        description="برنامه پیشنهادی بر اساس آزمونها، مطالعه ثبتشده و ظرفیت شماست. هیچ تسکی پیش از تأیید شما ساخته نمیشود."
+        title="برنامه‌ریزی مطالعه"
+        description="برنامه پیشنهادی بر اساس آزمون‌ها، مطالعه ثبتشده و ظرفیت شماست. هیچ تسکی پیش از تأیید شما ساخته نمیشود."
         action={
           <Link href="/home" className="btn-secondary btn-compact">
             بازگشت به خانه
@@ -208,9 +244,14 @@ export function PlannerWorkspace() {
       />
 
       {error ? (
-        <p role="alert" className="mt-4 text-sm text-red-600">
-          {error}
-        </p>
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setReloadKey((key) => key + 1);
+          }}
+          className="mt-4"
+        />
       ) : null}
       {notice ? (
         <p role="status" className="mt-4 text-sm text-primary-deep">
@@ -226,6 +267,7 @@ export function PlannerWorkspace() {
             onChange={setForm}
             onSubmit={() => void generate()}
             generating={generating}
+            user={user}
           />
           {generating ? (
             <p role="status" className="mt-3 text-xs text-muted-fg">
@@ -236,10 +278,16 @@ export function PlannerWorkspace() {
 
         <DashboardPanel>
           <PanelHeader
-            title={draft ? "پیشنویس هفته" : "برنامهای ساخته نشده"}
+            title={
+              draft
+                ? editState?.canEdit
+                  ? "پیش‌نویس هفته"
+                  : "برنامه هفته"
+                : "برنامه‌ای ساخته نشده"
+            }
             icon={CalendarCheck}
             action={
-              draft && draft.status === "draft" ? (
+              draft && editState?.canEdit ? (
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -252,7 +300,7 @@ export function PlannerWorkspace() {
                   <button
                     type="button"
                     disabled={saving || overCapacity}
-                    onClick={() => void apply()}
+                    onClick={requestApply}
                     className="btn-primary btn-compact disabled:opacity-60"
                   >
                     اعمال و ساخت تسک
@@ -261,9 +309,9 @@ export function PlannerWorkspace() {
               ) : null
             }
           />
-          {overCapacity ? (
-            <p role="alert" className="mb-3 text-xs text-red-600">
-              مجموع زمان یک روز از ظرفیت تعیینشده تجاوز کرد. لطفاً زمانها را کاهش دهید.
+          {overCapacity && editState?.canEdit ? (
+            <p role="alert" className="mb-3 text-xs text-danger">
+              مجموع زمان یک روز از ظرفیت تعیینشده تجاوز کرد. لطفاً زمان‌ها را کاهش دهید.
             </p>
           ) : null}
           {!draft ? (
@@ -273,9 +321,12 @@ export function PlannerWorkspace() {
           ) : (
             <div className="space-y-4">
               <div className="rounded-xl bg-soft/40 p-3 text-sm">
-                <p className="font-extrabold">{draft.title}</p>
-                <p className="mt-1 text-xs text-muted-fg" dir="ltr">
-                  {draft.weekStart}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-extrabold">{draft.title}</p>
+                  <PlanStatus status={draft.status} />
+                </div>
+                <p className="mt-1 text-xs text-muted-fg">
+                  هفته از {formatFaDate(draft.weekStart)}
                 </p>
                 {draft.rationale ? (
                   <details className="mt-2 text-xs">
@@ -291,6 +342,8 @@ export function PlannerWorkspace() {
                 weekStart={weekStart}
                 dailyMinutes={perDayLimit}
                 onChange={setItems}
+                readOnly={editState?.readOnly ?? false}
+                readOnlyMessage={editState?.message ?? null}
               />
             </div>
           )}
@@ -298,12 +351,12 @@ export function PlannerWorkspace() {
       </div>
 
       <DashboardPanel className="mt-4">
-        <PanelHeader title="برنامههای من" icon={CalendarCheck} />
+        <PanelHeader title="برنامه‌های من" icon={CalendarCheck} />
         {loading ? (
           <div className="h-16 animate-pulse rounded-xl bg-soft/40" role="status" />
         ) : plans.length === 0 ? (
           <p className="text-sm text-muted-fg">
-            برنامه ذخیرهشدهای وجود ندارد. یک برنامه پیشنهادی بسازید.
+            برنامه ذخیره‌شده‌ای وجود ندارد. یک برنامه پیشنهادی بسازید.
           </p>
         ) : (
           <ul className="divide-y divide-border/60">
@@ -311,23 +364,23 @@ export function PlannerWorkspace() {
               <li key={plan.id} className="flex flex-wrap items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{plan.title}</p>
-                  <p className="text-xs text-muted-fg" dir="ltr">
-                    {plan.weekStart} · {plan.items.length} آیتم
+                  <p className="text-xs text-muted-fg">
+                    <span>{formatFaDate(plan.weekStart)}</span> · {toFaDigits(plan.items.length)} آیتم
                   </p>
                 </div>
                 <PlanStatus status={plan.status} />
                 <button
                   type="button"
                   onClick={() => void open(plan)}
-                  className="min-h-10 rounded-xl px-3 text-xs font-bold"
+                  className="min-h-11 rounded-xl px-3 text-xs font-bold"
                 >
                   باز کردن
                 </button>
                 {plan.status !== "active" ? (
                   <button
                     type="button"
-                    onClick={() => void remove(plan)}
-                    className="min-h-10 rounded-xl px-3 text-xs font-bold text-red-600"
+                    onClick={() => requestRemove(plan)}
+                    className="min-h-11 rounded-xl px-3 text-xs font-bold text-danger"
                   >
                     حذف
                   </button>
@@ -337,6 +390,34 @@ export function PlannerWorkspace() {
           </ul>
         )}
       </DashboardPanel>
+
+      <ConfirmDialog
+        open={applyConfirmOpen}
+        title="اعمال برنامه"
+        description={
+          draft
+            ? `برنامه «${draft.title}» اعمال شود و ${toFaDigits(items.length)} تسک ساخته شود؟ پس از اعمال، این تسک‌ها در فهرست تسک‌های شما ساخته می‌شوند.`
+            : ""
+        }
+        confirmLabel="اعمال برنامه"
+        tone="primary"
+        busy={saving}
+        onConfirm={() => void confirmApply()}
+        onCancel={() => setApplyConfirmOpen(false)}
+      />
+      <ConfirmDialog
+        open={pendingDeletePlan !== null}
+        title="حذف برنامه"
+        description={
+          pendingDeletePlan
+            ? `برنامه «${pendingDeletePlan.title}» حذف شود؟ این عمل برگشت‌پذیر نیست.`
+            : ""
+        }
+        confirmLabel="حذف برنامه"
+        busy={deletingPlan}
+        onConfirm={() => void confirmRemove()}
+        onCancel={() => setPendingDeletePlan(null)}
+      />
     </DashboardPage>
   );
 }

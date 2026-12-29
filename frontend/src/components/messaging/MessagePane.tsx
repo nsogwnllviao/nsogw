@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import {
+  COMPOSER_AWAITING_THREAD_PLACEHOLDER,
+  EMPTY_THREAD_PANE_MESSAGE,
+} from "@/lib/messaging/empty-inbox";
 import type { DirectMessage, ThreadSummary } from "@/lib/messaging/types";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { MessageComposer } from "./MessageComposer";
 
 type MessagePaneProps = {
@@ -9,7 +14,11 @@ type MessagePaneProps = {
   messages: DirectMessage[];
   currentUserId: string | null;
   loading: boolean;
-  onSend: (content: string) => void;
+  /** Message-load failure; kept inside the pane so the thread header stays. */
+  error?: string | null;
+  onRetry?: () => void;
+  sending: boolean;
+  onSend: (content: string) => Promise<boolean>;
   onBack: () => void;
 };
 
@@ -18,6 +27,9 @@ export function MessagePane({
   messages,
   currentUserId,
   loading,
+  error = null,
+  onRetry,
+  sending,
   onSend,
   onBack,
 }: MessagePaneProps) {
@@ -33,8 +45,8 @@ export function MessagePane({
         <button
           type="button"
           onClick={onBack}
-          className="min-h-10 rounded-xl px-2 text-sm font-bold lg:hidden"
-          aria-label="بازگشت به فهرست گفتگوها"
+          className="min-h-11 rounded-xl px-2 text-sm font-bold lg:hidden"
+          aria-label="بازگشت به فهرست گفتگو‌ها"
         >
           ←
         </button>
@@ -43,21 +55,25 @@ export function MessagePane({
             {thread?.subject ?? "پشتیبانی (دمو)"}
           </h2>
           <p className="text-[11px] text-muted-fg">
-            پشتیبانی دمو — پاسخها خودکار و آزمایشیاند
+            پشتیبانی دمو — پاسخ‌ها خودکار و آزمایشی‌اند
           </p>
         </div>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {loading ? (
-          <div className="space-y-2" role="status" aria-label="در حال بارگذاری پیامها">
+          <div className="space-y-2" role="status" aria-label="در حال بارگذاری پیام‌ها">
             {[0, 1, 2].map((item) => (
               <div key={item} className="h-12 animate-pulse rounded-xl bg-soft/40" />
             ))}
           </div>
+        ) : error ? (
+          <ErrorState message={error} onRetry={onRetry} />
         ) : messages.length === 0 ? (
           <p className="text-sm text-muted-fg">
-            هنوز پیامی وجود ندارد. اولین پیام را بفرستید.
+            {thread
+              ? "هنوز پیامی وجود ندارد. اولین پیام را بفرستید تا گفتگو با پشتیبانی شروع شود."
+              : EMPTY_THREAD_PANE_MESSAGE}
           </p>
         ) : (
           <ul className="mx-auto flex max-w-3xl flex-col gap-3">
@@ -68,13 +84,13 @@ export function MessagePane({
                   <div
                     className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-6 ${
                       mine
-                        ? "rounded-ee-md bg-primary text-on-primary"
+                        ? "rounded-ee-md bg-primary-strong text-on-primary"
                         : "rounded-es-md border border-border/70 bg-surface"
                     }`}
                   >
                     <p className="whitespace-pre-wrap">{message.content}</p>
                     <time
-                      className={`mt-1 block text-[10px] ${mine ? "text-on-primary/80" : "text-muted-fg"}`}
+                      className={`mt-1 block text-[10px] ${mine ? "text-on-primary/90" : "text-muted-fg"}`}
                       dateTime={message.createdAt}
                     >
                       {new Intl.DateTimeFormat("fa-IR", {
@@ -91,7 +107,11 @@ export function MessagePane({
         <div ref={bottomRef} />
       </div>
 
-      <MessageComposer onSend={onSend} disabled={!thread} />
+      <MessageComposer
+        onSend={onSend}
+        disabled={sending || !thread}
+        placeholder={thread ? "پیام خود را بنویسید…" : COMPOSER_AWAITING_THREAD_PLACEHOLDER}
+      />
     </section>
   );
 }

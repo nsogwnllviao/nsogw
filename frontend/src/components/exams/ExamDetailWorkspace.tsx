@@ -5,8 +5,9 @@ import Link from "next/link";
 import { Download, Play } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { downloadExamPdf, getExam } from "@/lib/api/exams";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import { getSubjectLabel } from "@/lib/curriculum";
-import { FormError } from "@/components/auth/FormFields";
+import { ErrorState } from "@/components/ui/ErrorState";
 import {
   DashboardPage,
   DashboardPanel,
@@ -27,6 +28,7 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
   const [exam, setExam] = useState<Exam | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
   const [downloading, setDownloading] = useState(false);
   const isStaff = canManageQuestionBank(user?.role);
   const canTake =
@@ -40,13 +42,14 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
     let cancelled = false;
     (async () => {
       setLoading(true);
+      setError(null);
       try {
         const next = await getExam(examId);
         if (!cancelled) setExam(next);
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof ExamError ? err.message : "بارگذاری آزمون ناموفق بود.",
+            err instanceof ExamError ? err.message : "بارگذاری آزمون ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -56,7 +59,7 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [examId]);
+  }, [examId, reloadKey]);
 
   async function handleDownload() {
     setDownloading(true);
@@ -70,7 +73,7 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
       anchor.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setError(err instanceof ExamError ? err.message : "دانلود PDF ناموفق بود.");
+      setError(err instanceof ExamError ? err.message : "دانلود PDF ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setDownloading(false);
     }
@@ -83,7 +86,7 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
         title={exam?.title ?? "آزمون"}
         description={
           exam
-            ? `پایه ${exam.grade} · ${getSubjectLabel(exam.subject as never)}${
+            ? `پایه ${toFaDigits(exam.grade)} · ${getSubjectLabel(exam.subject as never)}${
                 exam.topic ? ` · ${exam.topic}` : ""
               }`
             : undefined
@@ -118,7 +121,15 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
         }
       />
 
-      <FormError message={error} />
+      {error ? (
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      ) : null}
 
       {loading ? (
         <DashboardPanel className="mt-4">
@@ -128,9 +139,9 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
         <div className="mt-4 grid gap-3">
           <DashboardPanel>
             <p className="text-sm text-muted-fg">
-              {exam.questionCount} سوال · {STATUS_LABELS[exam.status]} ·{" "}
+              {toFaDigits(exam.questionCount)} سوال · {STATUS_LABELS[exam.status]} ·{" "}
               {ACCESS_LABELS[exam.access]}
-              {exam.durationMinutes ? ` · ${exam.durationMinutes} دقیقه` : ""}
+              {exam.durationMinutes ? ` · ${toFaDigits(exam.durationMinutes)} دقیقه` : ""}
               {exam.difficulty
                 ? ` · ${DIFFICULTY_LABELS[exam.difficulty]}`
                 : ""}
@@ -139,9 +150,9 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
           {(exam.questions ?? []).map((link) => (
             <DashboardPanel key={link.id}>
               <p className="text-xs font-bold text-muted-fg">
-                سوال {link.sortOrder} · {TYPE_LABELS[link.question.type]} ·{" "}
+                سوال {toFaDigits(link.sortOrder)} · {TYPE_LABELS[link.question.type]} ·{" "}
                 {DIFFICULTY_LABELS[link.question.difficulty]} ·{" "}
-                {link.points} نمره
+                {toFaDigits(link.points)} نمره
               </p>
               <p className="mt-2 text-sm leading-7">{link.question.stem}</p>
               {link.question.choices ? (

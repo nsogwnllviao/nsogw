@@ -4,7 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ClipboardList, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
-import { fetchMyChildren } from "@/lib/api/profile";
+import {
+  childrenFallbackVisible,
+  loadMyChildren,
+} from "@/lib/profile/children-load";
+import { formatFaMonth, toFaDigits } from "@/lib/calendar/jalali";
 import {
   deleteExam,
   getExamQuota,
@@ -14,7 +18,8 @@ import {
 } from "@/lib/api/exams";
 import { getSubjectLabel } from "@/lib/curriculum";
 import type { User } from "@/lib/auth/types";
-import { FormError } from "@/components/auth/FormFields";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   DashboardPage,
   DashboardPanel,
@@ -38,6 +43,7 @@ export function ExamsWorkspace() {
   const [tab, setTab] = useState<ExamTab>("mine");
   const [children, setChildren] = useState<User[]>([]);
   const [childrenReady, setChildrenReady] = useState(false);
+  const [childrenError, setChildrenError] = useState<string | null>(null);
   const [studentId, setStudentId] = useState("");
   const [items, setItems] = useState<Exam[]>([]);
   const [available, setAvailable] = useState<TakerExam[]>([]);
@@ -45,6 +51,9 @@ export function ExamsWorkspace() {
   const [quota, setQuota] = useState<ExamQuota | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [pendingDeleteExam, setPendingDeleteExam] = useState<Exam | null>(null);
+  const [deletingExam, setDeletingExam] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const isParent = user?.role === "parent";
   const isStaff = canManageQuestionBank(user?.role);
@@ -53,30 +62,25 @@ export function ExamsWorkspace() {
     if (!user) return;
     if (user.role !== "parent") return;
     let cancelled = false;
-    void fetchMyChildren()
-      .then((next) => {
-        if (cancelled) return;
-        setChildren(next);
-        setStudentId((current) =>
-          current && next.some((child) => child.id === current)
-            ? current
-            : (next[0]?.id ?? ""),
-        );
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(
-            err instanceof ExamError ? err.message : "بارگذاری فرزندان ناموفق بود.",
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setChildrenReady(true);
-      });
+    void loadMyChildren().then((result) => {
+      if (cancelled) return;
+      setChildrenReady(true);
+      if (result.status === "error") {
+        setChildrenError(result.message);
+        return;
+      }
+      setChildrenError(null);
+      setChildren(result.children);
+      setStudentId((current) =>
+        current && result.children.some((child) => child.id === current)
+          ? current
+          : (result.children[0]?.id ?? ""),
+      );
+    });
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, reloadKey]);
 
   useEffect(() => {
     if (!user) return;
@@ -98,7 +102,7 @@ export function ExamsWorkspace() {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof ExamError ? err.message : "بارگذاری آزمون‌ها ناموفق بود.",
+            err instanceof ExamError ? err.message : "بارگذاری آزمون‌ها ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -108,7 +112,7 @@ export function ExamsWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user, isParent, studentId]);
+  }, [user, isParent, studentId, reloadKey]);
 
   useEffect(() => {
     if (!user || tab !== "analytics" || isStaff) return;
@@ -120,7 +124,7 @@ export function ExamsWorkspace() {
       .catch((err) => {
         if (!cancelled) {
           setError(
-            err instanceof ExamError ? err.message : "بارگذاری تحلیل ناموفق بود.",
+            err instanceof ExamError ? err.message : "بارگذاری تحلیل ناموفق بود. دوباره تلاش کنید.",
           );
         }
       });
@@ -129,46 +133,68 @@ export function ExamsWorkspace() {
     };
   }, [user, tab, isParent, studentId, isStaff]);
 
-  async function handleDelete(id: string) {
+  function requestDelete(exam: Exam) {
+    setPendingDeleteExam(exam);
+  }
+
+  async function confirmDelete() {
+    if (!pendingDeleteExam || deletingExam) return;
+    const exam = pendingDeleteExam;
+    setDeletingExam(true);
     try {
-      await deleteExam(id);
-      setItems((prev) => prev.filter((item) => item.id !== id));
+      await deleteExam(exam.id);
+      setItems((prev) => prev.filter((item) => item.id !== exam.id));
       const nextQuota = await getExamQuota();
       setQuota(nextQuota);
+      setPendingDeleteExam(null);
     } catch (err) {
-      setError(err instanceof ExamError ? err.message : "حذف آزمون ناموفق بود.");
+      setError(err instanceof ExamError ? err.message : "حذف آزمون ناموفق بود. دوباره تلاش کنید.");
+      setPendingDeleteExam(null);
+    } finally {
+      setDeletingExam(false);
     }
   }
 
-  const quotaLabel = quota?.unlimited
-    ? "بدون سقف"
-    : quota
-      ? `${quota.used} از ${quota.limit} در ماه ${quota.month}`
-      : "—";
+  const quotaLabel = quota?.unlimited ? (
+    "بدون سقف"
+  ) : quota ? (
+    <>
+      {toFaDigits(quota.used)} از {quota.limit != null ? toFaDigits(quota.limit) : "نامحدود"} در ماه{" "}
+      {formatFaMonth(quota.month)}
+    </>
+  ) : (
+    "—"
+  );
   const showLoading = isParent && !childrenReady ? true : loading;
 
-  if (isParent && childrenReady && children.length === 0) {
+  if (
+    isParent &&
+    childrenFallbackVisible({
+      error: childrenError,
+      ready: childrenReady,
+      count: children.length,
+    })
+  ) {
     return (
-      <DashboardPage>
-        <DashboardPanel padding="p-8" className="mx-auto max-w-lg text-center">
-          <p className="font-bold">هنوز فرزندی به حساب شما متصل نیست.</p>
-          <p className="mt-2 text-sm leading-7 text-muted-fg">
-            کد دعوت دانش\u200cآموز را در پروفایل وارد کنید تا بتوانید آزمون بسازید.
-          </p>
-          <Link href="/profile" className="btn-primary mt-5 inline-flex">
-            پروفایل و کد دعوت
-          </Link>
-        </DashboardPanel>
-      </DashboardPage>
+      <ExamsChildrenFallback
+        error={childrenError}
+        ready={childrenReady}
+        count={children.length}
+        onRetry={() => {
+          setChildrenError(null);
+          setChildrenReady(false);
+          setReloadKey((key) => key + 1);
+        }}
+      />
     );
   }
 
   return (
     <DashboardPage>
       <PageHero
-        kicker="آزمون\u200cساز هوشمند"
+        kicker="آزمون‌ساز هوشمند"
         title="آرشیو آزمون‌ها"
-        description="آزمون بسازید، در آزمون\u200cها شرکت کنید و عملکرد خود را تحلیل کنید."
+        description="آزمون بسازید، در آزمون‌ها شرکت کنید و عملکرد خود را تحلیل کنید."
         action={
           <div className="flex flex-wrap gap-2">
             {isStaff ? (
@@ -220,7 +246,15 @@ export function ExamsWorkspace() {
         </DashboardPanel>
       ) : null}
 
-      <FormError message={error} />
+      {error ? (
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      ) : null}
 
       {tab === "mine" ? (
         <div className="mt-4 grid gap-3">
@@ -231,7 +265,7 @@ export function ExamsWorkspace() {
           ) : items.length === 0 ? (
             <DashboardPanel>
               <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-soft text-primary-deep">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-soft text-primary-strong">
                   <ClipboardList className="h-4 w-4" aria-hidden />
                 </span>
                 <div>
@@ -260,17 +294,17 @@ export function ExamsWorkspace() {
                         {exam.title}
                       </Link>
                       <p className="mt-1 text-sm text-muted-fg">
-                        پایه {exam.grade} · {getSubjectLabel(exam.subject as never)}
+                        پایه {toFaDigits(exam.grade)} · {getSubjectLabel(exam.subject as never)}
                         {exam.topic ? ` · ${exam.topic}` : ""}
                         {exam.difficulty
                           ? ` · ${DIFFICULTY_LABELS[exam.difficulty]}`
                           : ""}
                       </p>
                       <p className="mt-1 text-xs font-semibold text-muted-fg">
-                        {exam.questionCount} سوال · {STATUS_LABELS[exam.status]} ·{" "}
+                        {toFaDigits(exam.questionCount)} سوال · {STATUS_LABELS[exam.status]} ·{" "}
                         {ACCESS_LABELS[exam.access]}
                         {exam.durationMinutes
-                          ? ` · ${exam.durationMinutes} دقیقه`
+                          ? ` · ${toFaDigits(exam.durationMinutes)} دقیقه`
                           : ""}
                       </p>
                     </div>
@@ -278,22 +312,22 @@ export function ExamsWorkspace() {
                       {canTake ? (
                         <Link
                           href={`/exams/${exam.id}/take`}
-                          className="btn-primary inline-flex min-h-10 items-center px-3 text-sm font-bold"
+                          className="btn-primary inline-flex min-h-11 items-center px-3 text-sm font-bold"
                         >
                           شروع آزمون
                         </Link>
                       ) : null}
                       <Link
                         href={`/exams/${exam.id}`}
-                        className="inline-flex min-h-10 items-center rounded-xl border border-border px-3 text-sm font-bold"
+                        className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-sm font-bold"
                       >
                         جزئیات
                       </Link>
                       <button
                         type="button"
-                        className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-border text-muted-fg hover:text-red-600"
+                        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border text-muted-fg hover:text-danger"
                         aria-label="حذف آزمون"
-                        onClick={() => void handleDelete(exam.id)}
+                        onClick={() => requestDelete(exam)}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -314,9 +348,9 @@ export function ExamsWorkspace() {
             </DashboardPanel>
           ) : available.length === 0 ? (
             <DashboardPanel>
-              <p className="font-bold">آزمون آماده\u200cای برای شرکت وجود ندارد.</p>
+              <p className="font-bold">آزمون آماده‌ای برای شرکت وجود ندارد.</p>
               <p className="mt-1 text-sm text-muted-fg">
-                به محض انتشار آزمون همگانی یا همپایه، اینجا نمایان می\u200cشود.
+                به محض انتشار آزمون همگانی یا همپایه، اینجا نمایان می‌شود.
               </p>
             </DashboardPanel>
           ) : (
@@ -327,15 +361,15 @@ export function ExamsWorkspace() {
                     <h2 className="text-base font-extrabold">{exam.title}</h2>
                     <p className="mt-1 text-sm text-muted-fg">
                       {getSubjectLabel(exam.subject as never)} · {exam.grade} ·{" "}
-                      {exam.questionCount} سوال
+                      {toFaDigits(exam.questionCount)} سوال
                       {exam.durationMinutes
-                        ? ` · ${exam.durationMinutes} دقیقه`
+                        ? ` · ${toFaDigits(exam.durationMinutes)} دقیقه`
                         : ""}
                     </p>
                   </div>
                   <Link
                     href={`/exams/${exam.id}/take`}
-                    className="btn-primary inline-flex min-h-10 items-center px-4 text-sm font-bold"
+                    className="btn-primary inline-flex min-h-11 items-center px-4 text-sm font-bold"
                   >
                     شروع آزمون
                   </Link>
@@ -358,7 +392,7 @@ export function ExamsWorkspace() {
               </div>
               <Link
                 href="/exams/analysis"
-                className="btn-secondary inline-flex min-h-10 items-center px-4 text-sm font-bold"
+                className="btn-secondary inline-flex min-h-11 items-center px-4 text-sm font-bold"
               >
                 باز کردن تحلیل
               </Link>
@@ -367,14 +401,14 @@ export function ExamsWorkspace() {
           {isStaff ? null : analytics ? (
             <div className="grid gap-3 sm:grid-cols-2">
               <DashboardPanel>
-                <p className="text-xs font-bold text-muted-fg">آزمون\u200cهای تکمیل\u200cشده</p>
-                <p className="mt-1 font-display text-2xl font-bold">
+                <p className="text-xs font-bold text-muted-fg">آزمون‌های تکمیل‌شده</p>
+                <p className="mt-1 font-sans text-2xl font-bold tabular-nums">
                   {analytics.completedCount}
                 </p>
               </DashboardPanel>
               <DashboardPanel>
                 <p className="text-xs font-bold text-muted-fg">میانگین درصد</p>
-                <p className="mt-1 font-display text-2xl font-bold">
+                <p className="mt-1 font-sans text-2xl font-bold tabular-nums">
                   {analytics.averagePercent}%
                 </p>
               </DashboardPanel>
@@ -382,6 +416,64 @@ export function ExamsWorkspace() {
           ) : null}
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={pendingDeleteExam !== null}
+        title="حذف آزمون"
+        description={
+          pendingDeleteExam
+            ? `آزمون «${pendingDeleteExam.title}» حذف شود؟ این عمل برگشت‌پذیر نیست.`
+            : ""
+        }
+        confirmLabel="حذف آزمون"
+        busy={deletingExam}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDeleteExam(null)}
+      />
+    </DashboardPage>
+  );
+}
+
+type ExamsChildrenFallbackProps = {
+  error: string | null;
+  ready: boolean;
+  count: number;
+  onRetry: () => void;
+};
+
+/**
+ * Parent gate for the children list (#248): a failed /me/children request
+ * shows its error with a retry, and the "no child connected" panel only
+ * appears after a successful empty response.
+ */
+export function ExamsChildrenFallback({
+  error,
+  ready,
+  count,
+  onRetry,
+}: ExamsChildrenFallbackProps) {
+  if (!childrenFallbackVisible({ error, ready, count })) return null;
+
+  return (
+    <DashboardPage>
+      <DashboardPanel
+        padding="p-8"
+        className={`mx-auto max-w-lg ${error ? "" : "text-center"}`}
+      >
+        {error ? (
+          <ErrorState message={error} onRetry={onRetry} />
+        ) : (
+          <>
+            <p className="font-bold">هنوز فرزندی به حساب شما متصل نیست.</p>
+            <p className="mt-2 text-sm leading-7 text-muted-fg">
+              کد دعوت دانش‌آموز را در پروفایل وارد کنید تا بتوانید آزمون بسازید.
+            </p>
+            <Link href="/profile" className="btn-primary mt-5 inline-flex">
+              پروفایل و کد دعوت
+            </Link>
+          </>
+        )}
+      </DashboardPanel>
     </DashboardPage>
   );
 }

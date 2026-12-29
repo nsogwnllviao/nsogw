@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AuthUser } from '../../../common/auth';
+import { isUniqueViolationOn } from '../../../common/prisma/unique-violation';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { MAILER, type Mailer } from '../../mail/domain/mailer';
 import {
@@ -87,21 +88,43 @@ export class IdentityFacade {
 
     const passwordHash = await hashPassword(command.password);
 
-    const user = await this.prisma.user.create({
-      data: {
-        email,
-        passwordHash,
-        fullName,
-        role: command.role,
-        status: 'active',
-        termsAcceptedAt: new Date(),
-        parentalConsentAt: command.role === 'student' ? new Date() : undefined,
-        student:
-          command.role === 'student' ? { create: { subjects: [] } } : undefined,
-        parent: command.role === 'parent' ? { create: {} } : undefined,
-      },
-      select: { id: true, role: true, email: true, fullName: true },
-    });
+    let user: {
+      id: string;
+      role: string;
+      email: string | null;
+      fullName: string | null;
+    };
+    try {
+      user = await this.prisma.user.create({
+        data: {
+          email,
+          passwordHash,
+          fullName,
+          role: command.role,
+          status: 'active',
+          termsAcceptedAt: new Date(),
+          parentalConsentAt:
+            command.role === 'student' ? new Date() : undefined,
+          student:
+            command.role === 'student'
+              ? { create: { subjects: [] } }
+              : undefined,
+          parent: command.role === 'parent' ? { create: {} } : undefined,
+        },
+        select: { id: true, role: true, email: true, fullName: true },
+      });
+    } catch (error) {
+      // A concurrent registration can pass the check above and lose the
+      // insert race on users_email_key. Surface it exactly like the
+      // sequential duplicate-email path instead of a raw Prisma error.
+      if (isUniqueViolationOn(error, 'email')) {
+        throw new IdentityDomainError(
+          'EMAIL_TAKEN',
+          'Email is already registered',
+        );
+      }
+      throw error;
+    }
 
     await this.dispatchVerificationEmail(user);
     return this.issueForUser(user);
@@ -300,7 +323,7 @@ export class IdentityFacade {
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       this.logger.error(
-        `Failed to send transactional email to ${message.to}: ${detail}`,
+        `Failed to send transactional email: ${redactEmailAddresses(detail)}`,
       );
     }
   }
@@ -319,6 +342,17 @@ export class IdentityFacade {
     });
     return { ...tokens, user: profile };
   }
+}
+
+/**
+ * SMTP/provider errors can echo the recipient back (`550 <user@x> rejected`).
+ * Mask anything address-shaped; keep the provider code and text for debugging.
+ */
+function redactEmailAddresses(text: string): string {
+  return text.replace(
+    /[^\s<>()[\]@,;:"]+@[^\s<>()[\]@,;:"]+/g,
+    '[email redacted]',
+  );
 }
 
 function normalizeEmail(email: string): string {

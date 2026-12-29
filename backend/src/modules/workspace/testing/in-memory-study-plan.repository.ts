@@ -5,6 +5,7 @@ import type {
   StudyPlanRecord,
   StudyPlanStatus,
 } from '../domain/study-plan';
+import { WorkspaceDomainError } from '../domain/workspace.errors';
 import type { CreateTaskRecordInput } from '../infrastructure/persistence/task.repository';
 import type {
   NewStudyPlan,
@@ -78,7 +79,14 @@ export class InMemoryStudyPlanRepository implements StudyPlanRepository {
 
   async updateDraft(id: string, patch: StudyPlanDraftPatch) {
     const plan = this.plans.get(id);
-    if (!plan || plan.status !== 'draft') throw new Error('draft not found');
+    // Mirror the Prisma repository (#238): the status check is the
+    // invariant, not just a use-case pre-check.
+    if (!plan || plan.status !== 'draft') {
+      throw new WorkspaceDomainError(
+        'CONFLICT',
+        'فقط پیش‌نویس قابل ویرایش است.',
+      );
+    }
     plan.title = patch.title ?? plan.title;
     if (patch.rationale !== undefined) plan.rationale = patch.rationale;
     plan.items = patch.items.map((item, index): StudyPlanItemRecord => ({
@@ -101,19 +109,43 @@ export class InMemoryStudyPlanRepository implements StudyPlanRepository {
     const plan = this.plans.get(id);
     if (!plan || plan.studentId !== studentId)
       throw new Error('plan not found');
-    if (plan.status === 'active') return structuredClone(plan);
-    await this.archiveActive(studentId, plan.weekStart);
-    for (let index = 0; index < plan.items.length; index += 1) {
-      const task = tasks[index];
-      if (!task) throw new Error('missing task');
-      const created = this.createTask
-        ? await this.createTask(task)
-        : { id: task.id };
-      plan.items[index].taskId = created.id;
+    // Claim atomically (#134): no await between the status check and the
+    // write, so a concurrent apply observes `active` and becomes a no-op.
+    if (plan.status !== 'draft') {
+      // Mirror the Prisma repository: an archived plan is a conflict, never a
+      // silent success (the use-case guard may be stale under concurrency).
+      if (plan.status === 'archived') {
+        throw new WorkspaceDomainError('CONFLICT', 'برنامه بایگانی شده است.');
+      }
+      return structuredClone(plan);
     }
+    const snapshot = structuredClone(plan);
     plan.status = 'active';
     plan.updatedAt = new Date();
-    return structuredClone(plan);
+    try {
+      for (let index = 0; index < plan.items.length; index += 1) {
+        const task = tasks[index];
+        if (!task) throw new Error('missing task');
+        const created = this.createTask
+          ? await this.createTask(task)
+          : { id: task.id };
+        plan.items[index].taskId = created.id;
+      }
+      for (const other of this.plans.values()) {
+        if (
+          other.id !== id &&
+          other.studentId === studentId &&
+          other.weekStart === plan.weekStart &&
+          other.status === 'active'
+        ) {
+          other.status = 'archived';
+        }
+      }
+      return structuredClone(plan);
+    } catch (error) {
+      this.plans.set(id, snapshot);
+      throw error;
+    }
   }
 
   async archiveActive(studentId: string, weekStart: string) {
@@ -129,6 +161,8 @@ export class InMemoryStudyPlanRepository implements StudyPlanRepository {
   }
 
   async delete(id: string) {
+    const plan = this.plans.get(id);
+    if (!plan || plan.status === 'active') return false;
     return this.plans.delete(id);
   }
 }

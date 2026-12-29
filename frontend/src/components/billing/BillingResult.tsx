@@ -9,6 +9,9 @@ import { getReceipt } from "@/lib/api/billing";
 import type { PaymentOutcome, PaymentReceipt } from "@/lib/billing/types";
 import { PaymentReceiptCard } from "@/components/billing/PaymentReceiptCard";
 
+// Concrete outcomes the backend can put in the result URL. "unknown" is a
+// client-side fallback, not a server value, so it is deliberately excluded
+// here: a malformed URL still lets the status/code hints below apply.
 const OUTCOMES: PaymentOutcome[] = [
   "paid",
   "already_processed",
@@ -52,9 +55,14 @@ const COPY: Record<
     body: "پرداخت متناظری در سیستم نیست. سهمیه تغییری نکرده است.",
     success: false,
   },
+  unknown: {
+    title: "وضعیت پرداخت نامشخص است",
+    body: "نتیجهٔ پرداخت از درگاه به‌درستی دریافت نشد؛ نه تأییدی ثبت شده و نه ردی. اگر مبلغی از حساب شما کم شده، وضعیت اشتراک را در صفحهٔ پلن‌ها ببینید یا با پشتیبانی تماس بگیرید.",
+    success: false,
+  },
 };
 
-function resolveOutcome(
+export function resolveOutcome(
   outcome: string | null,
   status: string | null,
   code: string | null,
@@ -66,7 +74,9 @@ function resolveOutcome(
   if (code === "VALIDATION") return "missing_authority";
   if (code === "NOT_FOUND") return "not_found";
   if (code === "PAYMENT_FAILED") return "gateway_failed";
-  return "gateway_failed";
+  // No concrete outcome and no recognized hint: never claim the gateway
+  // rejected the payment.
+  return "unknown";
 }
 
 export function BillingResult() {
@@ -107,7 +117,7 @@ export function BillingResult() {
       <section className="w-full rounded-[1.75rem] border border-border/80 bg-surface/90 p-8 text-center shadow-[var(--shadow-lift)]">
         <span
           className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl ${
-            copy.success ? "bg-soft text-primary-deep" : "bg-accent/15 text-accent"
+            copy.success ? "bg-soft text-primary-strong" : "bg-accent/15 text-accent-ink"
           }`}
         >
           {copy.success ? (

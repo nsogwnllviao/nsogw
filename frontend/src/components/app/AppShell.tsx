@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -20,6 +20,7 @@ import {
   MessageCircle,
   MessageSquare,
   MoreHorizontal,
+  Receipt,
   Sparkles,
   Timer,
   UserRound,
@@ -28,7 +29,15 @@ import {
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { EmailVerifyBanner } from "@/components/auth/EmailVerifyBanner";
+import { MAIN_CONTENT_ID, SkipLink } from "@/components/app/SkipLink";
+import {
+  drawerA11yProps,
+  drawerBackgroundInert,
+  drawerVisibilityClass,
+} from "@/lib/a11y/drawer";
+import { useFocusTrap } from "@/lib/a11y/focus-trap";
 import { useAuth } from "@/contexts/auth-context";
+import { useIsMobile } from "@/lib/hooks/use-media-query";
 import { getUnreadCount } from "@/lib/api/messaging";
 import { isStaffRole, type UserRole } from "@/lib/auth/types";
 
@@ -39,6 +48,8 @@ type AppShellProps = {
   messagesUnread?: number;
 };
 
+// Every real page under frontend/src/app that renders AppShell needs an entry
+// here (or a pattern below); keep this map in sync with the route tree.
 const titles: Record<string, string> = {
   "/home": "داشبورد",
   "/profile": "پروفایل",
@@ -57,7 +68,20 @@ const titles: Record<string, string> = {
   "/question-bank": "بانک سوال",
   "/question-bank/new": "سوال جدید",
   "/admin/knowledge": "دانشنامه",
+  "/admin/refunds": "استرداد‌ها",
 };
+
+const HOME_TITLE = titles["/home"];
+
+// Dynamic routes are matched by pattern, after exact entries so that static
+// siblings (/chat/history, /exams/new, ...) keep their own titles.
+const dynamicTitles: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^\/exams\/[^/]+\/take$/, "شرکت در آزمون"],
+  [/^\/exams\/attempts\/[^/]+\/result$/, "نتیجه آزمون"],
+  [/^\/exams\/[^/]+$/, "جزئیات آزمون"],
+  [/^\/question-bank\/[^/]+$/, "ویرایش سوال"],
+  [/^\/chat\/[^/]+$/, "گفتگو"],
+];
 
 type NavItem = {
   href: string;
@@ -97,6 +121,11 @@ function navItemsFor(
         label: "دانشنامه",
         icon: BookOpen,
       });
+      staffItems.push({
+        href: "/admin/refunds",
+        label: "استرداد‌ها",
+        icon: Receipt,
+      });
     }
     staffItems.push({ href: "/profile", label: "پروفایل", icon: UserRound });
     return staffItems;
@@ -124,14 +153,17 @@ function isActivePath(href: string, pathname: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function pageTitle(pathname: string) {
-  if (/^\/exams\/[^/]+\/take$/.test(pathname)) return "شرکت در آزمون";
-  if (/^\/exams\/attempts\/[^/]+\/result$/.test(pathname)) return "نتیجه آزمون";
-  if (titles[pathname]) return titles[pathname];
-  const match = Object.keys(titles)
-    .filter((key) => key !== "/home" && pathname.startsWith(key))
+export function pageTitle(pathname: string) {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (titles[path]) return titles[path];
+  for (const [pattern, title] of dynamicTitles) {
+    if (pattern.test(path)) return title;
+  }
+  // Unmapped routes fall back to the nearest parent section, then home.
+  const parent = Object.keys(titles)
+    .filter((key) => key !== "/home" && path.startsWith(`${key}/`))
     .sort((a, b) => b.length - a.length)[0];
-  return match ? titles[match] : "Novis";
+  return parent ? titles[parent] : HOME_TITLE;
 }
 
 function initials(name: string) {
@@ -161,7 +193,13 @@ export function AppShell({
   const [collapsed, setCollapsed] = useState(variant === "workspace");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreSheetRef = useRef<HTMLDivElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const isMobile = useIsMobile();
   const [polledUnread, setPolledUnread] = useState(0);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
   const unread = Math.max(messagesUnread, polledUnread);
 
   useEffect(() => {
@@ -196,6 +234,18 @@ export function AppShell({
   const mobilePrimary = items.length > 5 ? items.slice(0, 5) : items;
   const mobileMore = items.length > 5 ? items.slice(5) : [];
   const hasMore = mobileMore.length > 0;
+
+  useFocusTrap(moreSheetRef, {
+    active: moreOpen && hasMore,
+    onEscape: () => setMoreOpen(false),
+  });
+  // #185: below lg the sidebar is a modal drawer; at lg+ it is a static
+  // sidebar, so the trap must never engage there (it would lock scroll).
+  useFocusTrap(drawerRef, {
+    active: isMobile && mobileOpen,
+    onEscape: () => setMobileOpen(false),
+    openerRef: menuButtonRef,
+  });
   const activeHref = useMemo(() => {
     return items
       .filter((item) => isActivePath(item.href, pathname))
@@ -218,8 +268,18 @@ export function AppShell({
   }
 
   async function handleLogout() {
-    await logout();
-    router.replace("/login");
+    if (loggingOut) return;
+    setLogoutError(null);
+    setLoggingOut(true);
+    try {
+      await logout();
+      router.replace("/login");
+    } catch {
+      // #42: the session was not revoked, so stay on the page and say why.
+      setLogoutError("خروج از حساب ناموفق بود. دوباره تلاش کنید.");
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   const title = pageTitle(pathname);
@@ -247,6 +307,7 @@ export function AppShell({
 
   return (
     <div className="mesh-light flex h-dvh min-h-0 w-full overflow-hidden">
+      <SkipLink />
       <AnimatePresence>
         {mobileOpen ? (
           <motion.button
@@ -257,19 +318,26 @@ export function AppShell({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            onClick={() => setMobileOpen(false)}
+            onClick={() => {
+              setMobileOpen(false);
+              menuButtonRef.current?.focus();
+            }}
           />
         ) : null}
       </AnimatePresence>
 
       <aside
         id="app-sidebar"
-        className={`app-sidebar fixed inset-y-0 start-0 z-50 flex h-dvh flex-col border-e border-border/70 bg-surface/95 shadow-[var(--shadow-lift)] backdrop-blur-xl transition-transform duration-300 ease-[var(--ease-out)] lg:static lg:z-0 lg:shadow-none ${
+        ref={drawerRef}
+        {...drawerA11yProps(isMobile, mobileOpen, {
+          dialog: "منوی ناوبری",
+          region: "ناوبری داشبورد",
+        })}
+        className={`app-sidebar fixed inset-y-0 start-0 z-50 flex h-dvh flex-col border-e border-border/70 bg-surface/95 shadow-[var(--shadow-lift)] backdrop-blur-xl transition-[transform,visibility] duration-300 ease-[var(--ease-out)] lg:static lg:z-0 lg:shadow-none ${
           collapsed ? "lg:w-[4.75rem]" : "lg:w-[16.75rem]"
         } w-[min(100%,16.75rem)] ${
           mobileOpen ? "translate-x-0" : "translate-x-full lg:translate-x-0"
-        }`}
-        aria-label="ناوبری داشبورد"
+        } ${drawerVisibilityClass(mobileOpen)}`}
       >
         <div
           className={`flex items-center gap-3 border-b border-border/60 px-3 py-4 ${
@@ -297,7 +365,7 @@ export function AppShell({
 
           <button
             type="button"
-            className="ms-auto inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted-fg lg:hidden"
+            className="ms-auto inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted-fg lg:hidden"
             onClick={() => setMobileOpen(false)}
             aria-label="بستن منو"
           >
@@ -355,7 +423,7 @@ export function AppShell({
           <button
             type="button"
             onClick={toggleCollapsed}
-            className="mb-2 hidden min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-xs font-semibold text-muted-fg transition hover:bg-soft/50 hover:text-foreground lg:flex"
+            className="mb-2 hidden min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-xs font-semibold text-muted-fg transition hover:bg-soft/50 hover:text-foreground lg:flex"
             aria-label={collapsed ? "گشودن نوار کناری" : "جمع کردن نوار کناری"}
           >
             {collapsed ? (
@@ -374,7 +442,7 @@ export function AppShell({
             }`}
           >
             <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-deep text-xs font-extrabold text-on-primary"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-deep to-primary-strong text-xs font-extrabold text-on-primary"
               aria-hidden
             >
               {initials(user?.profile.fullName ?? "Novis")}
@@ -388,7 +456,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl text-muted-fg transition hover:bg-surface hover:text-foreground"
+              className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl text-muted-fg transition hover:bg-surface hover:text-foreground"
               aria-label="خروج"
               title="خروج"
             >
@@ -402,6 +470,7 @@ export function AppShell({
         <EmailVerifyBanner />
         <header className="sticky top-0 z-30 flex min-h-12 shrink-0 items-center gap-3 border-b border-border/60 bg-surface/80 px-3 backdrop-blur-xl sm:px-5">
           <button
+            ref={menuButtonRef}
             type="button"
             className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground lg:hidden"
             onClick={() => setMobileOpen(true)}
@@ -422,7 +491,27 @@ export function AppShell({
           <ThemeToggle />
         </header>
 
+        {logoutError ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-2 border-b border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger-deep sm:px-5"
+          >
+            <span className="min-w-0 flex-1">{logoutError}</span>
+            <button
+              type="button"
+              className="btn-secondary btn-compact"
+              disabled={loggingOut}
+              onClick={() => void handleLogout()}
+            >
+              {loggingOut ? "در حال خروج…" : "تلاش دوباره"}
+            </button>
+          </div>
+        ) : null}
+
         <main
+          id={MAIN_CONTENT_ID}
+          tabIndex={-1}
+          inert={drawerBackgroundInert(isMobile, mobileOpen)}
           className={
             variant === "workspace"
               ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
@@ -453,7 +542,7 @@ export function AppShell({
                       >
                         <span
                           className={`flex h-8 w-8 items-center justify-center rounded-xl ${
-                            active ? "bg-soft text-primary-deep" : ""
+                            active ? "bg-soft text-primary-strong" : ""
                           }`}
                         >
                           <Icon className="h-4 w-4" aria-hidden />
@@ -476,7 +565,7 @@ export function AppShell({
                     >
                       <span
                         className={`relative flex h-8 w-8 items-center justify-center rounded-xl ${
-                          moreOpen ? "bg-soft text-primary-deep" : ""
+                          moreOpen ? "bg-soft text-primary-strong" : ""
                         }`}
                       >
                         <MoreHorizontal className="h-4 w-4" aria-hidden />
@@ -509,10 +598,12 @@ export function AppShell({
                   />
                   <motion.div
                     id="mobile-more-sheet"
+                    ref={moreSheetRef}
                     role="dialog"
                     aria-modal="true"
                     aria-label="گزینه‌های بیشتر"
-                    className="fixed inset-x-0 bottom-0 z-50 lg:hidden"
+                    tabIndex={-1}
+                    className="fixed inset-x-0 bottom-0 z-50 outline-none lg:hidden"
                     initial={reduce ? false : { y: "100%" }}
                     animate={{ y: 0 }}
                     exit={reduce ? undefined : { y: "100%" }}
@@ -524,7 +615,7 @@ export function AppShell({
                         <button
                           type="button"
                           onClick={() => setMoreOpen(false)}
-                          className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl text-muted-fg transition hover:bg-soft/60 hover:text-foreground"
+                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl text-muted-fg transition hover:bg-soft/60 hover:text-foreground"
                           aria-label="بستن"
                         >
                           <X className="h-4 w-4" />
@@ -548,7 +639,7 @@ export function AppShell({
                                   {item.label}
                                 </span>
                                 {(item.badge ?? 0) > 0 ? (
-                                  <span className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-extrabold text-on-primary">
+                                  <span className="rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-extrabold text-night">
                                     {item.badge}
                                   </span>
                                 ) : null}

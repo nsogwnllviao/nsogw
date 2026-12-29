@@ -28,6 +28,7 @@ import { TodayTasksCard } from "@/components/tasks/TodayTasksCard";
 import { CustomizeDrawer } from "./CustomizeDrawer";
 import { WidgetGrid } from "./WidgetGrid";
 import { WidgetShell, type WidgetStatus } from "./WidgetShell";
+import { WeeklyTrendChart } from "./WeeklyTrendChart";
 
 /** Sections owned by later phases: never rendered until their data exists. */
 const FUTURE_WIDGETS = new Set<WidgetId>([]);
@@ -98,7 +99,7 @@ export function StudentDesktop() {
       .then(() => reload())
       .catch((err: unknown) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "بارگذاری خانه ناموفق بود.");
+          setError(err instanceof Error ? err.message : "بارگذاری خانه ناموفق بود. دوباره تلاش کنید.");
         }
       })
       .finally(() => {
@@ -132,7 +133,7 @@ export function StudentDesktop() {
           : current,
       );
       setSaveError(
-        err instanceof Error ? err.message : "ذخیره تنظیمات خانه ناموفق بود.",
+        err instanceof Error ? err.message : "ذخیره تنظیمات خانه ناموفق بود. دوباره تلاش کنید.",
       );
     } finally {
       setSaving(false);
@@ -162,7 +163,7 @@ export function StudentDesktop() {
                   setError(
                     err instanceof Error
                       ? err.message
-                      : "بارگذاری خانه ناموفق بود.",
+                      : "بارگذاری خانه ناموفق بود. دوباره تلاش کنید.",
                   ),
                 )
                 .finally(() => setLoading(false));
@@ -204,7 +205,13 @@ export function StudentDesktop() {
       <WidgetGrid className="mt-4">
         {visible.map((widget, index) =>
           renderWidget(widget.id, data, index * 0.04, () => {
-            void reload().catch(() => undefined);
+            void reload()
+              .catch((err: unknown) =>
+                setError(
+                  err instanceof Error ? err.message : "بارگذاری خانه ناموفق بود.",
+                ),
+              )
+              .finally(() => setLoading(false));
           }),
         )}
       </WidgetGrid>
@@ -265,7 +272,7 @@ function renderWidget(
       const value = data.widgets.studyToday;
       return shell(
         <div>
-          <p className="font-display text-3xl font-extrabold text-primary-deep">
+          <p className="font-sans text-3xl font-extrabold tabular-nums text-primary-deep">
             {toFaDigits(value?.minutes ?? 0)}
           </p>
           <p className="mt-1 text-xs text-muted-fg">
@@ -294,7 +301,7 @@ function renderWidget(
                 }
               : undefined
           }
-          error={status === "error" ? "بارگذاری تسکها ناموفق بود." : null}
+          error={status === "error" ? "بارگذاری تسک‌ها ناموفق بود. دوباره تلاش کنید." : null}
           onRetry={onRetry}
           className={SPANS[id]}
         />
@@ -346,30 +353,7 @@ function renderWidget(
       );
     case "weeklyTrend":
       return shell(
-        <div className="flex h-32 items-end gap-2">
-          {data.widgets.weeklyTrend.map((week) => {
-            const max = Math.max(
-              1,
-              ...data.widgets.weeklyTrend.map((point) => point.score),
-            );
-            return (
-              <div
-                key={week.weekLabel}
-                className="flex h-full flex-1 flex-col justify-end gap-1"
-              >
-                <div
-                  className="w-full rounded-t-md bg-primary/70"
-                  style={{ height: `${(week.score / max) * 100}%` }}
-                  title={`${week.weekLabel}: ${toFaDigits(week.score)}`}
-                  aria-hidden
-                />
-                <span className="truncate text-center text-[10px] text-muted-fg">
-                  {week.weekLabel}
-                </span>
-              </div>
-            );
-          })}
-        </div>,
+        <WeeklyTrendChart points={data.widgets.weeklyTrend} />,
         undefined,
         data.widgets.weeklyTrend.length === 0,
       );
@@ -381,7 +365,7 @@ function renderWidget(
           <p className="mt-1 text-xs text-muted-fg">
             {value
               ? `${getSubjectLabel(value.subject as SubjectId)} · آماده برای شرکت`
-              : "آزمون آماده\u200cای وجود ندارد."}
+              : "آزمون آماده‌ای وجود ندارد."}
           </p>
         </div>,
         value ? `/exams/${value.examId}` : "/exams",
@@ -392,13 +376,13 @@ function renderWidget(
       const value = data.widgets.lastExamScore;
       return shell(
         <div>
-          <p className="font-display text-3xl font-extrabold text-primary-deep">
+          <p className="font-sans text-3xl font-extrabold tabular-nums text-primary-deep">
             {value ? toFaDigits(String(value.score)) : "—"}
           </p>
           <p className="mt-1 text-xs text-muted-fg">
             {value
               ? `${value.examTitle} · از ${toFaDigits(String(value.maxScore))} نمره`
-              : "هنوز آزمونی ارسال نکرده\u200cاید."}
+              : "هنوز آزمونی ارسال نکرده‌اید."}
           </p>
         </div>,
         value ? `/exams/attempts/${value.attemptId}/result` : "/exams",
@@ -410,7 +394,7 @@ function renderWidget(
       return shell(
         value?.enabled ? (
           <div>
-            <p className="font-display text-3xl font-extrabold text-primary-deep" dir="ltr">
+            <p className="font-sans text-3xl font-extrabold tabular-nums text-primary-deep">
               {toFaDigits(value.traz)}
             </p>
             <p className="mt-1 text-xs text-muted-fg">
@@ -429,7 +413,7 @@ function renderWidget(
     case "messagesUnread":
       return shell(
         <div>
-          <p className="font-display text-3xl font-extrabold text-primary-deep">
+          <p className="font-sans text-3xl font-extrabold tabular-nums text-primary-deep">
             {toFaDigits(data.widgets.messagesUnread)}
           </p>
           <p className="mt-1 text-xs text-muted-fg">پیام خواندهنشده از پشتیبانی</p>

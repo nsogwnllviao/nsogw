@@ -1,24 +1,41 @@
 "use client";
 
 import { MessageSquare } from "lucide-react";
+import { EMPTY_INBOX_MESSAGE, START_THREAD_LABEL } from "@/lib/messaging/empty-inbox";
 import type { ThreadSummary } from "@/lib/messaging/types";
 
 type ThreadListProps = {
   threads: ThreadSummary[];
   activeId: string | null;
   onSelect: (id: string) => void;
+  onStart: () => void;
+  starting?: boolean;
 };
 
-export function ThreadList({ threads, activeId, onSelect }: ThreadListProps) {
+export function ThreadList({
+  threads,
+  activeId,
+  onSelect,
+  onStart,
+  starting = false,
+}: ThreadListProps) {
   if (threads.length === 0) {
     return (
-      <p className="p-4 text-sm text-muted-fg">
-        هنوز گفتگویی ندارید. یک پیام بفرستید تا پشتیبانی دمو پاسخ دهد.
-      </p>
+      <div className="space-y-3 p-4">
+        <p className="text-sm text-muted-fg">{EMPTY_INBOX_MESSAGE}</p>
+        <button
+          type="button"
+          onClick={onStart}
+          disabled={starting}
+          className="btn-primary w-full text-sm disabled:opacity-60"
+        >
+          {starting ? "در حال شروع گفتگو…" : START_THREAD_LABEL}
+        </button>
+      </div>
     );
   }
   return (
-    <ul className="divide-y divide-border/60" aria-label="گفتگوها">
+    <ul className="divide-y divide-border/60" aria-label="گفتگو‌ها">
       {threads.map((thread) => (
         <li key={thread.id}>
           <button
@@ -36,7 +53,7 @@ export function ThreadList({ threads, activeId, onSelect }: ThreadListProps) {
               <span className="flex items-center justify-between gap-2">
                 <span className="truncate text-sm font-extrabold">{thread.subject}</span>
                 {thread.unreadCount > 0 ? (
-                  <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-extrabold text-on-primary">
+                  <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-extrabold text-night">
                     {thread.unreadCount}
                   </span>
                 ) : null}

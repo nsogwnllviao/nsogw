@@ -39,6 +39,8 @@ export type UpdateExamRecordInput = {
 export interface ExamRepository {
   create(input: CreateExamRecordInput): Promise<ExamRecord>;
   findById(id: string): Promise<ExamRecord | null>;
+  /** Batch form of `findById` (#28): each found exam once, questions included. */
+  findByIds(ids: string[]): Promise<ExamRecord[]>;
   list(query: ListExamsQuery): Promise<ExamRecord[]>;
   listAvailableForStudent(
     studentId: string,
@@ -59,9 +61,15 @@ export type ExamQuotaRecord = {
 
 export interface ExamQuotaRepository {
   get(userId: string, month: string): Promise<ExamQuotaRecord | null>;
-  upsertAndIncrement(
+  /**
+   * Atomically claims one unit for the month (#133). Returns the updated
+   * record, or null when the cap is already reached (nothing was written).
+   */
+  tryConsume(
     userId: string,
     month: string,
     limit: number,
-  ): Promise<ExamQuotaRecord>;
+  ): Promise<ExamQuotaRecord | null>;
+  /** Compensates a claim whose exam was not created (#133). */
+  release(userId: string, month: string): Promise<void>;
 }

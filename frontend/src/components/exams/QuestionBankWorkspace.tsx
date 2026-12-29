@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { Library, Pencil, Plus } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { listQuestionBank } from "@/lib/api/exams";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import { GRADES, SUBJECTS, getSubjectLabel, isSubjectId } from "@/lib/curriculum";
-import { Field, FormError, TextInput } from "@/components/auth/FormFields";
+import { Field, TextInput } from "@/components/auth/FormFields";
+import { ErrorState } from "@/components/ui/ErrorState";
 import {
   DashboardPage,
   DashboardPanel,
@@ -49,6 +51,7 @@ export function QuestionBankWorkspace() {
   const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const allowed = canManageQuestionBank(user?.role);
 
@@ -92,7 +95,7 @@ export function QuestionBankWorkspace() {
           setError(
             err instanceof ExamError
               ? err.message
-              : "بارگذاری بانک سوال ناموفق بود.",
+              : "بارگذاری بانک سوال ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -102,7 +105,7 @@ export function QuestionBankWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user, allowed, scope, grade, subject, type, difficulty, q, includeInactive, page]);
+  }, [user, allowed, scope, grade, subject, type, difficulty, q, includeInactive, page, reloadKey]);
 
   if (!user || !allowed) return null;
 
@@ -125,7 +128,7 @@ export function QuestionBankWorkspace() {
         }
         meta={
           <span className="rounded-xl border border-border bg-soft/50 px-3 py-2 text-xs font-bold text-muted-fg">
-            {total} سوال
+            {toFaDigits(total)} سوال
           </span>
         }
       />
@@ -140,9 +143,9 @@ export function QuestionBankWorkspace() {
                 setScope(item.id);
                 setPage(1);
               }}
-              className={`min-h-10 rounded-xl border px-3 text-sm font-bold ${
+              className={`min-h-11 rounded-xl border px-3 text-sm font-bold ${
                 scope === item.id
-                  ? "border-primary bg-soft text-primary-deep"
+                  ? "border-primary bg-soft text-primary-strong"
                   : "border-border text-muted-fg"
               }`}
             >
@@ -229,7 +232,7 @@ export function QuestionBankWorkspace() {
             />
           </Field>
         </div>
-        <label className="mt-3 flex items-center gap-2 text-sm font-semibold">
+        <label className="mt-3 flex min-h-11 items-center gap-2 text-sm font-semibold">
           <input
             type="checkbox"
             checked={includeInactive}
@@ -242,7 +245,15 @@ export function QuestionBankWorkspace() {
         </label>
       </DashboardPanel>
 
-      <FormError message={error} />
+      {error ? (
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      ) : null}
 
       <div className="mt-4 grid gap-3">
         {loading ? (
@@ -252,7 +263,7 @@ export function QuestionBankWorkspace() {
         ) : items.length === 0 ? (
           <DashboardPanel>
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-soft text-primary-deep">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-soft text-primary-strong">
                 <Library className="h-4 w-4" aria-hidden />
               </span>
               <div>
@@ -287,7 +298,7 @@ export function QuestionBankWorkspace() {
                 </div>
                 <Link
                   href={`/question-bank/${item.id}`}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-bold"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-bold"
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden />
                   {item.canEdit ? "ویرایش" : "مشاهده"}
@@ -302,18 +313,18 @@ export function QuestionBankWorkspace() {
         <div className="mt-4 flex items-center justify-center gap-2">
           <button
             type="button"
-            className="min-h-10 rounded-xl border border-border px-3 text-sm font-bold disabled:opacity-40"
+            className="min-h-11 rounded-xl border border-border px-3 text-sm font-bold disabled:opacity-40"
             disabled={page <= 1}
             onClick={() => setPage((p) => p - 1)}
           >
             قبلی
           </button>
           <span className="text-sm font-bold text-muted-fg">
-            {page} از {pageCount}
+            {toFaDigits(page)} از {toFaDigits(pageCount)}
           </span>
           <button
             type="button"
-            className="min-h-10 rounded-xl border border-border px-3 text-sm font-bold disabled:opacity-40"
+            className="min-h-11 rounded-xl border border-border px-3 text-sm font-bold disabled:opacity-40"
             disabled={page >= pageCount}
             onClick={() => setPage((p) => p + 1)}
           >
@@ -334,9 +345,9 @@ function Badge({
 }) {
   const cls =
     tone === "ok"
-      ? "border-primary/30 bg-soft text-primary-deep"
+      ? "border-primary/30 bg-soft text-primary-strong"
       : tone === "warn"
-        ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+        ? "border-warning/40 bg-warning-soft text-warning-deep"
         : "border-border bg-soft/50 text-muted-fg";
   return (
     <span className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold ${cls}`}>

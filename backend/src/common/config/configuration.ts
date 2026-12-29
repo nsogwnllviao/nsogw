@@ -36,12 +36,18 @@ export default registerAs('app', () => ({
       ? process.env.MINIO_PUBLIC_USE_SSL === 'true'
       : process.env.MINIO_USE_SSL === 'true',
     signedUrlTtlSeconds: 15 * 60,
+    // S3 request timeouts (#123); see env.validation.ts.
+    connectTimeoutMs: Number(process.env.MINIO_CONNECT_TIMEOUT_MS ?? 2_000),
+    requestTimeoutMs: Number(process.env.MINIO_REQUEST_TIMEOUT_MS ?? 30_000),
   },
   ocr: {
     provider:
       process.env.OCR_PROVIDER ??
       (process.env.NODE_ENV === 'test' ? 'fake' : 'tesseract'),
     googleVisionApiKey: process.env.GOOGLE_VISION_API_KEY ?? '',
+    // Async OCR queue (#7): bounded BullMQ retries with exponential backoff.
+    maxAttempts: Number(process.env.OCR_MAX_ATTEMPTS ?? 3),
+    backoffMs: Number(process.env.OCR_BACKOFF_MS ?? 1000),
   },
   jwt: {
     accessSecret: process.env.JWT_ACCESS_SECRET,
@@ -89,6 +95,7 @@ export default registerAs('app', () => ({
     appPublicUrl: process.env.APP_PUBLIC_URL ?? 'http://localhost:3000',
     zarinpal: {
       merchantId: process.env.ZARINPAL_MERCHANT_ID ?? '',
+      accessToken: process.env.ZARINPAL_ACCESS_TOKEN ?? '',
       sandbox:
         process.env.ZARINPAL_SANDBOX === undefined ||
         process.env.ZARINPAL_SANDBOX === ''
@@ -107,6 +114,12 @@ export default registerAs('app', () => ({
     secure: process.env.MAIL_SECURE === 'true',
     from: process.env.MAIL_FROM ?? 'Novis <noreply@novis.app>',
     tlsServername: process.env.MAIL_TLS_SERVERNAME ?? '',
+    // SMTP timeouts (#123); see env.validation.ts.
+    connectionTimeoutMs: Number(
+      process.env.MAIL_CONNECTION_TIMEOUT_MS ?? 10_000,
+    ),
+    greetingTimeoutMs: Number(process.env.MAIL_GREETING_TIMEOUT_MS ?? 10_000),
+    socketTimeoutMs: Number(process.env.MAIL_SOCKET_TIMEOUT_MS ?? 60_000),
   },
   logLevel: process.env.LOG_LEVEL ?? 'info',
   sentry: {

@@ -12,7 +12,11 @@ import {
   listPlans,
   startCheckout,
 } from "@/lib/api/billing";
-import { fetchMyChildren } from "@/lib/api/profile";
+import {
+  childrenFallbackVisible,
+  loadMyChildren,
+} from "@/lib/profile/children-load";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import {
   BillingError,
   formatFaDate,
@@ -24,9 +28,11 @@ import {
   type PaymentReceipt,
 } from "@/lib/billing/types";
 import type { User } from "@/lib/auth/types";
-import { FormError, ConsentCheckbox } from "@/components/auth/FormFields";
+import { ConsentCheckbox } from "@/components/auth/FormFields";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { LegalInlineLinks } from "@/components/legal/LegalLinks";
 import { PaymentReceiptCard } from "@/components/billing/PaymentReceiptCard";
+import { RefundPanel } from "@/components/billing/RefundPanel";
 import { DashboardPage, DashboardPanel, PageHero } from "@/components/dashboard/ui";
 
 export function BillingWorkspace() {
@@ -41,10 +47,13 @@ export function BillingWorkspace() {
   );
   const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
   const [children, setChildren] = useState<User[]>([]);
+  const [childrenReady, setChildrenReady] = useState(false);
+  const [childrenError, setChildrenError] = useState<string | null>(null);
   const [studentId, setStudentId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [pendingCode, setPendingCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const isParent = user?.role === "parent";
@@ -59,9 +68,16 @@ export function BillingWorkspace() {
       try {
         setLoading(true);
         setError(null);
+        setChildrenError(null);
         if (user.role === "parent") {
-          const nextChildren = await fetchMyChildren();
+          const result = await loadMyChildren();
           if (cancelled) return;
+          setChildrenReady(true);
+          if (result.status === "error") {
+            setChildrenError(result.message);
+            return;
+          }
+          const nextChildren = result.children;
           setChildren(nextChildren);
           const selected =
             studentId && nextChildren.some((child) => child.id === studentId)
@@ -106,7 +122,7 @@ export function BillingWorkspace() {
           setError(
             err instanceof BillingError
               ? err.message
-              : "بارگذاری اشتراک ناموفق بود.",
+              : "بارگذاری اشتراک ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -117,7 +133,7 @@ export function BillingWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user, studentId]);
+  }, [user, studentId, reloadKey]);
 
   const active = subscription?.status === "active";
   const expired = subscription?.status === "expired";
@@ -173,7 +189,7 @@ export function BillingWorkspace() {
       }
       window.location.assign(checkout.paymentUrl);
     } catch (err) {
-      setError(err instanceof BillingError ? err.message : "پرداخت ناموفق بود.");
+      setError(err instanceof BillingError ? err.message : "پرداخت ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setPendingCode(null);
     }
@@ -196,19 +212,21 @@ export function BillingWorkspace() {
     );
   }
 
-  if (isParent && children.length === 0) {
+  if (
+    isParent &&
+    childrenFallbackVisible({
+      error: childrenError,
+      ready: childrenReady,
+      count: children.length,
+    })
+  ) {
     return (
-      <DashboardPage>
-        <DashboardPanel padding="p-8" className="mx-auto max-w-lg text-center">
-          <p className="font-bold text-foreground">هنوز فرزندی به حساب شما متصل نیست.</p>
-          <p className="mt-2 text-sm leading-7 text-muted-fg">
-            کد دعوت دانش‌آموز را در پروفایل وارد کنید تا بتوانید اشتراک را برای او فعال کنید.
-          </p>
-          <Link href="/profile" className="btn-primary mt-5 inline-flex">
-            پروفایل و کد دعوت
-          </Link>
-        </DashboardPanel>
-      </DashboardPage>
+      <BillingChildrenFallback
+        error={childrenError}
+        ready={childrenReady}
+        count={children.length}
+        onRetry={() => setReloadKey((key) => key + 1)}
+      />
     );
   }
 
@@ -222,10 +240,10 @@ export function BillingWorkspace() {
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {active && endsLabel ? (
               <p className="inline-flex rounded-xl border border-primary/30 bg-soft/60 px-3 py-1.5 text-xs font-semibold text-primary-deep">
-                اشتراک فعال تا {endsLabel} · {subscription?.dailyQuestionLimit} سوال در روز
+                اشتراک فعال تا {endsLabel} · {subscription ? toFaDigits(subscription.dailyQuestionLimit) : ""} سوال در روز
               </p>
             ) : expired && endsLabel ? (
-              <p className="inline-flex rounded-xl border border-accent/30 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent">
+              <p className="inline-flex rounded-xl border border-warning/30 bg-warning-soft px-3 py-1.5 text-xs font-semibold text-warning-deep">
                 اشتراک در {endsLabel} تمام شد · الان ۱۰ سوال در روز
               </p>
             ) : (
@@ -235,7 +253,7 @@ export function BillingWorkspace() {
               <label className="flex items-center gap-2 text-sm">
                 <span className="font-semibold text-muted-fg">فرزند</span>
                 <select
-                  className="field-control min-h-10 w-48"
+                  className="field-control min-h-11 w-48"
                   value={studentId}
                   onChange={(event) => setStudentId(event.target.value)}
                 >
@@ -252,7 +270,7 @@ export function BillingWorkspace() {
       />
 
       {user.emailVerified === false ? (
-        <p className="mt-3 rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-3 text-sm leading-7 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+        <p className="mt-3 rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-3 text-sm leading-7 text-warning-deep">
           تا تأیید ایمیل، پلن رایگان در دسترس است و خرید اشتراک ممکن نیست.{" "}
           <Link href="/verify-email" className="font-semibold underline">
             تأیید ایمیل
@@ -261,9 +279,11 @@ export function BillingWorkspace() {
       ) : null}
 
       {error ? (
-        <div className="mt-3">
-          <FormError message={error} />
-        </div>
+        <ErrorState
+          message={error}
+          onRetry={() => setReloadKey((key) => key + 1)}
+          className="mt-3"
+        />
       ) : null}
 
       {expired ? (
@@ -273,7 +293,7 @@ export function BillingWorkspace() {
       ) : null}
 
       {expiringSoon && endsLabel ? (
-        <p className="mt-3 rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-3 text-sm leading-7 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+        <p className="mt-3 rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-3 text-sm leading-7 text-warning-deep">
           اشتراک تا {endsLabel} اعتبار دارد. بعد از آن سهمیه به ۱۰ سوال در روز برمی‌گردد. از همین صفحه تمدید کنید.
         </p>
       ) : null}
@@ -281,6 +301,8 @@ export function BillingWorkspace() {
       {receipt ? (
         <PaymentReceiptCard receipt={receipt} className="mt-4" />
       ) : null}
+
+      <RefundPanel receipt={receipt} />
 
       <div className="mt-4 rounded-xl border border-border/70 bg-soft/30 px-3.5 py-3">
         <ConsentCheckbox checked={acceptedTerms} onChange={setAcceptedTerms}>
@@ -304,7 +326,7 @@ export function BillingWorkspace() {
                   </p>
                   <h2 className="mt-0.5 text-lg font-extrabold">{plan.nameFa}</h2>
                 </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-soft text-primary-deep">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-soft text-primary-strong">
                   {plan.interval === "yearly" ? (
                     <Sparkles className="h-4 w-4" aria-hidden />
                   ) : (
@@ -318,7 +340,7 @@ export function BillingWorkspace() {
               <ul className="mt-3 flex-1 space-y-2 text-sm leading-6 text-muted-fg">
                 <li className="flex items-start gap-2">
                   <Check className="mt-1 h-4 w-4 shrink-0 text-primary-deep" aria-hidden />
-                  {plan.dailyQuestionLimit} سوال در روز با معلم هوشمند
+                  {toFaDigits(plan.dailyQuestionLimit)} سوال در روز با معلم هوشمند
                   {plan.dailyQuestionLimit === PAID_DAILY_QUESTION_LIMIT
                     ? " (۵ برابر پلن رایگان)"
                     : ""}
@@ -354,6 +376,50 @@ export function BillingWorkspace() {
           {fromChat ? "بازگشت به گفتگو" : "بازگشت به خانه"}
         </Link>
       </p>
+    </DashboardPage>
+  );
+}
+
+type BillingChildrenFallbackProps = {
+  error: string | null;
+  ready: boolean;
+  count: number;
+  onRetry: () => void;
+};
+
+/**
+ * Parent gate for the children list (#248): a failed /me/children request
+ * shows its error with a retry, and the "no child connected" panel only
+ * appears after a successful empty response.
+ */
+export function BillingChildrenFallback({
+  error,
+  ready,
+  count,
+  onRetry,
+}: BillingChildrenFallbackProps) {
+  if (!childrenFallbackVisible({ error, ready, count })) return null;
+
+  return (
+    <DashboardPage>
+      <DashboardPanel
+        padding="p-8"
+        className={`mx-auto max-w-lg ${error ? "" : "text-center"}`}
+      >
+        {error ? (
+          <ErrorState message={error} onRetry={onRetry} />
+        ) : (
+          <>
+            <p className="font-bold text-foreground">هنوز فرزندی به حساب شما متصل نیست.</p>
+            <p className="mt-2 text-sm leading-7 text-muted-fg">
+              کد دعوت دانش‌آموز را در پروفایل وارد کنید تا بتوانید اشتراک را برای او فعال کنید.
+            </p>
+            <Link href="/profile" className="btn-primary mt-5 inline-flex">
+              پروفایل و کد دعوت
+            </Link>
+          </>
+        )}
+      </DashboardPanel>
     </DashboardPage>
   );
 }

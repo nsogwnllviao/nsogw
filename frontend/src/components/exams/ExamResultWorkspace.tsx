@@ -10,7 +10,8 @@ import {
   MinusCircle,
 } from "lucide-react";
 import { getExamAttemptResult } from "@/lib/api/exams";
-import { FormError } from "@/components/auth/FormFields";
+import { buildPracticeChatHref } from "@/lib/exams/practice-link";
+import { ErrorState } from "@/components/ui/ErrorState";
 import {
   DashboardPage,
   DashboardPanel,
@@ -34,6 +35,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
   const [result, setResult] = useState<ExamResultView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,7 +48,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof ExamError ? err.message : "بارگذاری نتیجه ناموفق بود.",
+            err instanceof ExamError ? err.message : "بارگذاری نتیجه ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -56,7 +58,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [attemptId]);
+  }, [attemptId, reloadKey]);
 
   const weakTopics = result
     ? result.topicBreakdown
@@ -85,7 +87,15 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
         }
       />
 
-      <FormError message={error} />
+      {error ? (
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      ) : null}
 
       {loading ? (
         <DashboardPanel className="mt-4">
@@ -97,7 +107,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
             <div className="flex flex-wrap items-center gap-5">
               <ScoreRing value={result.percent} label="درصد" size={104} />
               <div className="min-w-0 flex-1">
-                <p className="font-display text-2xl font-extrabold">
+                <p className="font-sans text-2xl font-extrabold tabular-nums">
                   {toFaDigits(String(result.score))} از{" "}
                   {toFaDigits(String(result.maxScore))}
                 </p>
@@ -139,7 +149,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
                   <div key={topic.topic}>
                     <div className="flex justify-between text-xs font-semibold text-muted-fg">
                       <span>{topic.topic}</span>
-                      <span dir="ltr">{toFaDigits(String(topic.percent))}%</span>
+                      <span>{toFaDigits(String(topic.percent))}%</span>
                     </div>
                     <div className="mt-1 h-2 overflow-hidden rounded-full bg-soft">
                       <div
@@ -155,10 +165,8 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
                   {weakTopics.map((topic) => (
                     <Link
                       key={topic.topic}
-                      href={`/chat?subject=math&prompt=${encodeURIComponent(
-                        `تمرینی درباره ${topic.topic} به من بده.`,
-                      )}`}
-                      className="btn-secondary inline-flex min-h-10 items-center px-3 text-xs font-bold"
+                      href={buildPracticeChatHref({ topic: topic.topic })}
+                      className="btn-secondary inline-flex min-h-11 items-center px-3 text-xs font-bold"
                     >
                       تمرین با معلم: {topic.topic}
                     </Link>
@@ -175,15 +183,15 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-bold text-muted-fg">
                     سوال {toFaDigits(String(index + 1))} ·{" "}
-                    {TYPE_LABELS[question.type]} · {question.points} نمره
+                    {TYPE_LABELS[question.type]} · {toFaDigits(question.points)} نمره
                   </p>
                   <span
                     className={`inline-flex items-center gap-1 text-xs font-bold ${
                       question.isCorrect === true
-                        ? "text-emerald-600"
+                        ? "text-success"
                         : question.isCorrect === false
-                          ? "text-red-600"
-                          : "text-amber-600"
+                          ? "text-danger"
+                          : "text-warning"
                     }`}
                   >
                     {question.isCorrect === true ? (
@@ -204,20 +212,29 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
                 {question.type === "essay" ? (
                   <div className="mt-2 space-y-1 text-sm">
                     <p className="text-muted-fg">پاسخ شما: {question.essayText || "—"}</p>
-                    <p className="text-xs text-amber-600">
-                      نمره تشریحی توسط معلم تعیین می\u200cشود.
+                    <p className="text-xs text-warning">
+                      نمره تشریحی توسط معلم تعیین می‌شود.
                     </p>
                   </div>
                 ) : (
                   <div className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
                     {(question.correctKey ? [question.correctKey] : []).map(
                       (key) => (
-                        <p key={key} className="text-emerald-600">
+                        <p
+                          key={key}
+                          className="inline-flex items-center gap-1 text-success"
+                        >
+                          <CircleCheck className="h-4 w-4" aria-hidden />
                           گزینه درست: {key}
                         </p>
                       ),
                     )}
-                    <p className={question.selectedKey ? "" : "text-muted-fg"}>
+                    <p
+                      className={`inline-flex items-center gap-1 ${
+                        question.selectedKey ? "text-foreground" : "text-muted-fg"
+                      }`}
+                    >
+                      <CircleDot className="h-4 w-4" aria-hidden />
                       گزینه شما: {question.selectedKey ?? "بدون پاسخ"}
                     </p>
                   </div>

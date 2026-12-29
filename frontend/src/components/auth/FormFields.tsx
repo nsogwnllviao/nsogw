@@ -1,6 +1,14 @@
 "use client";
 
-import { useId, type InputHTMLAttributes, type ReactNode } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  useId,
+  type InputHTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+} from "react";
+import { deriveFieldAria, type FieldControlProps } from "@/lib/a11y/form-field";
 import type { UserRole } from "@/lib/auth/types";
 
 type FieldProps = {
@@ -10,33 +18,62 @@ type FieldProps = {
   children: ReactNode;
 };
 
+/**
+ * Wraps one form control and wires its label/hint/error message to it
+ * (#40, #206): the control is named by the label span only
+ * (`aria-labelledby`), the hint is an `aria-describedby` description, and the
+ * error is exposed with `aria-invalid` + `aria-errormessage`. Hint/error live
+ * outside the `<label>` so they never leak into the accessible name.
+ */
 export function Field({ label, error, hint, children }: FieldProps) {
+  const id = useId();
+  const childDescribedBy = isValidElement(children)
+    ? (children.props as FieldControlProps)["aria-describedby"]
+    : undefined;
+  const { labelId, hintId, errorId, controlProps } = deriveFieldAria(id, {
+    hint,
+    error,
+    describedBy: childDescribedBy,
+  });
+
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold text-foreground">{label}</span>
-      {children}
-      {hint && !error ? <span className="mt-1.5 block text-xs text-muted-fg">{hint}</span> : null}
+    <div className="block">
+      <label className="block">
+        <span
+          id={labelId}
+          className="mb-1.5 block text-sm font-semibold text-foreground"
+        >
+          {label}
+        </span>
+        {isValidElement(children)
+          ? cloneElement(children as ReactElement<FieldControlProps>, controlProps)
+          : children}
+      </label>
+      {hint && !error ? (
+        <span id={hintId} className="mt-1.5 block text-xs text-muted-fg">
+          {hint}
+        </span>
+      ) : null}
       {error ? (
-        <span className="mt-1.5 block text-xs font-medium text-red-600 dark:text-red-400" role="alert">
+        // Callers only surface Field errors after a submit attempt, so the
+        // alert role announces a change rather than initial content; the
+        // error is also referenced by aria-errormessage on the control.
+        <span
+          id={errorId}
+          className="mt-1.5 block text-xs font-medium text-danger"
+          role="alert"
+        >
           {error}
         </span>
       ) : null}
-    </label>
+    </div>
   );
 }
 
-type InputProps = InputHTMLAttributes<HTMLInputElement> & {
-  invalid?: boolean;
-};
+type InputProps = InputHTMLAttributes<HTMLInputElement>;
 
-export function TextInput({ invalid, className = "", ...props }: InputProps) {
-  return (
-    <input
-      aria-invalid={invalid || undefined}
-      className={`field-control ${invalid ? "is-invalid" : ""} ${className}`}
-      {...props}
-    />
-  );
+export function TextInput({ className = "", ...props }: InputProps) {
+  return <input className={`field-control ${className}`} {...props} />;
 }
 
 type SubmitButtonProps = {
@@ -44,6 +81,7 @@ type SubmitButtonProps = {
   disabled?: boolean;
   children: ReactNode;
   className?: string;
+  "aria-describedby"?: string;
 };
 
 export function SubmitButton({
@@ -51,11 +89,13 @@ export function SubmitButton({
   disabled,
   children,
   className = "",
+  "aria-describedby": ariaDescribedBy,
 }: SubmitButtonProps) {
   return (
     <button
       type="submit"
       disabled={loading || disabled}
+      aria-describedby={ariaDescribedBy}
       className={`btn-primary w-full justify-center disabled:cursor-not-allowed disabled:opacity-70 ${className}`}
     >
       {loading ? "لطفاً صبر کنید…" : children}
@@ -67,7 +107,7 @@ export function FormError({ message }: { message?: string | null }) {
   if (!message) return null;
   return (
     <div
-      className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700 dark:border-red-500/35 dark:bg-red-500/10 dark:text-red-300"
+      className="rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-3 text-sm text-danger-deep"
       role="alert"
     >
       {message}
@@ -96,7 +136,7 @@ type ConsentCheckboxProps = {
 export function ConsentCheckbox({ checked, onChange, children }: ConsentCheckboxProps) {
   const id = useId();
   return (
-    <label htmlFor={id} className="flex cursor-pointer items-start gap-2.5 text-sm leading-6">
+    <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm leading-6">
       <input
         id={id}
         type="checkbox"
@@ -141,7 +181,7 @@ export function RoleToggle({ value, onChange }: RoleToggleProps) {
               onClick={() => onChange(role.id)}
               className={`min-h-12 cursor-pointer rounded-xl border px-3 text-sm font-bold transition ${
                 selected
-                  ? "border-primary bg-soft text-primary-deep shadow-sm"
+                  ? "border-primary bg-soft text-primary-strong shadow-sm"
                   : "border-border bg-surface text-muted-fg hover:border-primary/40 hover:text-foreground"
               }`}
             >

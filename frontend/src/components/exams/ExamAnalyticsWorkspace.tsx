@@ -11,7 +11,9 @@ import {
   listExams,
 } from "@/lib/api/exams";
 import { getSubjectLabel } from "@/lib/curriculum";
-import { FormError } from "@/components/auth/FormFields";
+import type { User } from "@/lib/auth/types";
+import { childPickerModel } from "@/lib/exams/child-picker";
+import { ErrorState } from "@/components/ui/ErrorState";
 import {
   DashboardPage,
   DashboardPanel,
@@ -42,10 +44,11 @@ export function ExamAnalyticsWorkspace() {
   const [analysis, setAnalysis] = useState<ExamAnalysisView | null>(null);
   const [participants, setParticipants] = useState<ExamAttemptList | null>(null);
   const [student, setStudent] = useState<StudentExamAnalytics | null>(null);
-  const [children, setChildren] = useState<Array<{ id: string }>>([]);
+  const [children, setChildren] = useState<User[]>([]);
   const [childId, setChildId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!user) return;
@@ -70,7 +73,7 @@ export function ExamAnalyticsWorkspace() {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof ExamError ? err.message : "بارگذاری فهرست ناموفق بود.",
+            err instanceof ExamError ? err.message : "بارگذاری فهرست ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -80,10 +83,13 @@ export function ExamAnalyticsWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user, isStaff]);
+  }, [user, isStaff, reloadKey]);
 
   useEffect(() => {
     if (!user || loading) return;
+    // A parent without a linked child has nothing to analyze: the empty state
+    // is shown instead and no student id (or the parent's own id) is sent.
+    if (user.role === "parent" && !childId) return;
     let cancelled = false;
     (async () => {
       setError(null);
@@ -115,7 +121,7 @@ export function ExamAnalyticsWorkspace() {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof ExamError ? err.message : "بارگذاری تحلیل ناموفق بود.",
+            err instanceof ExamError ? err.message : "بارگذاری تحلیل ناموفق بود. دوباره تلاش کنید.",
           );
         }
       }
@@ -125,14 +131,16 @@ export function ExamAnalyticsWorkspace() {
     };
   }, [user, loading, isStaff, examId, childId]);
 
+  const childPicker = childPickerModel(children);
+
   return (
     <DashboardPage>
       <PageHero
         kicker="تحلیل آزمون"
-        title={isStaff ? "تحلیل آزمون\u200cها" : "عملکرد آزمونی من"}
+        title={isStaff ? "تحلیل آزمون‌ها" : "عملکرد آزمونی من"}
         description={
           isStaff
-            ? "توزیع نمرات، دقت سوالات و شرکت\u200cکنندگان را بررسی کنید."
+            ? "توزیع نمرات، دقت سوالات و شرکت‌کنندگان را بررسی کنید."
             : "روند نمرات، میانگین دروس و دقت مباحث خود را ببینید."
         }
         action={
@@ -140,7 +148,7 @@ export function ExamAnalyticsWorkspace() {
             href="/exams"
             className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-bold"
           >
-            بازگشت به آزمون\u200cها
+            بازگشت به آزمون‌ها
           </Link>
         }
       />
@@ -167,29 +175,51 @@ export function ExamAnalyticsWorkspace() {
           </label>
         </DashboardPanel>
       ) : user?.role === "parent" ? (
-        <DashboardPanel className="mt-4" padding="p-3">
-          <label className="block text-sm font-semibold">
-            فرزند
-            <select
-              className="field-control mt-1.5"
-              value={childId}
-              onChange={(event) => setChildId(event.target.value)}
-            >
-              {children.length === 0 ? (
-                <option value="">فرزندی متصل نیست</option>
-              ) : (
-                children.map((child) => (
-                  <option key={child.id} value={child.id}>
-                    {child.id}
+        loading ? null : childPicker.isEmpty ? (
+          error ? null : (
+            <DashboardPanel className="mt-4" padding="p-8">
+              <div className="mx-auto max-w-lg text-center">
+                <p className="font-bold">هنوز فرزندی به حساب شما متصل نیست.</p>
+                <p className="mt-2 text-sm leading-7 text-muted-fg">
+                  کد دعوت دانش‌آموز را در پروفایل وارد کنید؛ پس از تأیید او، تحلیل
+                  آزمون‌هایش اینجا نمایش داده می‌شود.
+                </p>
+                <Link href="/profile" className="btn-primary mt-5 inline-flex">
+                  پروفایل و کد دعوت
+                </Link>
+              </div>
+            </DashboardPanel>
+          )
+        ) : (
+          <DashboardPanel className="mt-4" padding="p-3">
+            <label className="block text-sm font-semibold">
+              فرزند
+              <select
+                className="field-control mt-1.5"
+                value={childId}
+                onChange={(event) => setChildId(event.target.value)}
+              >
+                {childPicker.options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
                   </option>
-                ))
-              )}
-            </select>
-          </label>
-        </DashboardPanel>
+                ))}
+              </select>
+            </label>
+          </DashboardPanel>
+        )
       ) : null}
 
-      <FormError message={error} />
+      {error ? (
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setLoading(true);
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      ) : null}
 
       {loading ? (
         <DashboardPanel className="mt-4">
@@ -200,7 +230,7 @@ export function ExamAnalyticsWorkspace() {
           <div className="mt-4 grid gap-3">
             <div className="grid gap-2 sm:grid-cols-3">
               <StatCard
-                label="شرکت\u200cکنندگان"
+                label="شرکت‌کنندگان"
                 value={analysis.exam.attemptCount}
                 icon={Users}
               />
@@ -224,7 +254,7 @@ export function ExamAnalyticsWorkspace() {
                 {analysis.scoreDistribution.map((bucket) => (
                   <div key={bucket.bucket}>
                     <div className="flex justify-between text-xs font-semibold text-muted-fg">
-                      <span dir="ltr">{bucket.bucket}%</span>
+                      <span>{toFaDigits(bucket.bucket)}%</span>
                       <span>{toFaDigits(String(bucket.count))}</span>
                     </div>
                     <div className="mt-1 h-2 overflow-hidden rounded-full bg-soft">
@@ -252,10 +282,10 @@ export function ExamAnalyticsWorkspace() {
                   <thead className="text-xs text-muted-fg">
                     <tr>
                       <th className="py-2">سوال</th>
-                      <th>پاسخ\u200cداده</th>
+                      <th>پاسخ‌داده</th>
                       <th>درست</th>
                       <th>درصد درستی</th>
-                      <th>رایج\u200cترین خطا</th>
+                      <th>رایج‌ترین خطا</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -266,7 +296,7 @@ export function ExamAnalyticsWorkspace() {
                         </td>
                         <td>{toFaDigits(String(question.answered))}</td>
                         <td>{toFaDigits(String(question.correct))}</td>
-                        <td dir="ltr">{toFaDigits(String(question.correctRate))}%</td>
+                        <td>{toFaDigits(String(question.correctRate))}%</td>
                         <td>{question.misconception ?? "—"}</td>
                       </tr>
                     ))}
@@ -279,7 +309,7 @@ export function ExamAnalyticsWorkspace() {
               <h2 className="text-sm font-extrabold">مباحث</h2>
               <div className="mt-2 flex flex-wrap gap-2">
                 {analysis.topics.length === 0 ? (
-                  <p className="text-sm text-muted-fg">داده\u200cای وجود ندارد.</p>
+                  <p className="text-sm text-muted-fg">داده‌ای وجود ندارد.</p>
                 ) : (
                   analysis.topics.map((topic) => (
                     <span
@@ -295,7 +325,7 @@ export function ExamAnalyticsWorkspace() {
 
             {analysis.timeline.length > 0 ? (
               <DashboardPanel padding="p-4">
-                <h2 className="text-sm font-extrabold">زمان\u200cبندی تلاش\u200cها</h2>
+                <h2 className="text-sm font-extrabold">زمان‌بندی تلاش‌ها</h2>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {analysis.timeline.map((point) => (
                     <span
@@ -313,7 +343,7 @@ export function ExamAnalyticsWorkspace() {
 
             {participants && participants.items.length > 0 ? (
               <DashboardPanel padding="p-4">
-                <h2 className="text-sm font-extrabold">شرکت\u200cکنندگان</h2>
+                <h2 className="text-sm font-extrabold">شرکت‌کنندگان</h2>
                 <ul className="mt-2 divide-y divide-border/60 text-sm">
                   {participants.items.map((item) => (
                     <li key={item.attemptId} className="flex justify-between gap-2 py-2">
@@ -340,7 +370,7 @@ export function ExamAnalyticsWorkspace() {
         <div className="mt-4 grid gap-3">
           <div className="grid gap-2 sm:grid-cols-3">
             <StatCard
-              label="آزمون\u200cهای تکمیل\u200cشده"
+              label="آزمون‌های تکمیل‌شده"
               value={student.completedCount}
               icon={CircleCheck}
             />
@@ -362,7 +392,7 @@ export function ExamAnalyticsWorkspace() {
             <h2 className="text-sm font-extrabold">روند نمرات</h2>
             {student.trend.length === 0 ? (
               <p className="mt-2 text-sm text-muted-fg">
-                هنوز آزمون تکمیل\u200cشده\u200cای ثبت نشده است.
+                هنوز آزمون تکمیل‌شده‌ای ثبت نشده است.
               </p>
             ) : (
               <ul className="mt-2 space-y-2">
@@ -372,7 +402,7 @@ export function ExamAnalyticsWorkspace() {
                     className="flex items-center justify-between gap-3 border-b border-border/60 pb-2 text-sm last:border-0"
                   >
                     <span>{point.examTitle}</span>
-                    <span dir="ltr" className="font-bold">
+                    <span className="font-bold">
                       {toFaDigits(String(point.percent))}%
                     </span>
                   </li>
@@ -386,12 +416,12 @@ export function ExamAnalyticsWorkspace() {
               <h2 className="text-sm font-extrabold">میانگین دروس</h2>
               <div className="mt-2 space-y-2">
                 {student.subjects.length === 0 ? (
-                  <p className="text-sm text-muted-fg">داده\u200cای وجود ندارد.</p>
+                  <p className="text-sm text-muted-fg">داده‌ای وجود ندارد.</p>
                 ) : (
                   student.subjects.map((subject) => (
                     <div key={subject.subject} className="flex justify-between text-sm">
                       <span>{getSubjectLabel(subject.subject as never)}</span>
-                      <span dir="ltr">{toFaDigits(String(subject.averagePercent))}%</span>
+                      <span>{toFaDigits(String(subject.averagePercent))}%</span>
                     </div>
                   ))
                 )}
@@ -401,12 +431,12 @@ export function ExamAnalyticsWorkspace() {
               <h2 className="text-sm font-extrabold">دقت مباحث</h2>
               <div className="mt-2 space-y-2">
                 {student.topics.length === 0 ? (
-                  <p className="text-sm text-muted-fg">داده\u200cای وجود ندارد.</p>
+                  <p className="text-sm text-muted-fg">داده‌ای وجود ندارد.</p>
                 ) : (
                   student.topics.map((topic) => (
                     <div key={topic.topic} className="flex justify-between text-sm">
                       <span>{topic.topic}</span>
-                      <span dir="ltr">{toFaDigits(String(topic.correctRate))}%</span>
+                      <span>{toFaDigits(String(topic.correctRate))}%</span>
                     </div>
                   ))
                 )}

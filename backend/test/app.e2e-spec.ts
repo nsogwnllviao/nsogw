@@ -1,5 +1,4 @@
 import { randomUUID } from 'crypto';
-import { ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
   FastifyAdapter,
@@ -7,6 +6,7 @@ import {
 } from '@nestjs/platform-fastify';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/app.setup';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { LLM_PROVIDER } from '../src/modules/ai-tutor/infrastructure/llm/llm.provider';
 import { FakeLlmProvider } from '../src/modules/ai-tutor/testing/fake-llm.provider';
@@ -36,15 +36,9 @@ describe('Novis API (e2e)', () => {
     app = moduleRef.createNestApplication<NestFastifyApplication>(
       new FastifyAdapter({ logger: false }),
     );
-    app.setGlobalPrefix('api/v1', { exclude: ['health', 'ready'] });
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-        transformOptions: { enableImplicitConversion: true },
-      }),
-    );
+    // #140: same bootstrap pipeline as main.ts (prefix, validation pipe,
+    // multipart) instead of a hand-copied subset that can drift.
+    await configureApp(app);
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
 
@@ -78,11 +72,17 @@ describe('Novis API (e2e)', () => {
   async function inject(
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     url: string,
-    options?: { token?: string; payload?: Record<string, unknown> },
+    options?: {
+      token?: string;
+      payload?: Record<string, unknown>;
+      /** Distinct source IP so a test can dodge the shared register throttle. */
+      ip?: string;
+    },
   ) {
     return app.inject({
       method,
       url,
+      remoteAddress: options?.ip,
       headers: options?.token
         ? { authorization: `Bearer ${options.token}` }
         : undefined,
@@ -110,6 +110,39 @@ describe('Novis API (e2e)', () => {
     };
     expect(body.status).toBe('ready');
     expect(body.checks.database).toBe('up');
+  });
+
+  // #18: the HNSW index lives only in raw migrations (schema.prisma cannot
+  // declare it) and was once dropped as drift. Guard `migrate deploy`.
+  it('keeps the knowledge_chunks HNSW index after migrate deploy (#18)', async () => {
+    const prisma = app.get(PrismaService);
+    const indexes = await prisma.$queryRaw<
+      Array<{ indexname: string; indexdef: string }>
+    >`
+      SELECT indexname, indexdef FROM pg_indexes
+      WHERE tablename = 'knowledge_chunks'
+        AND indexname = 'knowledge_chunks_embedding_hnsw'
+    `;
+    expect(indexes).toHaveLength(1);
+    expect(indexes[0].indexdef).toContain('USING hnsw');
+    expect(indexes[0].indexdef).toContain('vector_cosine_ops');
+
+    // Planner proof for the core RAG shape (ORDER BY <=> ... LIMIT).
+    // enable_seqscan=off (transaction-local) keeps this deterministic on
+    // the tiny CI table, where cost alone might pick a sort over the index.
+    const vector = `[1${',0'.repeat(1535)}]`;
+    const plan = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SET LOCAL enable_seqscan = off`;
+      const rows = await tx.$queryRaw<Array<{ 'QUERY PLAN': string }>>`
+        EXPLAIN SELECT c.id FROM knowledge_chunks c
+        WHERE c.embedding IS NOT NULL
+        ORDER BY c.embedding <=> ${vector}::vector
+        LIMIT 5
+      `;
+      return rows.map((row) => row['QUERY PLAN']).join('\n');
+    });
+    expect(plan).toContain('knowledge_chunks_embedding_hnsw');
+    expect(plan).not.toMatch(/Seq Scan on knowledge_chunks/);
   });
 
   it('rejects unauthenticated profile access', async () => {
@@ -516,6 +549,247 @@ describe('Novis API (e2e)', () => {
     expect(createdExam.statusCode).toBe(201);
     const examId = (JSON.parse(createdExam.payload) as { id: string }).id;
 
+    // #13: staff positive controls — the teacher still sees answer keys.
+    const teacherQuestion = await inject(
+      'GET',
+      `${API}/question-bank/${questionIds[0]}`,
+      { token: teacherToken },
+    );
+    expect(teacherQuestion.statusCode).toBe(200);
+    expect(
+      (JSON.parse(teacherQuestion.payload) as { correctKey: string | null })
+        .correctKey,
+    ).toBe('a');
+
+    const teacherExam = await inject('GET', `${API}/exams/${examId}`, {
+      token: teacherToken,
+    });
+    expect(teacherExam.statusCode).toBe(200);
+    const teacherExamBody = JSON.parse(teacherExam.payload) as {
+      questions: Array<{ question: { correctKey: string | null } }>;
+    };
+    expect(
+      teacherExamBody.questions.map((link) => link.question.correctKey),
+    ).toEqual(['a', 'b']);
+
+    // #13: catalog questions a learner may browse, incl. an essay rubric.
+    // Promote this test's teacher (no extra register: the suite is near the
+    // auth rate limit) — platform_admin may write to the official catalog.
+    await app.get(PrismaService).user.update({
+      where: { email: teacherEmail },
+      data: { role: 'platform_admin' },
+    });
+    const adminToken = teacherToken;
+
+    const catalogMc = await inject('POST', `${API}/question-bank`, {
+      token: adminToken,
+      payload: {
+        type: 'multiple_choice',
+        difficulty: 'medium',
+        grade: 9,
+        subject: 'math',
+        topic: 'معادله',
+        stem: 'سوال رسمی کلیددار',
+        choices: [
+          { key: 'a', text: 'الف' },
+          { key: 'b', text: 'ب' },
+        ],
+        correctKey: 'b',
+        visibility: 'catalog',
+      },
+    });
+    expect(catalogMc.statusCode).toBe(201);
+    const catalogMcId = (JSON.parse(catalogMc.payload) as { id: string }).id;
+
+    const catalogEssay = await inject('POST', `${API}/question-bank`, {
+      token: adminToken,
+      payload: {
+        type: 'essay',
+        difficulty: 'medium',
+        grade: 9,
+        subject: 'math',
+        topic: 'معادله',
+        stem: 'سوال تشریحی رسمی',
+        essayRubric: 'rubric-secret-13',
+        visibility: 'catalog',
+      },
+    });
+    expect(catalogEssay.statusCode).toBe(201);
+    const catalogEssayId = (JSON.parse(catalogEssay.payload) as { id: string })
+      .id;
+
+    type BankItem = {
+      id: string;
+      correctKey: string | null;
+      essayRubric: string | null;
+    };
+    const studentBank = await inject(
+      'GET',
+      `${API}/question-bank?scope=catalog`,
+      { token: accessToken },
+    );
+    expect(studentBank.statusCode).toBe(200);
+    const studentBankBody = JSON.parse(studentBank.payload) as {
+      items: BankItem[];
+    };
+    expect(studentBankBody.items.map((item) => item.id)).toEqual(
+      expect.arrayContaining([catalogMcId, catalogEssayId]),
+    );
+    for (const item of studentBankBody.items) {
+      expect(item.correctKey).toBeNull();
+      expect(item.essayRubric).toBeNull();
+    }
+    expect(studentBank.payload).not.toContain('rubric-secret-13');
+
+    const studentQuestion = await inject(
+      'GET',
+      `${API}/question-bank/${catalogMcId}`,
+      { token: accessToken },
+    );
+    expect(studentQuestion.statusCode).toBe(200);
+    expect(
+      (JSON.parse(studentQuestion.payload) as BankItem).correctKey,
+    ).toBeNull();
+
+    // #13: a student-owned exam never carries keys in create/detail either.
+    const studentExam = await inject('POST', `${API}/exams`, {
+      token: accessToken,
+      payload: {
+        title: 'آزمون دانش‌آموز',
+        grade: 9,
+        subject: 'math',
+        access: 'owner',
+        durationMinutes: 30,
+        questionIds: [catalogMcId, catalogEssayId],
+      },
+    });
+    expect(studentExam.statusCode).toBe(201);
+    const studentExamBody = JSON.parse(studentExam.payload) as {
+      id: string;
+      questions: Array<{ question: BankItem }>;
+    };
+    for (const link of studentExamBody.questions) {
+      expect(link.question.correctKey).toBeNull();
+      expect(link.question.essayRubric).toBeNull();
+    }
+    expect(studentExam.payload).not.toContain('rubric-secret-13');
+
+    const studentExamDetail = await inject(
+      'GET',
+      `${API}/exams/${studentExamBody.id}`,
+      { token: accessToken },
+    );
+    expect(studentExamDetail.statusCode).toBe(200);
+    const studentExamDetailBody = JSON.parse(studentExamDetail.payload) as {
+      questions: Array<{ question: BankItem }>;
+    };
+    for (const link of studentExamDetailBody.questions) {
+      expect(link.question.correctKey).toBeNull();
+      expect(link.question.essayRubric).toBeNull();
+    }
+
+    // #54: learners cannot persist includeAnswerKey (create/generate/update).
+    const studentFlaggedCreate = await inject('POST', `${API}/exams`, {
+      token: accessToken,
+      payload: {
+        title: 'آزمون دانش‌آموز کلیددار',
+        grade: 9,
+        subject: 'math',
+        access: 'owner',
+        durationMinutes: 30,
+        includeAnswerKey: true,
+        questionIds: [catalogMcId],
+      },
+    });
+    expect(studentFlaggedCreate.statusCode).toBe(403);
+    expect(JSON.parse(studentFlaggedCreate.payload)).toMatchObject({
+      code: 'FORBIDDEN',
+    });
+
+    const studentFlaggedGenerate = await inject(
+      'POST',
+      `${API}/exams/generate`,
+      {
+        token: accessToken,
+        payload: {
+          title: 'آزمون تولیدی کلیددار',
+          grade: 9,
+          subject: 'math',
+          count: 1,
+          includeAnswerKey: true,
+        },
+      },
+    );
+    expect(studentFlaggedGenerate.statusCode).toBe(403);
+
+    const studentFlaggedPatch = await inject(
+      'PATCH',
+      `${API}/exams/${studentExamBody.id}`,
+      { token: accessToken, payload: { includeAnswerKey: true } },
+    );
+    expect(studentFlaggedPatch.statusCode).toBe(403);
+
+    const studentClearedPatch = await inject(
+      'PATCH',
+      `${API}/exams/${studentExamBody.id}`,
+      { token: accessToken, payload: { includeAnswerKey: false } },
+    );
+    expect(studentClearedPatch.statusCode).toBe(200);
+
+    // #54: a legacy learner-set flag (direct DB write, as persisted before
+    // the write guard) must not change the student's PDF download.
+    const studentPdfBefore = await inject(
+      'GET',
+      `${API}/exams/${studentExamBody.id}/pdf`,
+      { token: accessToken },
+    );
+    expect(studentPdfBefore.statusCode).toBe(200);
+    expect(studentPdfBefore.headers['content-type']).toContain(
+      'application/pdf',
+    );
+    expect(studentPdfBefore.rawPayload.slice(0, 4).toString()).toBe('%PDF');
+    await app.get(PrismaService).exam.update({
+      where: { id: studentExamBody.id },
+      data: { includeAnswerKey: true },
+    });
+    const studentPdfLegacyFlag = await inject(
+      'GET',
+      `${API}/exams/${studentExamBody.id}/pdf`,
+      { token: accessToken },
+    );
+    expect(studentPdfLegacyFlag.statusCode).toBe(200);
+    expect(studentPdfLegacyFlag.rawPayload.length).toBe(
+      studentPdfBefore.rawPayload.length,
+    );
+
+    // #54: staff may still set the flag and download the keyed PDF.
+    const staffKeyedExam = await inject('POST', `${API}/exams`, {
+      token: adminToken,
+      payload: {
+        title: 'آزمون کارکنان کلیددار',
+        grade: 9,
+        subject: 'math',
+        access: 'public',
+        includeAnswerKey: true,
+        questionIds: [catalogMcId, catalogEssayId],
+      },
+    });
+    expect(staffKeyedExam.statusCode).toBe(201);
+    const staffKeyedBody = JSON.parse(staffKeyedExam.payload) as {
+      id: string;
+      includeAnswerKey: boolean;
+    };
+    expect(staffKeyedBody.includeAnswerKey).toBe(true);
+
+    const staffPdf = await inject(
+      'GET',
+      `${API}/exams/${staffKeyedBody.id}/pdf`,
+      { token: adminToken },
+    );
+    expect(staffPdf.statusCode).toBe(200);
+    expect(staffPdf.headers['content-type']).toContain('application/pdf');
+    expect(staffPdf.rawPayload.slice(0, 4).toString()).toBe('%PDF');
+
     const available = await inject('GET', `${API}/exams/available`, {
       token: accessToken,
     });
@@ -537,6 +811,16 @@ describe('Novis API (e2e)', () => {
     expect(attempt.questions).toHaveLength(2);
     expect(started.payload).not.toContain('correctKey');
     expect(started.payload).not.toContain('essayRubric');
+
+    // #111: a fresh attempt has no drafts, so the empty autosave payload is
+    // a no-op (200) instead of a 400 that used to block the following submit.
+    const emptySave = await inject(
+      'PATCH',
+      `${API}/exams/attempts/${attempt.id}`,
+      { token: accessToken, payload: { answers: [] } },
+    );
+    expect(emptySave.statusCode).toBe(200);
+    expect(JSON.parse(emptySave.payload)).toHaveProperty('answersSavedAt');
 
     const earlyResult = await inject(
       'GET',
@@ -588,12 +872,13 @@ describe('Novis API (e2e)', () => {
     );
     expect([403, 404]).toContain(deniedSave.statusCode);
 
+    // #109: answer only the first question; the second stays untouched and
+    // has no answer row at all when submit grades it blank.
     const saved = await inject('PATCH', `${API}/exams/attempts/${attempt.id}`, {
       token: accessToken,
       payload: {
         answers: [
           { examQuestionId: attempt.questions[0].id, selectedKey: 'a' },
-          { examQuestionId: attempt.questions[1].id, selectedKey: 'b' },
         ],
       },
     });
@@ -608,18 +893,33 @@ describe('Novis API (e2e)', () => {
     expect(submitted.statusCode).toBe(200);
     const result = JSON.parse(submitted.payload) as {
       attemptId: string;
+      status: string;
       score: number;
       maxScore: number;
       correctCount: number;
-      questions: Array<{ correctKey: string }>;
+      wrongCount: number;
+      blankCount: number;
+      questions: Array<{
+        correctKey: string;
+        awardedPoints: number | null;
+        isCorrect: boolean | null;
+      }>;
     };
     expect(result).toMatchObject({
       attemptId: attempt.id,
-      score: 2,
+      status: 'submitted',
+      score: 1,
       maxScore: 2,
-      correctCount: 2,
+      correctCount: 1,
+      wrongCount: 0,
+      blankCount: 1,
     });
     expect(result.questions[0].correctKey).toBeTruthy();
+    // The untouched question is graded blank, not skipped or 500.
+    expect(result.questions[1]).toMatchObject({
+      awardedPoints: 0,
+      isCorrect: false,
+    });
 
     const again = await inject(
       'POST',
@@ -755,6 +1055,73 @@ describe('Novis API (e2e)', () => {
       .pop();
     expect(plainAssistant?.metaJson ?? null).toBeNull();
     config.set('app.rag.enabled', originalRag);
+  }, 60_000);
+
+  it('never exceeds the daily question quota under parallel messages (#20)', async () => {
+    // Reuses the suite user (no extra register: the suite is near the
+    // register rate limit) and seeds its quota row directly. Later tests
+    // do not send tutor messages as this user, so the spent quota is inert.
+    const conversation = await inject('POST', `${API}/conversations`, {
+      token: accessToken,
+      payload: { subject: 'math' },
+    });
+    expect(conversation.statusCode).toBe(201);
+    const conversationId = (JSON.parse(conversation.payload) as { id: string })
+      .id;
+
+    const prisma = app.get(PrismaService);
+    const todayKey = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Tehran',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+    const day = new Date(`${todayKey}T00:00:00.000Z`);
+    // The suite user may hold a paid entitlement by now; seed relative to
+    // the limit the API actually reports for them.
+    const quotaResponse = await inject('GET', `${API}/conversations/quota`, {
+      token: accessToken,
+    });
+    expect(quotaResponse.statusCode).toBe(200);
+    const limit = (JSON.parse(quotaResponse.payload) as { limit: number })
+      .limit;
+    await prisma.usageQuota.upsert({
+      where: { userId_day: { userId: createdUserId, day } },
+      create: {
+        userId: createdUserId,
+        day,
+        aiQuestionsUsed: limit - 1,
+        aiQuestionsLimit: limit,
+      },
+      update: { aiQuestionsUsed: limit - 1, aiQuestionsLimit: limit },
+    });
+
+    try {
+      const responses = await Promise.all(
+        Array.from({ length: 5 }, () =>
+          inject('POST', `${API}/conversations/${conversationId}/messages`, {
+            token: accessToken,
+            payload: { content: 'سوال هم‌زمان' },
+          }),
+        ),
+      );
+      expect(responses.filter((r) => r.statusCode === 200)).toHaveLength(1);
+      expect(responses.filter((r) => r.statusCode === 429)).toHaveLength(4);
+
+      const row = await prisma.usageQuota.findUnique({
+        where: { userId_day: { userId: createdUserId, day } },
+      });
+      expect(row?.aiQuestionsLimit).toBe(limit);
+      expect(row?.aiQuestionsUsed).toBe(limit);
+      expect(row?.aiQuestionsUsed).toBeLessThanOrEqual(
+        row?.aiQuestionsLimit ?? 0,
+      );
+    } finally {
+      // Restore the shared suite user so later tests can spend quota again.
+      await prisma.usageQuota.deleteMany({
+        where: { userId: createdUserId, day },
+      });
+    }
   }, 60_000);
 
   it('generates, edits and applies a study plan idempotently', async () => {
@@ -1005,6 +1372,169 @@ describe('Novis API (e2e)', () => {
     expect(denied.statusCode).toBe(403);
   }, 60_000);
 
+  // #23: 8-char invite codes, per-parent guessing lock, and student approval
+  // before any child data is visible to the parent.
+  it('links a parent only after student approval and locks invite guessing (#23)', async () => {
+    // Distinct source IPs: the suite-wide register throttle (10/60s per IP)
+    // is already saturated by earlier tests on the shared inject IP.
+    const studentIp = '203.0.113.71';
+    const guesserIp = '203.0.113.72';
+    const parentIp = '203.0.113.73';
+    const studentEmail = `e2e-invite-student-${randomUUID()}@novis.test`;
+    const studentRegistered = await inject('POST', `${API}/auth/register`, {
+      ip: studentIp,
+      payload: {
+        email: studentEmail,
+        password: 'ci-pass-1234',
+        fullName: 'دانش‌آموز دعوت',
+        role: 'student',
+        acceptedTerms: true,
+        parentalConsent: true,
+      },
+    });
+    expect(studentRegistered.statusCode).toBe(201);
+    const studentBody = JSON.parse(studentRegistered.payload) as AuthBody;
+    const studentToken = studentBody.accessToken;
+    const studentId = studentBody.user.id;
+
+    const onboarding = await inject('PATCH', `${API}/me`, {
+      token: studentToken,
+      payload: {
+        fullName: 'دانش‌آموز دعوت',
+        grade: 9,
+        subjects: ['math'],
+      },
+    });
+    expect(onboarding.statusCode).toBe(200);
+    const inviteCode = (
+      JSON.parse(onboarding.payload) as {
+        student: { inviteCode: string };
+      }
+    ).student.inviteCode;
+    expect(inviteCode).toMatch(/^NOVIS-[A-Z0-9]{8}$/);
+
+    async function registerParent(tag: string, ip: string) {
+      const registered = await inject('POST', `${API}/auth/register`, {
+        ip,
+        payload: {
+          email: `e2e-invite-${tag}-${randomUUID()}@novis.test`,
+          password: 'ci-pass-1234',
+          fullName: 'ولی آزمون',
+          role: 'parent',
+          acceptedTerms: true,
+        },
+      });
+      expect(registered.statusCode).toBe(201);
+      return (JSON.parse(registered.payload) as AuthBody).accessToken;
+    }
+
+    const guessingToken = await registerParent('guesser', guesserIp);
+    for (let i = 0; i < 5; i += 1) {
+      const wrong = await inject('PATCH', `${API}/me`, {
+        token: guessingToken,
+        payload: { fullName: 'ولی آزمون', childInviteCode: 'NOVIS-ZZZZZZZZ' },
+      });
+      expect(wrong.statusCode).toBe(404);
+      expect(JSON.parse(wrong.payload)).toMatchObject({
+        code: 'INVITE_NOT_FOUND',
+      });
+    }
+    const sixth = await inject('PATCH', `${API}/me`, {
+      token: guessingToken,
+      payload: { fullName: 'ولی آزمون', childInviteCode: inviteCode },
+    });
+    expect(sixth.statusCode).toBe(429);
+    expect(JSON.parse(sixth.payload)).toMatchObject({
+      code: 'TOO_MANY_ATTEMPTS',
+    });
+
+    const parentToken = await registerParent('parent', parentIp);
+    const linked = await inject('PATCH', `${API}/me`, {
+      token: parentToken,
+      payload: { fullName: 'ولی آزمون', childInviteCode: inviteCode },
+    });
+    expect(linked.statusCode).toBe(200);
+
+    const children = await inject('GET', `${API}/me/children`, {
+      token: parentToken,
+    });
+    expect(children.statusCode).toBe(200);
+    const childList = JSON.parse(children.payload) as Array<{
+      id: string;
+      linkId: string;
+      email: string | null;
+      inviteCode: string | null;
+      verifiedAt: string | null;
+    }>;
+    expect(childList).toHaveLength(1);
+    expect(childList[0]?.id).toBe(studentId);
+    expect(childList[0]?.verifiedAt).toBeNull();
+    // Pending summary withholds child email + invite code (review fix).
+    expect(childList[0]?.email).toBeNull();
+    expect(childList[0]?.inviteCode).toBeNull();
+    const linkId = childList[0].linkId;
+
+    // Pending link: report card stays hidden (404 anti-enumeration, the
+    // existing requireLinkedChild convention) until the student approves.
+    const pendingCard = await inject(
+      'GET',
+      `${API}/reports/report-card/${studentId}`,
+      { token: parentToken },
+    );
+    expect(pendingCard.statusCode).toBe(404);
+
+    const requests = await inject('GET', `${API}/me/parent-requests`, {
+      token: studentToken,
+    });
+    expect(requests.statusCode).toBe(200);
+    const pendingList = JSON.parse(requests.payload) as Array<{
+      linkId: string;
+    }>;
+    expect(pendingList.map((link) => link.linkId)).toContain(linkId);
+
+    const byParent = await inject(
+      'POST',
+      `${API}/me/children/${linkId}/approve`,
+      { token: parentToken },
+    );
+    expect(byParent.statusCode).toBe(403);
+
+    const approved = await inject(
+      'POST',
+      `${API}/me/children/${linkId}/approve`,
+      { token: studentToken },
+    );
+    expect(approved.statusCode).toBe(200);
+    const approvedBody = JSON.parse(approved.payload) as {
+      verifiedAt: string | null;
+    };
+    expect(approvedBody.verifiedAt).toBeTruthy();
+
+    // After approval the full summary (email + invite code) is visible.
+    const verifiedChildren = await inject('GET', `${API}/me/children`, {
+      token: parentToken,
+    });
+    expect(verifiedChildren.statusCode).toBe(200);
+    const verifiedChildList = JSON.parse(verifiedChildren.payload) as Array<{
+      email: string | null;
+      inviteCode: string | null;
+    }>;
+    expect(verifiedChildList[0]).toMatchObject({
+      email: studentEmail,
+      inviteCode,
+    });
+
+    const card = await inject(
+      'GET',
+      `${API}/reports/report-card/${studentId}`,
+      { token: parentToken },
+    );
+    expect(card.statusCode).toBe(200);
+    expect(JSON.parse(card.payload)).toMatchObject({
+      student: { id: studentId },
+    });
+  }, 60_000);
+
   it('searches, renames and archives conversations without breaking the list', async () => {
     const created = await inject('POST', `${API}/conversations`, {
       token: accessToken,
@@ -1067,6 +1597,53 @@ describe('Novis API (e2e)', () => {
         }
       ).items.some((item) => item.id === id),
     ).toBe(true);
+  }, 60_000);
+
+  // #140: the harness now shares main.ts's bootstrap pipeline, so a real
+  // multipart request must parse. Without registerMultipart in configureApp
+  // this inject fails (no `request.file()`), which is the drift we guard.
+  it('uploads a homework photo as multipart through the shared bootstrap', async () => {
+    const conversation = await inject('POST', `${API}/conversations`, {
+      token: accessToken,
+      payload: { subject: 'math' },
+    });
+    expect(conversation.statusCode).toBe(201);
+    const conversationId = (JSON.parse(conversation.payload) as { id: string })
+      .id;
+
+    const image = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from('novis-e2e-homework'),
+    ]);
+    const boundary = `----novis-e2e-${randomUUID()}`;
+    const body = Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="homework.png"\r\nContent-Type: image/png\r\n\r\n`,
+      ),
+      image,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+
+    const uploaded = await app.inject({
+      method: 'POST',
+      url: `${API}/conversations/${conversationId}/attachments`,
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+      },
+      payload: body,
+    });
+    expect(uploaded.statusCode).toBe(201);
+    const attachment = JSON.parse(uploaded.payload) as {
+      id: string;
+      mime: string;
+      sizeBytes: number;
+      signedUrl: string;
+    };
+    expect(attachment.mime).toBe('image/png');
+    expect(attachment.sizeBytes).toBe(image.length);
+    expect(attachment.signedUrl).toContain('homework/');
+    expect(attachment.signedUrl).toContain(conversationId);
   }, 60_000);
 });
 

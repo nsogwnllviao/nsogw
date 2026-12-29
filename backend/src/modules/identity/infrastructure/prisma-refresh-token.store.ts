@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
@@ -9,9 +9,17 @@ import {
   type RefreshTokenStore,
 } from './refresh-token.store';
 
+/** Optional clock override for time-dependent tests; defaults to Date.now. */
+export const REFRESH_TOKEN_CLOCK = Symbol('REFRESH_TOKEN_CLOCK');
+
 @Injectable()
 export class PrismaRefreshTokenStore implements RefreshTokenStore {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    @Inject(REFRESH_TOKEN_CLOCK)
+    private readonly clock: () => number = Date.now,
+  ) {}
 
   async create(
     userId: string,
@@ -24,7 +32,7 @@ export class PrismaRefreshTokenStore implements RefreshTokenStore {
         jti: randomUUID(),
         familyId: familyId ?? randomUUID(),
         userId,
-        expiresAt: new Date(Date.now() + ttlMs),
+        expiresAt: new Date(this.clock() + ttlMs),
       },
     });
     return this.toRecord(created);
@@ -36,82 +44,92 @@ export class PrismaRefreshTokenStore implements RefreshTokenStore {
     familyId: string,
     ttlMs: number,
   ): Promise<ConsumeResult> {
-    const now = new Date();
+    const now = new Date(this.clock());
 
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`
-        SELECT 1 FROM "refresh_sessions" WHERE "jti" = CAST(${jti} AS UUID) FOR UPDATE
-      `;
+    // #175: rejection paths that revoke rows must not throw inside
+    // $transaction - Prisma would roll the deletes back and leave the family
+    // (including the replacement token) alive. The transaction commits the
+    // revoke while still holding the FOR UPDATE lock; the domain error is
+    // thrown only after it.
+    const outcome = await this.prisma.$transaction(
+      async (tx): Promise<ConsumeResult | { kind: 'rejected' }> => {
+        await tx.$queryRaw`
+          SELECT 1 FROM "refresh_sessions" WHERE "jti" = CAST(${jti} AS UUID) FOR UPDATE
+        `;
 
-      const existing = await tx.refreshSession.findUnique({ where: { jti } });
-      if (!existing || existing.userId !== userId) {
-        await tx.refreshSession.deleteMany({ where: { familyId } });
-        invalidRefreshSession();
-      }
+        const existing = await tx.refreshSession.findUnique({ where: { jti } });
+        if (!existing || existing.userId !== userId) {
+          await tx.refreshSession.deleteMany({ where: { familyId } });
+          return { kind: 'rejected' };
+        }
 
-      if (existing.expiresAt.getTime() <= now.getTime()) {
-        invalidRefreshSession();
-      }
+        if (existing.expiresAt.getTime() <= now.getTime()) {
+          return { kind: 'rejected' };
+        }
 
-      if (existing.familyId !== familyId) {
-        await tx.refreshSession.deleteMany({
-          where: { familyId: { in: [existing.familyId, familyId] } },
-        });
-        invalidRefreshSession();
-      }
+        if (existing.familyId !== familyId) {
+          await tx.refreshSession.deleteMany({
+            where: { familyId: { in: [existing.familyId, familyId] } },
+          });
+          return { kind: 'rejected' };
+        }
 
-      if (existing.consumedAt === null) {
-        const replacement = await tx.refreshSession.create({
-          data: {
-            jti: randomUUID(),
-            familyId: existing.familyId,
-            userId,
-            expiresAt: new Date(Date.now() + ttlMs),
-          },
-        });
-        await tx.refreshSession.update({
-          where: { jti },
-          data: {
-            consumedAt: now,
-            replacedByJti: replacement.jti,
-          },
-        });
-        return {
-          kind: 'rotated' as const,
-          userId,
-          familyId: replacement.familyId,
-          jti: replacement.jti,
-          expiresAt: replacement.expiresAt.getTime(),
-        };
-      }
-
-      if (
-        isWithinReuseGrace(existing.consumedAt.getTime(), now.getTime()) &&
-        existing.replacedByJti
-      ) {
-        const replacement = await tx.refreshSession.findUnique({
-          where: { jti: existing.replacedByJti },
-        });
-        if (
-          replacement &&
-          replacement.consumedAt === null &&
-          replacement.expiresAt.getTime() > now.getTime()
-        ) {
+        if (existing.consumedAt === null) {
+          const replacement = await tx.refreshSession.create({
+            data: {
+              jti: randomUUID(),
+              familyId: existing.familyId,
+              userId,
+              expiresAt: new Date(this.clock() + ttlMs),
+            },
+          });
+          await tx.refreshSession.update({
+            where: { jti },
+            data: {
+              consumedAt: now,
+              replacedByJti: replacement.jti,
+            },
+          });
           return {
-            kind: 'grace' as const,
+            kind: 'rotated' as const,
             userId,
             familyId: replacement.familyId,
             jti: replacement.jti,
             expiresAt: replacement.expiresAt.getTime(),
           };
         }
-      }
 
-      await tx.refreshSession.deleteMany({
-        where: { familyId: existing.familyId },
-      });
-      invalidRefreshSession();
-    });
+        if (
+          isWithinReuseGrace(existing.consumedAt.getTime(), now.getTime()) &&
+          existing.replacedByJti
+        ) {
+          const replacement = await tx.refreshSession.findUnique({
+            where: { jti: existing.replacedByJti },
+          });
+          if (
+            replacement &&
+            replacement.consumedAt === null &&
+            replacement.expiresAt.getTime() > now.getTime()
+          ) {
+            return {
+              kind: 'grace' as const,
+              userId,
+              familyId: replacement.familyId,
+              jti: replacement.jti,
+              expiresAt: replacement.expiresAt.getTime(),
+            };
+          }
+        }
+
+        await tx.refreshSession.deleteMany({
+          where: { familyId: existing.familyId },
+        });
+        return { kind: 'rejected' };
+      },
+    );
+
+    if (outcome.kind === 'rejected') invalidRefreshSession();
+    return outcome;
   }
 
   async revokeByJti(jti: string): Promise<void> {
@@ -132,7 +150,7 @@ export class PrismaRefreshTokenStore implements RefreshTokenStore {
 
   private async pruneExpired(): Promise<void> {
     await this.prisma.refreshSession.deleteMany({
-      where: { expiresAt: { lte: new Date() } },
+      where: { expiresAt: { lte: new Date(this.clock()) } },
     });
   }
 

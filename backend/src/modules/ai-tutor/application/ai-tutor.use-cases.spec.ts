@@ -1,3 +1,5 @@
+import type { ConfigService } from '@nestjs/config';
+import { z } from 'zod';
 import { GetMyChildrenUseCase } from '../../profile/application/get-my-children.use-case';
 import { GetMyProfileUseCase } from '../../profile/application/get-my-profile.use-case';
 import { GetStudentSnapshotUseCase } from '../../profile/application/get-student-snapshot.use-case';
@@ -13,6 +15,7 @@ import {
   makeStudentUser,
 } from '../../profile/testing/in-memory-profile.repository';
 import type { AuthUser } from '../../../common/auth';
+import { AgentRunner } from './agent/agent-runner';
 import { CreateConversationUseCase } from './create-conversation.use-case';
 import { DeleteConversationUseCase } from './delete-conversation.use-case';
 import { GetConversationUseCase } from './get-conversation.use-case';
@@ -55,6 +58,7 @@ function parentAuth(): AuthUser {
 
 describe('AI Tutor use cases', () => {
   let profiles: InMemoryProfileRepository;
+  let profileFacade: ProfileFacade;
   let conversations: InMemoryConversationRepository;
   let llm: FakeLlmProvider;
   let createConversation: CreateConversationUseCase;
@@ -100,7 +104,7 @@ describe('AI Tutor use cases', () => {
     storage = new InMemoryObjectStorage();
     media = new MediaFacade(storage);
     ocr = new FakeOcrProvider();
-    const profileFacade = new ProfileFacade(
+    profileFacade = new ProfileFacade(
       new GetMyProfileUseCase(profiles),
       new UpdateMyProfileUseCase(profiles),
       new GetMyChildrenUseCase(profiles),
@@ -408,6 +412,60 @@ describe('AI Tutor use cases', () => {
     expect(usage.used).toBe(1);
   });
 
+  it('stops the agent path on abort and persists nothing (#231)', async () => {
+    const created = await createConversation.execute(studentAuth(), {
+      subject: 'math',
+    });
+    const abort = new AbortController();
+    const agentLlm = new FakeLlmProvider();
+    agentLlm.queueTurn({
+      toolCalls: [
+        { id: '1', name: 'search_textbook', arguments: '{"query":"مشتق"}' },
+        { id: '2', name: 'search_textbook', arguments: '{"query":"انتگرال"}' },
+      ],
+    });
+    agentLlm.queueTurn({ content: 'پاسخ بعد از ابزار' });
+    let toolRuns = 0;
+    const agent = new AgentRunner(agentLlm, {
+      get: () => undefined,
+    } as unknown as ConfigService);
+    const agentSend = new SendMessageUseCase(
+      conversations,
+      llm,
+      profileFacade,
+      billing as never,
+      media,
+      ocr,
+      agent,
+      [
+        {
+          name: 'search_textbook',
+          description: 'search',
+          schema: z.object({ query: z.string().min(3) }),
+          run: () => {
+            toolRuns += 1;
+            abort.abort();
+            return Promise.resolve({ content: 'منبع' });
+          },
+        },
+      ],
+    );
+    const appendTurn = jest.spyOn(conversations, 'appendTurn');
+
+    await agentSend.executeStream(
+      studentAuth(),
+      { conversationId: created.id, content: 'ادامه بده' },
+      { signal: abort.signal, emit: () => undefined },
+    );
+
+    expect(toolRuns).toBe(1);
+    expect(agentLlm.calls).toHaveLength(1);
+    expect(llm.calls).toHaveLength(0);
+    expect(appendTurn).not.toHaveBeenCalled();
+    const usage = await getDailyUsage.execute(studentAuth());
+    expect(usage.used).toBe(0);
+  });
+
   it('does not consume quota when the LLM fails before the first token', async () => {
     const created = await createConversation.execute(studentAuth(), {
       subject: 'math',
@@ -484,5 +542,100 @@ describe('AI Tutor use cases', () => {
         attachmentIds: [second.id],
       }),
     ).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+});
+
+describe('ListConversationsUseCase pagination (#121)', () => {
+  let conversations: InMemoryConversationRepository;
+  let listConversations: ListConversationsUseCase;
+
+  beforeEach(() => {
+    conversations = new InMemoryConversationRepository();
+    listConversations = new ListConversationsUseCase(conversations);
+  });
+
+  function seed(input: {
+    id: string;
+    lastMessageAt: Date;
+    contents: string[];
+  }): void {
+    conversations.seed({
+      id: input.id,
+      studentId: STUDENT_ID,
+      subject: 'math',
+      title: `عنوان ${input.id}`,
+      archivedAt: null,
+      createdAt: input.lastMessageAt,
+      updatedAt: input.lastMessageAt,
+      lastMessageAt: input.lastMessageAt,
+      messages: input.contents.map((content, index) => ({
+        id: `${input.id}-m${index}`,
+        conversationId: input.id,
+        role: index % 2 === 0 ? ('user' as const) : ('assistant' as const),
+        content,
+        createdAt: new Date(input.lastMessageAt.getTime() + index),
+        attachments: [],
+      })),
+    });
+  }
+
+  it('pages summaries and clamps page/pageSize', async () => {
+    seed({
+      id: 'conv-1',
+      lastMessageAt: new Date('2026-01-03T00:00:00Z'),
+      contents: ['یک'],
+    });
+    seed({
+      id: 'conv-2',
+      lastMessageAt: new Date('2026-01-02T00:00:00Z'),
+      contents: ['دو'],
+    });
+    seed({
+      id: 'conv-3',
+      lastMessageAt: new Date('2026-01-01T00:00:00Z'),
+      contents: ['سه'],
+    });
+
+    const first = await listConversations.executePage(studentAuth(), {
+      page: 1,
+      pageSize: 2,
+    });
+    expect(first.total).toBe(3);
+    expect(first.items.map((item) => item.id)).toEqual(['conv-1', 'conv-2']);
+
+    const second = await listConversations.executePage(studentAuth(), {
+      page: 2,
+      pageSize: 2,
+    });
+    expect(second.items.map((item) => item.id)).toEqual(['conv-3']);
+
+    const clamped = await listConversations.executePage(studentAuth(), {
+      page: 0,
+      pageSize: 999,
+    });
+    expect(clamped.page).toBe(1);
+    expect(clamped.pageSize).toBe(50);
+  });
+
+  it('searches all conversations, not only the first page', async () => {
+    seed({
+      id: 'conv-old',
+      lastMessageAt: new Date('2026-01-01T00:00:00Z'),
+      contents: ['مشتق چیست'],
+    });
+    seed({
+      id: 'conv-new',
+      lastMessageAt: new Date('2026-01-02T00:00:00Z'),
+      contents: ['معادله چیست'],
+    });
+
+    const result = await listConversations.executePage(studentAuth(), {
+      q: 'مشتق',
+      page: 1,
+      pageSize: 1,
+    });
+
+    expect(result.total).toBe(1);
+    expect(result.items.map((item) => item.id)).toEqual(['conv-old']);
   });
 });

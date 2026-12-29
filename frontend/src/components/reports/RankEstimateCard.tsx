@@ -6,7 +6,7 @@ import { toFaDigits } from "@/lib/calendar/jalali";
 import type { RankEstimate } from "@/lib/reports/types";
 
 const FACTOR_LABELS: Record<string, string> = {
-  exam_accuracy: "درستی آزمونها",
+  exam_accuracy: "درستی آزمون‌ها",
   topic_coverage: "پوشش مباحث",
   study_consistency: "تداوم مطالعه",
 };
@@ -30,7 +30,7 @@ export function RankEstimateCard({ estimate }: { estimate: RankEstimate | null }
         </p>
         <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold text-primary-deep">
           <Link href="/exams" className="rounded-xl bg-surface px-3 py-2">
-            رفتن به آزمونها
+            رفتن به آزمون‌ها
           </Link>
           <Link href="/study" className="rounded-xl bg-surface px-3 py-2">
             ثبت مطالعه
@@ -47,7 +47,7 @@ export function RankEstimateCard({ estimate }: { estimate: RankEstimate | null }
           <Sparkles className="h-4 w-4 text-primary-deep" aria-hidden />
           تخمین تراز و رتبه
         </p>
-        <span className="rounded-full bg-primary/15 px-2.5 py-1 text-[11px] font-extrabold text-primary-deep">
+        <span className="rounded-full bg-primary/15 px-2.5 py-1 text-[11px] font-extrabold text-foreground">
           اطمینان {CONFIDENCE_LABELS[estimate.confidence]}
         </span>
       </div>
@@ -59,7 +59,7 @@ export function RankEstimateCard({ estimate }: { estimate: RankEstimate | null }
           value={`${toFaDigits(estimate.trazRange[0])}–${toFaDigits(estimate.trazRange[1])}`}
         />
         <Stat label="رتبه تخمینی" value={toFaDigits(estimate.rank)} />
-        <Stat label="درصد هم\u200cپایهها" value={`${toFaDigits(estimate.percentile)}٪`} />
+        <Stat label="درصد هم‌پایه‌ها" value={`${toFaDigits(estimate.percentile)}٪`} />
       </div>
 
       <div className="space-y-2">
@@ -74,16 +74,16 @@ export function RankEstimateCard({ estimate }: { estimate: RankEstimate | null }
                 style={{ width: `${Math.min(100, factor.value)}%` }}
               />
             </span>
-            <span className="w-12 shrink-0 text-end font-bold" dir="ltr">
+            <span className="w-12 shrink-0 text-end font-bold">
               {toFaDigits(factor.value)}%
             </span>
           </div>
         ))}
       </div>
 
-      <p role="note" className="flex items-start gap-2 rounded-xl bg-amber-500/10 p-3 text-xs leading-6 text-amber-800">
+      <p role="note" className="flex items-start gap-2 rounded-xl bg-warning-soft p-3 text-xs leading-6 text-warning-deep">
         <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        {estimate.disclaimer} تخمین بر اساس {toFaDigits(estimate.sample.attempts)} آزمون و {toFaDigits(estimate.sample.studyDays)} روز مطالعه و {toFaDigits(estimate.cohortSize)} هم\u200cپایه است.
+        {estimate.disclaimer} تخمین بر اساس {toFaDigits(estimate.sample.attempts)} آزمون و {toFaDigits(estimate.sample.studyDays)} روز مطالعه و {toFaDigits(estimate.cohortSize)} هم‌پایه است.
       </p>
     </div>
   );
@@ -93,7 +93,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-surface/70 p-3">
       <p className="text-[11px] font-semibold text-muted-fg">{label}</p>
-      <p className="mt-1 font-display text-lg font-extrabold text-primary-deep" dir="ltr">
+      <p className="mt-1 font-sans text-lg font-extrabold tabular-nums text-primary-deep">
         {value}
       </p>
     </div>

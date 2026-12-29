@@ -40,6 +40,7 @@ enum MessageRole {
 
 enum OcrStatus {
   pending
+  processing
   ok
   failed
 }
@@ -75,6 +76,8 @@ model User {
   subscriptions         Subscription[]
   paymentsAsPayer       Payment[]       @relation("PaymentPayer")
   paymentsAsBeneficiary Payment[]       @relation("PaymentBeneficiary")
+  refundRequestsAsRequester RefundRequest[] @relation("RefundRequester")
+  refundRequestsAsReviewer  RefundRequest[] @relation("RefundReviewer")
   tasksCreated          Task[]          @relation("TaskCreator")
   examsCreated          Exam[]          @relation("ExamCreator")
   examCreationQuotas    ExamCreationQuota[]
@@ -199,7 +202,15 @@ model MessageAttachment {
   sizeBytes      Int       @map("size_bytes")
   ocrText        String?   @map("ocr_text")
   ocrStatus      OcrStatus @default(pending) @map("ocr_status")
+  // Async OCR job bookkeeping (#7): BullMQ jobId equals the attachment id;
+  // attempts/errorCode are sanitized codes only, never file contents.
+  ocrAttempts    Int       @default(0) @map("ocr_attempts")
+  ocrErrorCode   String?   @map("ocr_error_code")
+  ocrJobId       String?   @unique @map("ocr_job_id")
+  ocrStartedAt   DateTime? @map("ocr_started_at")
+  ocrFinishedAt  DateTime? @map("ocr_finished_at")
   createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   message      Message?     @relation(fields: [messageId], references: [id], onDelete: SetNull)
@@ -233,6 +244,16 @@ enum PaymentStatus {
   pending
   paid
   failed
+  refunded
+}
+
+enum RefundRequestStatus {
+  pending_review
+  approved
+  rejected
+  processing
+  refunded
+  failed
 }
 
 model Subscription {
@@ -249,6 +270,7 @@ model Subscription {
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   payments Payment[]
+  refundRequests RefundRequest[]
 
   @@index([userId, status])
   @@index([userId, endsAt])
@@ -273,10 +295,45 @@ model Payment {
   payer        User          @relation("PaymentPayer", fields: [payerUserId], references: [id], onDelete: Cascade)
   beneficiary  User          @relation("PaymentBeneficiary", fields: [beneficiaryUserId], references: [id], onDelete: Cascade)
   subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  refundRequests RefundRequest[]
 
   @@index([payerUserId])
   @@index([beneficiaryUserId])
   @@map("payments")
+}
+
+/// Refund lifecycle (#6): payer requests -> platform_admin (support) reviews ->
+/// gateway executes exactly once after an atomic pending_review -> processing claim.
+/// paidAt anchor is Payment.updatedAt while status='paid' (no paid_at column exists).
+/// A partial unique index on payment_id for the active statuses
+/// (pending_review/approved/processing/refunded) is created by migration
+/// 20261221120000_refund_active_payment_unique (#242); Prisma cannot express
+/// partial indexes, so it is intentionally absent from this model.
+model RefundRequest {
+  id               String              @id @default(uuid()) @db.Uuid
+  paymentId        String              @map("payment_id") @db.Uuid
+  subscriptionId   String?             @map("subscription_id") @db.Uuid
+  requestedByUserId String             @map("requested_by_user_id") @db.Uuid
+  amountToman      Int                 @map("amount_toman")
+  reason           String?
+  status           RefundRequestStatus @default(pending_review)
+  reviewedByUserId String?             @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt       DateTime?           @map("reviewed_at")
+  reviewReason     String?             @map("review_reason")
+  gatewayRefundRef String?             @map("gateway_refund_ref")
+  idempotencyKey   String              @unique @map("idempotency_key")
+  createdAt        DateTime            @default(now()) @map("created_at")
+  updatedAt        DateTime            @updatedAt @map("updated_at")
+
+  payment     Payment       @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  requestedBy User          @relation("RefundRequester", fields: [requestedByUserId], references: [id], onDelete: Cascade)
+  reviewedBy  User?         @relation("RefundReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([paymentId])
+  @@index([requestedByUserId])
+  @@index([status])
+  @@map("refund_requests")
 }
 
 model RefreshSession {
@@ -581,6 +638,10 @@ model ExamAttempt {
   @@index([studentId, startedAt])
   @@index([examId, studentId])
   @@index([examId, status])
+  // Partial unique index "exam_attempts_active_unique" (exam_id, student_id
+  // WHERE status = 'in_progress', #240) lives only in the migration: Prisma
+  // cannot express a partial index. If `migrate dev` proposes dropping it,
+  // delete that line before committing.
   @@map("exam_attempts")
 }
 
@@ -646,6 +707,15 @@ model KnowledgeDocument {
   @@map("knowledge_documents")
 }
 
+/// WARNING (#18): the HNSW index `knowledge_chunks_embedding_hnsw`
+/// (hnsw / vector_cosine_ops on `embedding`) lives ONLY in raw migrations —
+/// `20261208133913_knowledge_rag` created it, `20261208134803_messaging`
+/// dropped it as drift, `20261216130000_restore_knowledge_hnsw_index`
+/// restored it — because `Unsupported("vector(1536)")` cannot declare it.
+/// `prisma migrate dev` will try to DROP it again: if generated SQL drops
+/// this index, delete that DROP line before committing. The e2e suite
+/// asserts the index exists after `migrate deploy`; never merge a
+/// migration that removes it.
 model KnowledgeChunk {
   id           String                      @id @default(uuid()) @db.Uuid
   documentId   String                      @map("document_id") @db.Uuid

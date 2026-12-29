@@ -1,15 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useAuth } from "@/contexts/auth-context";
 import { fetchMyChildren } from "@/lib/api/profile";
-import { getRankEstimate, getReportCard } from "@/lib/api/reports";
 import type { RankEstimate, ReportCard } from "@/lib/reports/types";
+import { formatFaDate } from "@/lib/calendar/jalali";
 import {
+  loadReportForStudent,
+  planReportsWorkspace,
+} from "@/lib/reports/workspace-plan";
+import {
+  beginReportRequest,
+  invalidateReportRequests,
+  isCurrentReportRequest,
+} from "@/lib/reports/reload";
+import {
+  DashboardMessage,
   DashboardPage,
   DashboardPanel,
   PageHero,
 } from "@/components/dashboard/ui";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { RankEstimateCard } from "./RankEstimateCard";
 import { ReportCardTable } from "./ReportCardTable";
 import { ReportPdfButton } from "./ReportPdfButton";
@@ -28,65 +40,160 @@ function rangeFor(period: Period): { from?: string; to?: string } {
 
 export function ReportsWorkspace() {
   const { user } = useAuth();
-  const [studentId, setStudentId] = useState<string | null>(null);
+  const isParent = user?.role === "parent";
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [children, setChildren] = useState<Array<{ id: string; fullName: string }>>([]);
+  const [childrenReady, setChildrenReady] = useState(false);
   const [period, setPeriod] = useState<Period>("term");
   const [card, setCard] = useState<ReportCard | null>(null);
   const [estimate, setEstimate] = useState<RankEstimate | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [childrenError, setChildrenError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  // #250: latest report request wins. The seq is captured before the await and
+  // checked before every setter, so a response for a previous period/child can
+  // never overwrite the newest one (or write after unmount).
+  const reportRequestRef = useRef(0);
+
+  // #204: one plan decides the selector value, the report request id and the
+  // empty state, so they can never disagree. A parent only ever gets an id
+  // from the resolved children list, never their own id.
+  const plan = planReportsWorkspace({
+    role: user?.role,
+    userId: user?.id,
+    childIds: children.map((child) => child.id),
+    childrenResolved: childrenReady,
+    current: selectedStudentId,
+  });
+  const requestStudentId = plan.requestStudentId;
 
   useEffect(() => {
     if (user?.role !== "parent") return;
+    let cancelled = false;
     void fetchMyChildren()
       .then((items) => {
+        if (cancelled) return;
+        // Pending links (verifiedAt=null) cannot open a report card, so only
+        // verified children are offered here.
         setChildren(
-      items.map((item) => ({ id: item.id, fullName: item.profile.fullName })),
-    );
-        setStudentId((current) => current ?? items[0]?.id ?? null);
+          items
+            .filter((item) => item.profile.linkVerified)
+            .map((item) => ({ id: item.id, fullName: item.profile.fullName })),
+        );
       })
-      .catch(() => undefined);
-  }, [user?.role]);
-
-  useEffect(() => {
-    if (!user) return;
-    void Promise.resolve().then(() => {
-      setStudentId((current) => current ?? user.id);
-    });
-  }, [user]);
-
-  const reload = useCallback(async () => {
-    if (!studentId) return;
-    const range = rangeFor(period);
-    const [nextCard, nextEstimate] = await Promise.all([
-      getReportCard(studentId, range),
-      user?.role === "parent" ? Promise.resolve(null) : getRankEstimate().catch(() => null),
-    ]);
-    setCard(nextCard);
-    setEstimate(nextEstimate ?? nextCard.rank ?? null);
-  }, [studentId, period, user?.role]);
-
-  useEffect(() => {
-    if (!studentId) return;
-    let cancelled = false;
-    void Promise.resolve()
-      .then(() => reload())
-      .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "بارگذاری کارنامه ناموفق بود.");
+      .catch(() => {
+        if (!cancelled) {
+          setChildrenError("بارگذاری فرزندان ناموفق بود. دوباره تلاش کنید.");
+        }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setChildrenReady(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [studentId, reload]);
+  }, [user?.role, reloadKey]);
 
-  if (loading) {
+  useEffect(() => {
+    if (!requestStudentId) return;
+    const requestId = beginReportRequest(reportRequestRef);
+    const isCurrent = () => isCurrentReportRequest(reportRequestRef, requestId);
+    void loadReportForStudent(requestStudentId, rangeFor(period), user?.role)
+      .then((result) => {
+        if (!isCurrent() || !result) return;
+        setCard(result.card);
+        setEstimate(result.estimate);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "بارگذاری کارنامه ناموفق بود. دوباره تلاش کنید.",
+        );
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
+    return () => {
+      invalidateReportRequests(reportRequestRef);
+    };
+  }, [requestStudentId, period, user?.role, reloadKey]);
+
+  const retry = useCallback(() => {
+    setError(null);
+    setChildrenError(null);
+    setLoading(true);
+    setReloadKey((key) => key + 1);
+  }, []);
+
+  const selectChild = useCallback(
+    (id: string) => {
+      if (id === requestStudentId) return;
+      // #204: the effect reloads with the new id; dropping the previous
+      // child's card and error keeps the selector and report in agreement.
+      setSelectedStudentId(id);
+      setError(null);
+      setCard(null);
+      setEstimate(null);
+      setLoading(true);
+    },
+    [requestStudentId],
+  );
+
+  const selectPeriod = useCallback(
+    (next: Period) => {
+      if (next === period) return;
+      setPeriod(next);
+      setError(null);
+      setCard(null);
+      setEstimate(null);
+      setLoading(true);
+    },
+    [period],
+  );
+
+  if (!user || plan.loadingChildren) {
     return (
       <DashboardPage>
         <div className="h-64 animate-pulse rounded-2xl bg-soft/40" role="status" />
       </DashboardPage>
+    );
+  }
+
+  // #204: a parent without a usable child gets an explicit empty state (with a
+  // retry when the children list itself failed) and no report request at all.
+  if (isParent && plan.emptyState === "no-children") {
+    return (
+      <DashboardMessage
+        title={
+          childrenError
+            ? "بارگذاری فرزندان ناموفق بود."
+            : "هنوز فرزندی به حساب شما متصل نیست."
+        }
+        body={
+          childrenError
+            ? "ارتباط با سرور برقرار نشد. دوباره تلاش کنید یا بعداً سر بزنید."
+            : "کد دعوت دانش‌آموز را در پروفایل وارد کنید؛ پس از تأیید او، کارنامه‌اش اینجا نمایش داده می‌شود."
+        }
+        action={
+          <div className="flex flex-col items-center gap-3">
+            <Link href="/profile" className="btn-primary inline-flex">
+              پروفایل و کد دعوت
+            </Link>
+            {childrenError ? (
+              <button
+                type="button"
+                onClick={retry}
+                className="min-h-11 text-sm font-bold text-primary-deep"
+              >
+                تلاش دوباره
+              </button>
+            ) : null}
+          </div>
+        }
+      />
     );
   }
 
@@ -95,26 +202,33 @@ export function ReportsWorkspace() {
       <PageHero
         kicker="پیشرفت تحصیلی"
         title="کارنامه من"
-        description="گزارش غیررسمی از آزمونها و مطالعه ثبتشده شما در بازه انتخابی."
+        description="گزارش غیررسمی از آزمون‌ها و مطالعه ثبتشده شما در بازه انتخابی."
         action={
-          card && studentId ? (
-            <ReportPdfButton studentId={studentId} period={rangeFor(period)} />
+          card && requestStudentId ? (
+            // #250: the PDF must cover exactly the period of the card on
+            // screen, not a freshly recomputed range that could drift.
+            <ReportPdfButton
+              studentId={requestStudentId}
+              period={{ from: card.period.from, to: card.period.to }}
+            />
           ) : null
         }
       />
 
       {error ? (
-        <p role="alert" className="mt-4 text-sm text-red-600">
-          {error}
-        </p>
+        <ErrorState
+          message={error}
+          onRetry={retry}
+          className="mt-4"
+        />
       ) : null}
 
       <div className="mt-5 flex flex-wrap gap-3">
-        {user?.role === "parent" && children.length > 0 ? (
+        {isParent && children.length > 0 ? (
           <select
             aria-label="انتخاب فرزند"
-            value={studentId ?? ""}
-            onChange={(event) => setStudentId(event.target.value)}
+            value={requestStudentId ?? ""}
+            onChange={(event) => selectChild(event.target.value)}
             className="rounded-xl border border-border bg-surface px-3 py-2 text-sm"
           >
             {children.map((child) => (
@@ -130,8 +244,8 @@ export function ReportsWorkspace() {
               key={value}
               type="button"
               aria-pressed={period === value}
-              onClick={() => setPeriod(value)}
-              className={`min-h-10 rounded-xl border px-3 text-xs font-bold ${
+              onClick={() => selectPeriod(value)}
+              className={`min-h-11 rounded-xl border px-3 text-xs font-bold ${
                 period === value
                   ? "border-primary bg-primary/10 text-primary-deep"
                   : "border-border"
@@ -143,20 +257,32 @@ export function ReportsWorkspace() {
         </div>
       </div>
 
-      <div className="mt-4">
-        <RankEstimateCard estimate={estimate} />
-      </div>
+      {loading ? (
+        <DashboardPanel className="mt-4">
+          <p className="text-sm text-muted-fg" role="status">
+            در حال بارگذاری کارنامه…
+          </p>
+        </DashboardPanel>
+      ) : (
+        <>
+          <div className="mt-4">
+            <RankEstimateCard estimate={estimate} />
+          </div>
 
-      <DashboardPanel className="mt-4">
-        {card ? (
-          <>
-            <p className="mb-3 text-xs text-muted-fg">{card.period.label}</p>
-            <ReportCardTable card={card} />
-          </>
-        ) : (
-          <p className="text-sm text-muted-fg">کارنامهای برای نمایش وجود ندارد.</p>
-        )}
-      </DashboardPanel>
+          <DashboardPanel className="mt-4">
+            {card ? (
+              <>
+                <p className="mb-3 text-xs text-muted-fg">
+                  {formatFaDate(card.period.from)} تا {formatFaDate(card.period.to)}
+                </p>
+                <ReportCardTable card={card} />
+              </>
+            ) : (
+              <p className="text-sm text-muted-fg">کارنامه‌ای برای نمایش وجود ندارد.</p>
+            )}
+          </DashboardPanel>
+        </>
+      )}
     </DashboardPage>
   );
 }

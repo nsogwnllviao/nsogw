@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../../../generated/prisma-client/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { AiTutorDomainError } from '../../domain/ai-tutor.errors';
 import { dateToDayKey } from '../../domain/quota-day';
@@ -33,6 +34,11 @@ type AttachmentRow = {
   sizeBytes: number;
   ocrText: string | null;
   ocrStatus: OcrStatus;
+  ocrAttempts: number;
+  ocrErrorCode: string | null;
+  ocrJobId: string | null;
+  ocrStartedAt: Date | null;
+  ocrFinishedAt: Date | null;
   createdAt: Date;
 };
 
@@ -70,47 +76,115 @@ export class PrismaConversationRepository implements ConversationRepository {
     studentId: string,
     query: ListConversationsQuery = {},
   ): Promise<ListConversationsResult> {
-    const rows = await this.prisma.conversation.findMany({
-      where: {
-        studentId,
-        ...(query.archived === undefined
-          ? {}
-          : query.archived
-            ? { archivedAt: { not: null } }
-            : { archivedAt: null }),
-      },
-      orderBy: { lastMessageAt: 'desc' },
-      include: {
-        messages: {
-          orderBy: { createdAt: 'asc' },
-          include: messageInclude,
-        },
-      },
-    });
+    const page = Math.max(1, query.page ?? 1);
+    const pageSize = query.pageSize ?? 20;
+    const needle = (query.q ?? '').trim();
+    const where: Prisma.ConversationWhereInput = {
+      studentId,
+      ...(query.archived === undefined
+        ? {}
+        : query.archived
+          ? { archivedAt: { not: null } }
+          : { archivedAt: null }),
+      ...(needle
+        ? {
+            OR: [
+              { title: { contains: needle, mode: 'insensitive' } },
+              {
+                messages: {
+                  some: {
+                    content: { contains: needle, mode: 'insensitive' },
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
+    };
 
-    const needle = (query.q ?? '').trim().toLocaleLowerCase('fa');
-    const summaries = rows
-      .map((row) => ({
+    // #121: paginate in the database and select only what the summary needs
+    // (latest user message for the preview); the cost no longer grows with
+    // the conversation history.
+    const [total, rows] = await Promise.all([
+      this.prisma.conversation.count({ where }),
+      this.prisma.conversation.findMany({
+        where,
+        // id breaks lastMessageAt ties so page boundaries are stable.
+        orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: {
+          id: true,
+          subject: true,
+          title: true,
+          archivedAt: true,
+          updatedAt: true,
+          messages: {
+            where: { role: 'user' },
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: {
+              role: true,
+              content: true,
+              attachments: { select: { id: true }, take: 1 },
+            },
+          },
+        },
+      }),
+    ]);
+
+    if (rows.length === 0) {
+      return { items: [], total, page, pageSize };
+    }
+
+    const ids = rows.map((row) => row.id);
+    // Welcome-only conversations have no user message; their preview falls
+    // back to the latest message, preserving previewFromMessages behavior.
+    const withoutUserMessage = rows
+      .filter((row) => row.messages.length === 0)
+      .map((row) => row.id);
+    const fallbackPreviewQuery =
+      withoutUserMessage.length === 0
+        ? Promise.resolve(
+            [] as Array<{ conversationId: string; content: string }>,
+          )
+        : this.prisma.message.findMany({
+            where: { conversationId: { in: withoutUserMessage } },
+            orderBy: { createdAt: 'desc' },
+            distinct: ['conversationId'],
+            select: { conversationId: true, content: true },
+          });
+
+    const [counts, fallbackMessages] = await Promise.all([
+      this.prisma.message.groupBy({
+        by: ['conversationId'],
+        where: { conversationId: { in: ids }, role: { not: 'system' } },
+        _count: { _all: true },
+      }),
+      fallbackPreviewQuery,
+    ]);
+
+    const countByConversation = new Map(
+      counts.map((row) => [row.conversationId, row._count._all]),
+    );
+    const fallbackPreview = new Map(
+      fallbackMessages.map((row) => [row.conversationId, row.content]),
+    );
+
+    return {
+      items: rows.map((row) => ({
         id: row.id,
         subject: row.subject,
         title: row.title,
-        preview: previewFromMessages(row.messages),
+        preview:
+          row.messages.length > 0
+            ? previewFromMessages(row.messages)
+            : (fallbackPreview.get(row.id) ?? ''),
         updatedAt: row.updatedAt,
-        messageCount: row.messages.filter((item) => item.role !== 'system')
-          .length,
+        messageCount: countByConversation.get(row.id) ?? 0,
         archivedAt: row.archivedAt,
-      }))
-      .filter(
-        (item) =>
-          !needle ||
-          item.title.toLocaleLowerCase('fa').includes(needle) ||
-          item.preview.toLocaleLowerCase('fa').includes(needle),
-      );
-    const page = query.page ?? 1;
-    const pageSize = query.pageSize ?? 20;
-    return {
-      items: summaries.slice((page - 1) * pageSize, page * pageSize),
-      total: summaries.length,
+      })),
+      total,
       page,
       pageSize,
     };
@@ -268,6 +342,19 @@ export class PrismaConversationRepository implements ConversationRepository {
       data: {
         ocrText: input.ocrText,
         ocrStatus: input.ocrStatus,
+        ...(input.ocrAttempts !== undefined
+          ? { ocrAttempts: input.ocrAttempts }
+          : {}),
+        ...(input.ocrErrorCode !== undefined
+          ? { ocrErrorCode: input.ocrErrorCode }
+          : {}),
+        ...(input.ocrJobId !== undefined ? { ocrJobId: input.ocrJobId } : {}),
+        ...(input.ocrStartedAt !== undefined
+          ? { ocrStartedAt: input.ocrStartedAt }
+          : {}),
+        ...(input.ocrFinishedAt !== undefined
+          ? { ocrFinishedAt: input.ocrFinishedAt }
+          : {}),
       },
     });
     return this.mapAttachment(row);
@@ -345,35 +432,39 @@ export class PrismaConversationRepository implements ConversationRepository {
     };
   }
 
+  // Atomic guard (#20): the check and increment happen in one statement
+  // under the row lock, so parallel requests can never push usage past the
+  // limit. No RETURNING row means the cap was already reached.
   private async consumeQuota(
-    tx: Pick<PrismaService, 'usageQuota'>,
+    tx: Prisma.TransactionClient,
     quota: QuotaConsumeInput,
   ): Promise<void> {
-    const existing = await tx.usageQuota.findUnique({
-      where: { userId_day: { userId: quota.userId, day: quota.day } },
-    });
-    const used = existing?.aiQuestionsUsed ?? 0;
     const limit = quota.limit;
-    if (used >= limit) {
+    if (limit < 1) {
       throw new AiTutorDomainError(
         'DAILY_LIMIT',
         dailyLimitMessage(limit, quota.canUpgrade),
       );
     }
 
-    await tx.usageQuota.upsert({
-      where: { userId_day: { userId: quota.userId, day: quota.day } },
-      create: {
-        userId: quota.userId,
-        day: quota.day,
-        aiQuestionsUsed: 1,
-        aiQuestionsLimit: quota.limit,
-      },
-      update: {
-        aiQuestionsUsed: { increment: 1 },
-        aiQuestionsLimit: quota.limit,
-      },
-    });
+    const rows = await tx.$queryRaw<Array<{ ai_questions_used: number }>>`
+      INSERT INTO "usage_quotas"
+        ("user_id", "day", "ai_questions_used", "ai_questions_limit", "updated_at")
+      VALUES
+        (CAST(${quota.userId} AS UUID), CAST(${dateToDayKey(quota.day)} AS DATE), 1, ${limit}, now())
+      ON CONFLICT ("user_id", "day") DO UPDATE
+        SET "ai_questions_used" = "usage_quotas"."ai_questions_used" + 1,
+            "ai_questions_limit" = EXCLUDED."ai_questions_limit",
+            "updated_at" = now()
+      WHERE "usage_quotas"."ai_questions_used" < EXCLUDED."ai_questions_limit"
+      RETURNING "ai_questions_used"
+    `;
+    if (rows.length === 0) {
+      throw new AiTutorDomainError(
+        'DAILY_LIMIT',
+        dailyLimitMessage(limit, quota.canUpgrade),
+      );
+    }
   }
 
   async updateConversation(
@@ -462,6 +553,11 @@ export class PrismaConversationRepository implements ConversationRepository {
       sizeBytes: row.sizeBytes,
       ocrText: row.ocrText,
       ocrStatus: row.ocrStatus,
+      ocrAttempts: row.ocrAttempts,
+      ocrErrorCode: row.ocrErrorCode,
+      ocrJobId: row.ocrJobId,
+      ocrStartedAt: row.ocrStartedAt,
+      ocrFinishedAt: row.ocrFinishedAt,
       createdAt: row.createdAt,
     };
   }

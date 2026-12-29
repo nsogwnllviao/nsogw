@@ -7,6 +7,7 @@ import {
   type CheckoutResult,
   type PaymentComplete,
   type PaymentReceipt,
+  type RefundRequest,
 } from "@/lib/billing/types";
 
 function requireSession() {
@@ -22,6 +23,9 @@ const BILLING_ERROR_MESSAGES: Record<string, string> = {
     "ابتدا ایمیل حساب را تأیید کنید. تا آن زمان خرید اشتراک ممکن نیست.",
   TERMS_NOT_ACCEPTED:
     "برای پرداخت باید قوانین استفاده و حریم خصوصی را بپذیرید.",
+  REFUND_NOT_ELIGIBLE:
+    "این پرداخت شرایط استرداد ندارد (فقط تا ۷ روز پس از پرداخت موفق و در صورت عدم استفاده از خدمات).",
+  CONFLICT: "برای این پرداخت درخواست استرداد فعالی وجود دارد.",
 };
 
 function toBillingError(error: unknown, fallback: string): BillingError {
@@ -38,7 +42,7 @@ export async function listPlans(): Promise<BillingPlan[]> {
     const { data } = await api.get<BillingPlan[]>("/billing/plans");
     return data;
   } catch (error) {
-    throw toBillingError(error, "بارگذاری پلن‌ها ناموفق بود.");
+    throw toBillingError(error, "بارگذاری پلن‌ها ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -52,7 +56,7 @@ export async function getSubscription(
     });
     return data;
   } catch (error) {
-    throw toBillingError(error, "دریافت وضعیت اشتراک ناموفق بود.");
+    throw toBillingError(error, "دریافت وضعیت اشتراک ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -70,7 +74,7 @@ export async function startCheckout(input: {
     });
     return data;
   } catch (error) {
-    throw toBillingError(error, "شروع پرداخت ناموفق بود.");
+    throw toBillingError(error, "شروع پرداخت ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -85,7 +89,78 @@ export async function getReceipt(
     );
     return data.receipt;
   } catch (error) {
-    throw toBillingError(error, "دریافت رسید پرداخت ناموفق بود.");
+    throw toBillingError(error, "دریافت رسید پرداخت ناموفق بود. دوباره تلاش کنید.");
+  }
+}
+
+export async function requestRefund(input: {
+  paymentId: string;
+  reason?: string;
+}): Promise<RefundRequest> {
+  requireSession();
+  try {
+    const { data } = await api.post<RefundRequest>("/billing/refunds", {
+      paymentId: input.paymentId,
+      ...(input.reason?.trim() ? { reason: input.reason.trim() } : {}),
+      idempotencyKey:
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `refund-${Date.now()}`,
+    });
+    return data;
+  } catch (error) {
+    throw toBillingError(error, "ثبت درخواست استرداد ناموفق بود. دوباره تلاش کنید.");
+  }
+}
+
+export async function listMyRefunds(): Promise<RefundRequest[]> {
+  requireSession();
+  try {
+    const { data } = await api.get<RefundRequest[]>("/billing/refunds");
+    return data;
+  } catch (error) {
+    throw toBillingError(error, "دریافت درخواست‌های استرداد ناموفق بود. دوباره تلاش کنید.");
+  }
+}
+
+export async function listAdminRefunds(): Promise<RefundRequest[]> {
+  requireSession();
+  try {
+    const { data } = await api.get<RefundRequest[]>("/billing/admin/refunds");
+    return data;
+  } catch (error) {
+    throw toBillingError(error, "دریافت درخواست‌های استرداد ناموفق بود. دوباره تلاش کنید.");
+  }
+}
+
+export async function approveRefund(
+  refundId: string,
+): Promise<RefundRequest> {
+  requireSession();
+  try {
+    const { data } = await api.post<RefundRequest>(
+      `/billing/admin/refunds/${refundId}/approve`,
+      {},
+    );
+    return data;
+  } catch (error) {
+    throw toBillingError(error, "تأیید استرداد ناموفق بود. دوباره تلاش کنید.");
+  }
+}
+
+export async function rejectRefund(
+  refundId: string,
+  reason: string,
+): Promise<RefundRequest> {
+  requireSession();
+  try {
+    const { data } = await api.post<RefundRequest>(
+      `/billing/admin/refunds/${refundId}/reject`,
+      { reason },
+    );
+    return data;
+  } catch (error) {
+    throw toBillingError(error, "رد درخواست استرداد ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -101,6 +176,6 @@ export async function completeSandbox(input: {
     );
     return data;
   } catch (error) {
-    throw toBillingError(error, "تکمیل پرداخت آزمایشی ناموفق بود.");
+    throw toBillingError(error, "تکمیل پرداخت آزمایشی ناموفق بود. دوباره تلاش کنید.");
   }
 }

@@ -1,10 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, Download, Pencil, Search, Trash2 } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  Download,
+  Pencil,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { SUBJECTS } from "@/lib/auth/types";
+import { tehranDayKey } from "@/lib/calendar/jalali";
 import {
   deleteConversation,
   exportConversation,
@@ -13,10 +21,33 @@ import {
 } from "@/lib/api/chat";
 import { ChatError, type ConversationSummary } from "@/lib/chat/types";
 import {
+  CHAT_HISTORY_PAGE_SIZE,
+  hasMoreHistory,
+  resolveHistoryItems,
+} from "@/lib/chat/history-paging";
+import {
+  createDebouncedSearch,
+  type DebouncedSearch,
+} from "@/lib/chat/search-debounce";
+import {
+  filterHistoryItems,
+  hasHistoryClientFilter,
+  historyCounterText,
+  showHistoryLimitNote,
+} from "@/lib/chat/history-filter";
+import {
+  archiveToggleLabel,
+  renameToggleLabel,
+} from "@/lib/chat/conversation-actions";
+import { ShamsiDateField } from "@/components/tasks/ShamsiDateField";
+import {
   DashboardPage,
   DashboardPanel,
   PageHero,
 } from "@/components/dashboard/ui";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { ConversationRenameForm } from "./ConversationRenameForm";
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof ChatError ? error.message : fallback;
@@ -25,83 +56,194 @@ function messageOf(error: unknown, fallback: string): string {
 export function ChatHistoryWorkspace() {
   const router = useRouter();
   const [items, setItems] = useState<ConversationSummary[]>([]);
+  const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState("");
   const [from, setFrom] = useState("");
   const [archived, setArchived] = useState(false);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
+  const [pendingDelete, setPendingDelete] =
+    useState<ConversationSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-  const load = useCallback(async () => {
+  // #135: the input updates immediately, but only the debounced value triggers
+  // a request. Reuses the sidebar helper (#112) so the timer survives renders.
+  const searchDebounceRef = useRef<DebouncedSearch | null>(null);
+  useEffect(() => {
+    searchDebounceRef.current ??= createDebouncedSearch((next: string) =>
+      setQuery(next),
+    );
+    const searchDebounce = searchDebounceRef.current;
+    searchDebounce.schedule(search.trim());
+    return () => searchDebounce.cancel();
+  }, [search]);
+
+  // Latest request wins: a response from a superseded query/filter/page is
+  // dropped instead of overwriting the newer list.
+  const requestSeqRef = useRef(0);
+
+  const loadFirstPage = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     const result = await listConversationsPage({
       q: query,
       page: 1,
-      pageSize: 50,
+      pageSize: CHAT_HISTORY_PAGE_SIZE,
       archived,
     });
+    if (seq !== requestSeqRef.current) return;
     setItems(result.items);
     setTotal(result.total);
+    setPage(result.page);
+    setHasMore(hasMoreHistory(result));
   }, [query, archived]);
 
   useEffect(() => {
-    let cancelled = false;
-    void Promise.resolve()
-      .then(() => load())
-      .catch((err: unknown) => {
-        if (!cancelled) setError(messageOf(err, "بارگذاری تاریخچه ناموفق بود."));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    let active = true;
+    void (async () => {
+      setLoading(true);
+      setLoadingMore(false);
+      setError(null);
+      try {
+        await loadFirstPage();
+      } catch (err: unknown) {
+        if (active) {
+          setError(
+            messageOf(err, "بارگذاری تاریخچه ناموفق بود. دوباره تلاش کنید."),
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
     return () => {
-      cancelled = true;
+      active = false;
+      // Drop an in-flight response on unmount/filter change as well.
+      requestSeqRef.current += 1;
     };
-  }, [load]);
+  }, [loadFirstPage]);
 
-  const visible = items.filter((item) => {
-    if (subject && item.subject !== subject) return false;
-    if (from && item.updatedAt.slice(0, 10) < from) return false;
-    return true;
+  async function loadMore() {
+    if (loading || loadingMore || !hasMore) return;
+    const seq = ++requestSeqRef.current;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const result = await listConversationsPage({
+        q: query,
+        page: page + 1,
+        pageSize: CHAT_HISTORY_PAGE_SIZE,
+        archived,
+      });
+      if (seq !== requestSeqRef.current) return;
+      setItems((current) =>
+        resolveHistoryItems(current, result.items, "append"),
+      );
+      setTotal(result.total);
+      setPage(result.page);
+      setHasMore(hasMoreHistory(result));
+    } catch (err) {
+      if (seq === requestSeqRef.current) {
+        setError(messageOf(err, "بارگذاری بیشتر ناموفق بود. دوباره تلاش کنید."));
+      }
+    } finally {
+      if (seq === requestSeqRef.current) setLoadingMore(false);
+    }
+  }
+
+  async function refresh() {
+    setLoadingMore(false);
+    setError(null);
+    await loadFirstPage();
+  }
+
+  function retryLoad() {
+    setError(null);
+    setLoading(true);
+    setLoadingMore(false);
+    void loadFirstPage()
+      .catch((err: unknown) =>
+        setError(messageOf(err, "بارگذاری تاریخچه ناموفق بود.")),
+      )
+      .finally(() => setLoading(false));
+  }
+
+  const clientFilter = { subject, from };
+  const hasClientFilters = hasHistoryClientFilter(clientFilter);
+  const visible = filterHistoryItems(items, clientFilter);
+  const counter = historyCounterText({
+    visible: visible.length,
+    loaded: items.length,
+    total,
+    hasMore,
+    clientFiltered: hasClientFilters,
   });
+
+  function startRename(item: ConversationSummary) {
+    setRenaming(item.id);
+    setDraftTitle(item.title);
+  }
+
+  function cancelRename() {
+    setRenaming(null);
+    setDraftTitle("");
+  }
 
   async function rename(item: ConversationSummary) {
     try {
       await updateConversation(item.id, { title: draftTitle });
       setRenaming(null);
-      await load();
+      await refresh();
     } catch (err) {
-      setError(messageOf(err, "تغییر نام ناموفق بود."));
+      setError(messageOf(err, "تغییر نام ناموفق بود. دوباره تلاش کنید."));
     }
   }
 
   async function archive(item: ConversationSummary) {
     try {
       await updateConversation(item.id, { archived: !archived });
-      await load();
+      await refresh();
     } catch (err) {
-      setError(messageOf(err, "بایگانی ناموفق بود."));
+      setError(messageOf(err, "بایگانی ناموفق بود. دوباره تلاش کنید."));
     }
   }
 
-  async function remove(item: ConversationSummary) {
-    if (!window.confirm(`گفتگو «${item.title}» حذف شود؟`)) return;
+  function requestRemove(item: ConversationSummary) {
+    setPendingDelete(item);
+  }
+
+  async function confirmRemove() {
+    if (!pendingDelete || deleting) return;
+    const item = pendingDelete;
+    setDeleting(true);
     try {
       await deleteConversation(item.id);
-      await load();
+      setPendingDelete(null);
+      await refresh();
     } catch (err) {
-      setError(messageOf(err, "حذف گفتگو ناموفق بود."));
+      setError(messageOf(err, "حذف گفتگو ناموفق بود. دوباره تلاش کنید."));
+      setPendingDelete(null);
+    } finally {
+      setDeleting(false);
     }
   }
+
+  // The Shamsi field needs a complete day key, but an empty `from` means "no
+  // date filter": show today until the user actually picks a date.
+  const todayKey = tehranDayKey();
 
   return (
     <DashboardPage>
       <PageHero
         kicker="معلم هوشمند"
-        title="تاریخچه گفتگوها"
-        description="گفتگوهای خود را جستجو، ویرایش و بایگانی کنید."
+        title="تاریخچه گفتگو‌ها"
+        description="گفتگو‌های خود را جستجو، ویرایش و بایگانی کنید."
         action={
           <Link href="/chat" className="btn-secondary btn-compact">
             گفتگوی جدید
@@ -110,9 +252,7 @@ export function ChatHistoryWorkspace() {
       />
 
       {error ? (
-        <p role="alert" className="mt-4 text-sm text-red-600">
-          {error}
-        </p>
+        <ErrorState message={error} onRetry={retryLoad} className="mt-4" />
       ) : null}
 
       <DashboardPanel className="mt-5">
@@ -122,11 +262,11 @@ export function ChatHistoryWorkspace() {
             <span className="mt-1 flex items-center gap-2 rounded-xl border border-border px-3">
               <Search className="h-4 w-4 text-muted-fg" aria-hidden />
               <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
                 maxLength={100}
                 placeholder="عنوان یا متن گفتگو"
-                className="min-h-10 w-full bg-transparent text-sm font-normal outline-none"
+                className="min-h-11 w-full bg-transparent text-sm font-normal outline-none"
               />
             </span>
           </label>
@@ -137,7 +277,7 @@ export function ChatHistoryWorkspace() {
               onChange={(event) => setSubject(event.target.value)}
               className="field-control mt-1"
             >
-              <option value="">همه درسها</option>
+              <option value="">همه درس‌ها</option>
               {SUBJECTS.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.label}
@@ -145,26 +285,43 @@ export function ChatHistoryWorkspace() {
               ))}
             </select>
           </label>
-          <label className="text-xs font-bold">
-            از تاریخ
-            <input
-              type="date"
-              value={from}
-              onChange={(event) => setFrom(event.target.value)}
-              className="field-control mt-1"
+          <div className="text-xs font-bold">
+            <ShamsiDateField
+              label="از تاریخ"
+              value={from || todayKey}
+              onChange={setFrom}
+              hint={
+                from
+                  ? "تقویم هجری شمسی"
+                  : "تا انتخاب تاریخ، فیلتری اعمال نمی‌شود."
+              }
             />
-          </label>
-          <label className="flex items-center gap-2 self-end text-xs font-bold">
+            {from ? (
+              <button
+                type="button"
+                onClick={() => setFrom("")}
+                className="mt-1 text-[11px] font-normal text-muted-fg underline"
+              >
+                پاک کردن تاریخ
+              </button>
+            ) : null}
+          </div>
+          <label className="flex min-h-11 items-center gap-2 self-end text-xs font-bold">
             <input
               type="checkbox"
               checked={archived}
               onChange={(event) => setArchived(event.target.checked)}
             />
-            نمایش بایگانی شدهها
+            نمایش بایگانی شده‌ها
           </label>
         </div>
 
-        <p className="mt-3 text-xs text-muted-fg">{total} گفتگو یافت شد</p>
+        <p className="mt-3 text-xs text-muted-fg">{counter}</p>
+        {showHistoryLimitNote(hasClientFilters, hasMore) ? (
+          <p className="mt-1 text-[11px] text-muted-fg">
+            فیلتر درس و تاریخ فقط روی گفتگوهای بارگذاری‌شده اعمال می‌شود.
+          </p>
+        ) : null}
 
         {loading ? (
           <div className="mt-3 space-y-2" role="status">
@@ -173,65 +330,91 @@ export function ChatHistoryWorkspace() {
             ))}
           </div>
         ) : visible.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-fg">گفتگویی مطابق فیلترها پیدا نشد.</p>
+          <p className="mt-3 text-sm text-muted-fg">
+            {items.length === 0
+              ? "گفتگویی مطابق فیلتر‌ها پیدا نشد."
+              : "در گفتگوهای بارگذاری‌شده موردی مطابق فیلتر‌ها پیدا نشد."}
+          </p>
         ) : (
           <ul className="mt-3 divide-y divide-border/60">
             {visible.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center gap-2 py-3">
-                <button
-                  type="button"
-                  onClick={() => router.push(`/chat/${item.id}`)}
-                  className="min-w-0 flex-1 text-start"
-                >
-                  <p className="truncate text-sm font-extrabold">
-                    {renaming === item.id ? draftTitle : item.title}
-                  </p>
-                  <p className="truncate text-xs text-muted-fg">{item.preview}</p>
-                </button>
                 {renaming === item.id ? (
-                  <input
+                  <ConversationRenameForm
+                    label="عنوان جدید"
                     value={draftTitle}
-                    onChange={(event) => setDraftTitle(event.target.value)}
-                    maxLength={120}
-                    aria-label="عنوان جدید"
-                    className="field-control w-40"
+                    onChange={setDraftTitle}
+                    onSave={() => void rename(item)}
+                    onCancel={cancelRename}
+                    className="min-w-0 flex-1"
+                    inputClassName="field-control w-full"
+                    actionsClassName="mt-1 flex flex-wrap gap-2"
+                    saveClassName="btn-primary btn-compact text-xs"
+                    cancelClassName="btn-secondary btn-compact text-xs"
                   />
-                ) : null}
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/chat/${item.id}`)}
+                    className="min-w-0 flex-1 text-start"
+                  >
+                    <p className="truncate text-sm font-extrabold">
+                      {item.title}
+                    </p>
+                    <p className="truncate text-xs text-muted-fg">
+                      {item.preview}
+                    </p>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
                     if (renaming === item.id) void rename(item);
-                    else {
-                      setRenaming(item.id);
-                      setDraftTitle(item.title);
-                    }
+                    else startRename(item);
                   }}
-                  aria-label={`تغییر نام ${item.title}`}
-                  className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl hover:bg-soft"
+                  aria-label={renameToggleLabel(
+                    renaming === item.id,
+                    item.title,
+                  )}
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-soft"
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden />
                 </button>
                 <button
                   type="button"
                   onClick={() => void archive(item)}
-                  aria-label={`بایگانی ${item.title}`}
-                  className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl hover:bg-soft"
+                  aria-label={archiveToggleLabel(archived, item.title)}
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-soft"
                 >
-                  <Archive className="h-3.5 w-3.5" aria-hidden />
+                  {archived ? (
+                    <ArchiveRestore className="h-3.5 w-3.5" aria-hidden />
+                  ) : (
+                    <Archive className="h-3.5 w-3.5" aria-hidden />
+                  )}
                 </button>
                 <button
                   type="button"
-                  onClick={() => void exportConversation(item.id)}
+                  onClick={() => {
+                    setError(null);
+                    void exportConversation(item.id).catch((err: unknown) => {
+                      setError(
+                        messageOf(
+                          err,
+                          "دریافت گفتگو ناموفق بود. دوباره تلاش کنید.",
+                        ),
+                      );
+                    });
+                  }}
                   aria-label={`دریافت متن ${item.title}`}
-                  className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl hover:bg-soft"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-soft"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden />
                 </button>
                 <button
                   type="button"
-                  onClick={() => void remove(item)}
+                  onClick={() => requestRemove(item)}
                   aria-label={`حذف ${item.title}`}
-                  className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-red-600 hover:bg-soft"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-danger hover:bg-soft"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden />
                 </button>
@@ -239,7 +422,32 @@ export function ChatHistoryWorkspace() {
             ))}
           </ul>
         )}
+
+        {hasMore && !loading ? (
+          <button
+            type="button"
+            onClick={() => void loadMore()}
+            disabled={loadingMore}
+            className="btn-secondary btn-compact mt-3 w-full disabled:opacity-60"
+          >
+            {loadingMore ? "در حال بارگذاری…" : "بیشتر"}
+          </button>
+        ) : null}
       </DashboardPanel>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="حذف گفتگو"
+        description={
+          pendingDelete
+            ? `گفتگو «${pendingDelete.title}» حذف شود؟ این عمل برگشت‌پذیر نیست.`
+            : ""
+        }
+        confirmLabel="حذف گفتگو"
+        busy={deleting}
+        onConfirm={() => void confirmRemove()}
+        onCancel={() => setPendingDelete(null)}
+      />
     </DashboardPage>
   );
 }

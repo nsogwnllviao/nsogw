@@ -22,6 +22,7 @@ import {
   DashboardPanel,
   PageHero,
 } from "@/components/dashboard/ui";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   DIFFICULTY_LABELS,
   ExamError,
@@ -33,6 +34,7 @@ import {
   type QuestionType,
   type QuestionVisibility,
 } from "@/lib/exams/types";
+import { resolveMultipleChoiceSelection } from "@/lib/exams/question-payload";
 
 const CHOICE_KEYS = ["a", "b", "c", "d", "e", "f"] as const;
 
@@ -85,6 +87,8 @@ export function QuestionEditorWorkspace({
   const [ready, setReady] = useState(!questionId);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deletingQuestion, setDeletingQuestion] = useState(false);
   const [canEdit, setCanEdit] = useState(!questionId);
 
   const allowed = canManageQuestionBank(user?.role);
@@ -161,7 +165,7 @@ export function QuestionEditorWorkspace({
           setCanEdit(false);
           setReady(false);
           setError(
-            err instanceof ExamError ? err.message : "بارگذاری سوال ناموفق بود.",
+            err instanceof ExamError ? err.message : "بارگذاری سوال ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -218,6 +222,22 @@ export function QuestionEditorWorkspace({
       setError("حداقل دو گزینه با متن لازم است.");
       return;
     }
+    let multipleChoice: { choices: QuestionChoice[]; correctKey: string } | null =
+      null;
+    if (form.type === "multiple_choice") {
+      const selection = resolveMultipleChoiceSelection(
+        form.choices,
+        form.correctKey,
+      );
+      if (!selection.ok) {
+        setError(selection.error);
+        return;
+      }
+      multipleChoice = {
+        choices: selection.choices,
+        correctKey: selection.correctKey,
+      };
+    }
     setError(null);
     setSubmitting(true);
     try {
@@ -232,10 +252,10 @@ export function QuestionEditorWorkspace({
         year: form.year ? Number(form.year) : null,
         visibility: form.visibility,
         isActive: form.isActive,
-        ...(form.type === "multiple_choice"
+        ...(multipleChoice
           ? {
-              choices: form.choices.filter((c) => c.text.trim()),
-              correctKey: form.correctKey,
+              choices: multipleChoice.choices,
+              correctKey: multipleChoice.correctKey,
               essayRubric: null,
             }
           : {
@@ -251,25 +271,39 @@ export function QuestionEditorWorkspace({
       }
       router.replace("/question-bank");
     } catch (err) {
-      setError(err instanceof ExamError ? err.message : "ثبت سوال ناموفق بود.");
+      setError(err instanceof ExamError ? err.message : "ثبت سوال ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setSubmitting(false);
     }
   }
 
-  async function onDelete() {
+  function requestDelete() {
     if (!questionId || !canEdit) return;
-    if (!window.confirm("این سوال حذف شود؟")) return;
+    setConfirmDeleteOpen(true);
+  }
+
+  async function confirmDelete() {
+    if (!questionId || !canEdit || deletingQuestion) return;
+    setDeletingQuestion(true);
     setError(null);
     try {
       await deleteQuestion(questionId);
+      setConfirmDeleteOpen(false);
       router.replace("/question-bank");
     } catch (err) {
-      setError(err instanceof ExamError ? err.message : "حذف سوال ناموفق بود.");
+      setError(err instanceof ExamError ? err.message : "حذف سوال ناموفق بود. دوباره تلاش کنید.");
+      setConfirmDeleteOpen(false);
+    } finally {
+      setDeletingQuestion(false);
     }
   }
 
   if (!user || !allowed) return null;
+
+  const stemPreview = form.stem.trim();
+  const deleteDescription = stemPreview
+    ? `سوال «${stemPreview.length > 80 ? `${stemPreview.slice(0, 80)}…` : stemPreview}» حذف شود؟ این عمل برگشت‌پذیر نیست.`
+    : "این سوال حذف شود؟ این عمل برگشت‌پذیر نیست.";
 
   return (
     <DashboardPage>
@@ -392,7 +426,7 @@ export function QuestionEditorWorkspace({
                 />
               </Field>
               {questionId ? (
-                <label className="flex items-end gap-2 pb-2 text-sm font-semibold">
+                <label className="flex min-h-11 items-end gap-2 pb-2 text-sm font-semibold">
                   <input
                     type="checkbox"
                     checked={form.isActive}
@@ -418,34 +452,37 @@ export function QuestionEditorWorkspace({
 
           {form.type === "multiple_choice" ? (
             <DashboardPanel>
-              <h2 className="font-extrabold">گزینه‌ها</h2>
-              <ul className="mt-3 space-y-2">
-                {form.choices.map((choice, index) => (
-                  <li key={choice.key} className="flex items-center gap-2">
-                    <label className="flex min-h-10 items-center gap-2 text-sm font-bold">
-                      <input
-                        type="radio"
-                        name="correctKey"
+              <fieldset>
+                <legend className="font-extrabold">گزینه‌ها و پاسخ صحیح</legend>
+                <ul className="mt-3 space-y-2">
+                  {form.choices.map((choice, index) => (
+                    <li key={choice.key} className="flex items-center gap-2">
+                      <label className="flex min-h-11 items-center gap-2 text-sm font-bold">
+                        <input
+                          type="radio"
+                          name="correctKey"
+                          disabled={!canEdit}
+                          checked={form.correctKey === choice.key}
+                          onChange={() => patch("correctKey", choice.key)}
+                        />
+                        {choice.key}
+                      </label>
+                      <TextInput
+                        aria-label={`متن گزینه ${choice.key}`}
+                        value={choice.text}
                         disabled={!canEdit}
-                        checked={form.correctKey === choice.key}
-                        onChange={() => patch("correctKey", choice.key)}
+                        onChange={(e) => updateChoice(index, e.target.value)}
+                        className="flex-1"
                       />
-                      {choice.key}
-                    </label>
-                    <TextInput
-                      value={choice.text}
-                      disabled={!canEdit}
-                      onChange={(e) => updateChoice(index, e.target.value)}
-                      className="flex-1"
-                    />
-                  </li>
-                ))}
-              </ul>
+                    </li>
+                  ))}
+                </ul>
+              </fieldset>
               {canEdit ? (
                 <div className="mt-3 flex gap-2">
                   <button
                     type="button"
-                    className="min-h-10 rounded-xl border border-border px-3 text-sm font-bold"
+                    className="min-h-11 rounded-xl border border-border px-3 text-sm font-bold"
                     onClick={addChoice}
                     disabled={form.choices.length >= 6}
                   >
@@ -453,7 +490,8 @@ export function QuestionEditorWorkspace({
                   </button>
                   <button
                     type="button"
-                    className="min-h-10 rounded-xl border border-border px-3 text-sm font-bold"
+                    aria-label={`حذف گزینه ${form.choices[form.choices.length - 1]?.key ?? ""}`}
+                    className="min-h-11 rounded-xl border border-border px-3 text-sm font-bold"
                     onClick={removeChoice}
                     disabled={form.choices.length <= 2}
                   >
@@ -481,7 +519,7 @@ export function QuestionEditorWorkspace({
               {visibilityOptions.map((option) => (
                 <label
                   key={option.id}
-                  className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${
+                  className={`flex min-h-11 cursor-pointer gap-3 rounded-xl border p-3 ${
                     form.visibility === option.id
                       ? "border-primary bg-soft/60"
                       : "border-border"
@@ -516,8 +554,8 @@ export function QuestionEditorWorkspace({
               {questionId ? (
                 <button
                   type="button"
-                  className="min-h-11 rounded-xl border border-red-200 px-4 text-sm font-bold text-red-700 dark:border-red-500/40 dark:text-red-300"
-                  onClick={() => void onDelete()}
+                  className="min-h-11 rounded-xl border border-danger/40 px-4 text-sm font-bold text-danger"
+                  onClick={requestDelete}
                 >
                   حذف
                 </button>
@@ -526,6 +564,16 @@ export function QuestionEditorWorkspace({
           ) : null}
         </form>
       )}
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title="حذف سوال"
+        description={deleteDescription}
+        confirmLabel="حذف سوال"
+        busy={deletingQuestion}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      />
     </DashboardPage>
   );
 }

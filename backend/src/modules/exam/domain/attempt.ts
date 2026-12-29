@@ -105,15 +105,50 @@ export function assertAnswerCount(answers: AnswerDraft[]): void {
   if (!Array.isArray(answers)) {
     throw new ExamDomainError('VALIDATION', 'لیست پاسخ‌ها معتبر نیست.');
   }
-  if (answers.length === 0) {
-    throw new ExamDomainError('VALIDATION', 'حداقل یک پاسخ لازم است.');
-  }
   if (answers.length > MAX_ANSWERS_PER_SAVE) {
     throw new ExamDomainError(
       'VALIDATION',
       `حداکثر ${MAX_ANSWERS_PER_SAVE} پاسخ در هر ذخیره مجاز است.`,
     );
   }
+}
+
+/**
+ * Extra time granted past the exam duration so an autosave already in flight
+ * (or a slow last request) is not rejected at the exact deadline (#226).
+ */
+export const ATTEMPT_GRACE_SECONDS = 30;
+
+/**
+ * Absolute deadline for a timed attempt (#226), or null when the exam has no
+ * duration (untimed exams never expire). Persisted durations are validated
+ * 5..300 at creation, but bad legacy values are clamped instead of producing
+ * a deadline in the past.
+ */
+export function attemptDeadline(
+  startedAt: Date,
+  durationMinutes: number | null | undefined,
+  graceSeconds = ATTEMPT_GRACE_SECONDS,
+): Date | null {
+  if (durationMinutes == null) return null;
+  const allowedMs =
+    Math.max(0, durationMinutes) * 60_000 + Math.max(0, graceSeconds) * 1000;
+  return new Date(startedAt.getTime() + allowedMs);
+}
+
+/** True only strictly after the deadline; untimed attempts never expire. */
+export function isAttemptExpired(
+  attempt: Pick<ExamAttemptRecord, 'startedAt'>,
+  durationMinutes: number | null | undefined,
+  now: Date,
+  graceSeconds = ATTEMPT_GRACE_SECONDS,
+): boolean {
+  const deadline = attemptDeadline(
+    attempt.startedAt,
+    durationMinutes,
+    graceSeconds,
+  );
+  return deadline != null && now.getTime() > deadline.getTime();
 }
 
 /** Whole seconds, never negative, capped at the exam's allowed duration. */

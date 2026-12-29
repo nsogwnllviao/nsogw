@@ -15,9 +15,11 @@ import {
   type ConversationSummary,
   type CreateConversationInput,
   type DailyUsage,
+  type OcrStatusView,
   type SendMessageInput,
   type UploadedAttachment,
 } from "@/lib/chat/types";
+import { CHAT_INCOMPLETE_RESPONSE_MESSAGE } from "@/lib/chat/stream-stall";
 
 const CHAT_TIMEOUT_MS = 90_000;
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
@@ -61,7 +63,7 @@ export async function listConversations(): Promise<ConversationSummary[]> {
     const { data } = await api.get<ConversationSummary[]>("/conversations");
     return data;
   } catch (error) {
-    throw toChatError(error, "بارگذاری تاریخچه ناموفق بود.");
+    throw toChatError(error, "بارگذاری تاریخچه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -78,7 +80,7 @@ export async function listConversationsPage(query: {
     });
     return data;
   } catch (error) {
-    throw toChatError(error, "بارگذاری تاریخچه ناموفق بود.");
+    throw toChatError(error, "بارگذاری تاریخچه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -94,7 +96,7 @@ export async function updateConversation(
     );
     return data;
   } catch (error) {
-    throw toChatError(error, "ویرایش گفتگو ناموفق بود.");
+    throw toChatError(error, "ویرایش گفتگو ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -112,7 +114,7 @@ export async function exportConversation(conversationId: string): Promise<void> 
     link.click();
     URL.revokeObjectURL(url);
   } catch (error) {
-    throw toChatError(error, "دریافت گفتگو ناموفق بود.");
+    throw toChatError(error, "دریافت گفتگو ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -144,7 +146,7 @@ export async function getDailyUsage(): Promise<DailyUsage> {
       expiringSoon: data.expiringSoon ?? false,
     };
   } catch (error) {
-    throw toChatError(error, "دریافت سهمیه روزانه ناموفق بود.");
+    throw toChatError(error, "دریافت سهمیه روزانه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -163,7 +165,7 @@ export async function createConversation(
     );
     return data;
   } catch (error) {
-    throw toChatError(error, "شروع گفتگو ناموفق بود.");
+    throw toChatError(error, "شروع گفتگو ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -182,12 +184,27 @@ export async function uploadAttachment(
     );
     return data;
   } catch (error) {
-    throw toChatError(error, "آپلود عکس ناموفق بود.");
+    throw toChatError(error, "آپلود عکس ناموفق بود. دوباره تلاش کنید.");
+  }
+}
+
+export async function getOcrStatus(
+  conversationId: string,
+  attachmentId: string,
+): Promise<OcrStatusView> {
+  requireSession();
+  try {
+    const { data } = await api.get<OcrStatusView>(
+      `/conversations/${conversationId}/attachments/${attachmentId}/ocr-status`,
+    );
+    return data;
+  } catch (error) {
+    throw toChatError(error, "وضعیت خواندن متن عکس دریافت نشد.");
   }
 }
 
 export type StreamMessageHandlers = {
-  onOcr?: (status: "ok" | "failed", message: string) => void;
+  onOcr?: (status: "pending" | "ok" | "failed", message: string) => void;
   onToken?: (text: string) => void;
   onTool?: (status: ChatToolStatus) => void;
   onCitations?: (items: ChatCitation[]) => void;
@@ -196,6 +213,10 @@ export type StreamMessageHandlers = {
 export async function sendMessageStream(
   input: SendMessageInput,
   handlers: StreamMessageHandlers = {},
+  // Optional per-turn abort signal (#38): when aborted the fetch and any
+  // in-flight read reject with AbortError. Callers that pass none keep
+  // the previous behavior.
+  signal?: AbortSignal,
 ): Promise<Conversation> {
   const session = requireSession();
   const url = `${STREAM_API_BASE_URL}/conversations/${input.conversationId}/messages`;
@@ -208,6 +229,7 @@ export async function sendMessageStream(
   let response = await fetch(url, {
     method: "POST",
     headers,
+    signal,
     body: JSON.stringify({
       content: input.content,
       attachmentIds: input.attachmentIds,
@@ -225,6 +247,7 @@ export async function sendMessageStream(
         ...headers,
         Authorization: `Bearer ${next.token}`,
       },
+      signal,
       body: JSON.stringify({
         content: input.content,
         attachmentIds: input.attachmentIds,
@@ -234,7 +257,7 @@ export async function sendMessageStream(
 
   if (!response.ok || !response.body) {
     let code: ChatErrorCode = "VALIDATION";
-    let message = "ارسال پیام ناموفق بود.";
+    let message = "ارسال پیام ناموفق بود. دوباره تلاش کنید.";
     try {
       const payload = (await response.json()) as {
         code?: string;
@@ -264,10 +287,13 @@ export async function sendMessageStream(
     if (dataLines.length === 0) return;
     const payload = JSON.parse(dataLines.join("\n")) as Record<string, unknown>;
     if (event === "ocr") {
-      handlers.onOcr?.(
-        payload.status === "failed" ? "failed" : "ok",
-        String(payload.message ?? ""),
-      );
+      const status =
+        payload.status === "failed"
+          ? "failed"
+          : payload.status === "pending"
+            ? "pending"
+            : "ok";
+      handlers.onOcr?.(status, String(payload.message ?? ""));
     } else if (event === "tool") {
       const status = payload.status === "done" ? "done" : "start";
       handlers.onTool?.({ name: String(payload.name ?? ""), status });
@@ -283,7 +309,7 @@ export async function sendMessageStream(
       const code = String(payload.code ?? "LLM_UNAVAILABLE");
       streamError = new ChatError(
         isChatErrorCode(code) ? code : "LLM_UNAVAILABLE",
-        String(payload.message ?? "ارسال پیام ناموفق بود."),
+        String(payload.message ?? "ارسال پیام ناموفق بود. دوباره تلاش کنید."),
       );
     }
   };
@@ -300,7 +326,7 @@ export async function sendMessageStream(
 
   if (streamError) throw streamError;
   if (!doneConversation) {
-    throw new ChatError("LLM_UNAVAILABLE", "پاسخ معلم هوشمند کامل نشد.");
+    throw new ChatError("LLM_UNAVAILABLE", CHAT_INCOMPLETE_RESPONSE_MESSAGE);
   }
   return doneConversation;
 }
@@ -312,6 +338,6 @@ export async function deleteConversation(
   try {
     await api.delete(`/conversations/${conversationId}`);
   } catch (error) {
-    throw toChatError(error, "حذف گفتگو ناموفق بود.");
+    throw toChatError(error, "حذف گفتگو ناموفق بود. دوباره تلاش کنید.");
   }
 }

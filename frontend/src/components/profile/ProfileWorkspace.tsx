@@ -10,7 +10,12 @@ import {
   UserRound,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
-import { fetchMyChildren } from "@/lib/api/profile";
+import {
+  approveParentLink,
+  fetchPendingParentLinks,
+  type PendingParentLinkInfo,
+} from "@/lib/api/profile";
+import { loadMyChildren } from "@/lib/profile/children-load";
 import {
   ACADEMIC_TRACKS,
   AuthError,
@@ -34,7 +39,9 @@ import {
   SubmitButton,
   TextInput,
 } from "@/components/auth/FormFields";
+import { hasFieldErrors, profileFieldErrors } from "@/lib/forms/validation";
 import { DashboardPage, DashboardPanel } from "@/components/dashboard/ui";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 function roleLabel(role: User["role"]) {
   if (role === "parent") return "ولی";
@@ -60,13 +67,15 @@ function InviteCodeCard({ code }: { code: string }) {
   return (
     <section className="rounded-2xl border border-border/70 bg-surface/92 p-4 shadow-[var(--shadow-card)]">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft text-primary-deep">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft text-primary-strong">
           <Link2 className="h-4 w-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-extrabold tracking-tight">کد دعوت شما</h2>
           <p className="mt-1 text-sm leading-7 text-muted-fg">
-            این کد را به ولی بدهید تا حساب‌تان را در پروفایل خودش وصل کند.
+            این کد را به ولی بدهید تا حساب‌تان را در پروفایل خودش وصل کند. پس
+            از وارد کردن کد توسط ولی، درخواست اتصال در همین صفحه نمایش داده
+            می‌شود و فقط با تأیید شما فعال می‌شود.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <code
@@ -99,7 +108,127 @@ function InviteCodeCard({ code }: { code: string }) {
   );
 }
 
-function LinkedChildCard({ child }: { child: User | null }) {
+/**
+ * Pending parent links awaiting this student's approval (#23). Only shown
+ * when a parent has actually requested a link with this student's code.
+ */
+function PendingParentRequestsCard() {
+  const [requests, setRequests] = useState<PendingParentLinkInfo[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchPendingParentLinks()
+      .then((links) => {
+        if (!cancelled) setRequests(links);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError("دریافت درخواست‌های اتصال ولی ناموفق بود. دوباره تلاش کنید.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [retryKey]);
+
+  async function approve(linkId: string) {
+    setError(null);
+    setApprovingId(linkId);
+    try {
+      await approveParentLink(linkId);
+      setRequests((prev) => prev.filter((link) => link.linkId !== linkId));
+      setSuccess("اتصال ولی تأیید شد.");
+    } catch (err) {
+      setError(err instanceof AuthError ? err.message : "تأیید اتصال ولی ناموفق بود. دوباره تلاش کنید.");
+    } finally {
+      setApprovingId(null);
+    }
+  }
+
+  if (requests.length === 0 && !error && !success) return null;
+
+  return (
+    <section className="rounded-2xl border border-border/70 bg-surface/92 p-4 shadow-[var(--shadow-card)]">
+      <h2 className="text-base font-extrabold tracking-tight">درخواست اتصال ولی</h2>
+      <p className="mt-1 text-sm leading-7 text-muted-fg">
+        یک ولی با کد دعوت شما درخواست اتصال داده است. فقط اگر این شخص را
+        می‌شناسید تأیید کنید؛ پس از تأیید، پیشرفت شما برای او دیده می‌شود.
+      </p>
+      <div className="mt-3 space-y-3">
+        {error ? (
+          <ErrorState
+            message={error}
+            onRetry={() => {
+              setError(null);
+              setRetryKey((key) => key + 1);
+            }}
+          />
+        ) : null}
+        <FormSuccess message={success} />
+        {requests.map((link) => (
+          <div
+            key={link.linkId}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-soft/35 px-3.5 py-3"
+          >
+            <div className="min-w-0">
+              <p className="font-bold">{link.parentFullName ?? "ولی"}</p>
+              {link.parentEmail ? (
+                <p className="mt-0.5 break-all text-xs text-muted-fg" dir="ltr">
+                  {link.parentEmail}
+                </p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              disabled={approvingId === link.linkId}
+              onClick={() => void approve(link.linkId)}
+              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-primary-strong px-4 text-sm font-bold text-on-primary transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Check className="h-4 w-4" aria-hidden />
+              {approvingId === link.linkId ? "در حال تأیید…" : "تأیید اتصال"}
+            </button>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function LinkedChildCard({
+  child,
+  ready = true,
+  error = null,
+  onRetry,
+}: {
+  child: User | null;
+  ready?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+}) {
+  if (error) {
+    return (
+      <section className="rounded-2xl border border-dashed border-border bg-soft/30 p-4">
+        <h2 className="text-base font-extrabold tracking-tight">فرزند متصل</h2>
+        <ErrorState className="mt-2" message={error} onRetry={onRetry} />
+      </section>
+    );
+  }
+
+  if (!ready) {
+    return (
+      <section className="rounded-2xl border border-dashed border-border bg-soft/30 p-4">
+        <h2 className="text-base font-extrabold tracking-tight">فرزند متصل</h2>
+        <p className="mt-1 text-sm leading-7 text-muted-fg">
+          در حال بررسی اتصال فرزند…
+        </p>
+      </section>
+    );
+  }
+
   if (!child) {
     return (
       <section className="rounded-2xl border border-dashed border-border bg-soft/30 p-4">
@@ -127,13 +256,15 @@ function LinkedChildCard({ child }: { child: User | null }) {
   return (
     <section className="rounded-2xl border border-border/70 bg-surface/92 p-4 shadow-[var(--shadow-card)]">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft text-primary-deep">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft text-primary-strong">
           <BookOpen className="h-4 w-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-extrabold tracking-tight">فرزند متصل</h2>
           <p className="mt-1 text-sm leading-7 text-muted-fg">
-            از روی کد دعوت دانش‌آموز به حساب شما متصل شده است.
+            {child.profile.linkVerified === false
+              ? "کد دعوت ارسال شده و در انتظار تأیید دانش‌آموز است. پس از تأیید او در پروفایلش، پیشرفت فرزند اینجا دیده می‌شود."
+              : "از روی کد دعوت دانش‌آموز به حساب شما متصل شده است."}
           </p>
           <dl className="mt-4 grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-border bg-soft/35 px-3.5 py-3">
@@ -187,6 +318,7 @@ function ProfileEditForm({ user }: { user: User }) {
     user.profile.childInviteCode ?? "",
   );
   const [loading, setLoading] = useState(false);
+  const [attempted, setAttempted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -245,10 +377,23 @@ function ProfileEditForm({ user }: { user: User }) {
     );
   }
 
+  const fieldErrors = profileFieldErrors({
+    fullName,
+    isStudent,
+    isParent,
+    completed: user.profile.completed,
+    grade,
+    track,
+    childInviteCode,
+  });
+  const visibleErrors = attempted ? fieldErrors : {};
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setSuccess(null);
+    setAttempted(true);
+    if (hasFieldErrors(fieldErrors)) return;
     setLoading(true);
     try {
       await updateProfile({
@@ -264,7 +409,7 @@ function ProfileEditForm({ user }: { user: User }) {
         router.replace("/home");
       }
     } catch (err) {
-      setError(err instanceof AuthError ? err.message : "ذخیره پروفایل ناموفق بود.");
+      setError(err instanceof AuthError ? err.message : "ذخیره پروفایل ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setLoading(false);
     }
@@ -283,7 +428,7 @@ function ProfileEditForm({ user }: { user: User }) {
         {isStudent
           ? `${GRADE_COVERAGE_LABEL}، رشته (متوسطه دوم) و دروس تمرکز را مطابق کتاب درسی وزارت تنظیم کنید.`
           : isParent
-            ? "کد دعوت فرزند را وارد کنید تا پیشرفت او در خانه ولی دیده شود."
+            ? "کد دعوت فرزند را وارد کنید تا پس از تأیید دانش‌آموز، پیشرفت او در خانه ولی دیده شود."
             : "نام نمایشی و شماره تماس خود را برای پنل معلم یا مدیر به‌روز کنید."}
       </p>
 
@@ -293,7 +438,7 @@ function ProfileEditForm({ user }: { user: User }) {
           <FormSuccess message={success} />
         </div>
 
-        <Field label="نام و نام خانوادگی">
+        <Field label="نام و نام خانوادگی" error={visibleErrors.fullName}>
           <TextInput
             name="fullName"
             autoComplete="name"
@@ -321,6 +466,7 @@ function ProfileEditForm({ user }: { user: User }) {
             <div className={grade && requiresTrack(grade) ? undefined : "sm:col-span-2"}>
               <Field
                 label="پایه تحصیلی"
+                error={visibleErrors.grade}
                 hint={`${GRADE_COVERAGE_LABEL} — ابتدایی، متوسطه اول و متوسطه دوم`}
               >
               <select
@@ -351,7 +497,7 @@ function ProfileEditForm({ user }: { user: User }) {
             </div>
 
             {grade && requiresTrack(grade) ? (
-              <Field label="رشته تحصیلی">
+              <Field label="رشته تحصیلی" error={visibleErrors.track}>
                 <select
                   name="track"
                   value={track ?? ""}
@@ -393,9 +539,9 @@ function ProfileEditForm({ user }: { user: User }) {
                         type="button"
                         aria-pressed={selected}
                         onClick={() => toggleSubject(subject.id)}
-                        className={`min-h-10 cursor-pointer rounded-xl border px-3 text-sm font-bold transition ${
+                        className={`min-h-11 cursor-pointer rounded-xl border px-3 text-sm font-bold transition ${
                           selected
-                            ? "border-primary bg-soft text-primary-deep"
+                            ? "border-primary bg-soft text-primary-strong"
                             : "border-border bg-surface text-muted-fg hover:border-primary/40 hover:text-foreground"
                         }`}
                       >
@@ -436,16 +582,17 @@ function ProfileEditForm({ user }: { user: User }) {
           <div className="sm:col-span-2">
             <Field
               label="کد دعوت فرزند"
-              hint="کد را از پروفایل دانش‌آموز بگیرید — حساب نمونه: NOVIS-9A2K"
+              error={visibleErrors.childInviteCode}
+              hint="کد را از پروفایل دانش‌آموز بگیرید — کد‌های جدید ۸ نویسه‌ای‌اند و کد‌های قدیمی ۴ نویسه‌ای هم پذیرفته می‌شوند"
             >
             <TextInput
               name="childInviteCode"
               dir="ltr"
               className="text-left font-mono tracking-wider"
-              placeholder="NOVIS-XXXX"
+              placeholder="NOVIS-XXXXXXXX"
               value={childInviteCode}
               onChange={(e) => setChildInviteCode(e.target.value.toUpperCase())}
-              required
+              required={!user.profile.completed}
             />
             </Field>
           </div>
@@ -464,6 +611,9 @@ function ProfileEditForm({ user }: { user: User }) {
 export function ProfileWorkspace() {
   const { user } = useAuth();
   const [linkedChild, setLinkedChild] = useState<User | null>(null);
+  const [childrenReady, setChildrenReady] = useState(false);
+  const [childrenError, setChildrenError] = useState<string | null>(null);
+  const [childrenRetryKey, setChildrenRetryKey] = useState(0);
   const canLoadChild = Boolean(
     user && user.role === "parent" && user.profile.completed,
   );
@@ -472,18 +622,21 @@ export function ProfileWorkspace() {
     if (!canLoadChild) return;
 
     let cancelled = false;
-    void fetchMyChildren()
-      .then((children) => {
-        if (!cancelled) setLinkedChild(children[0] ?? null);
-      })
-      .catch(() => {
-        if (!cancelled) setLinkedChild(null);
-      });
+    void loadMyChildren().then((result) => {
+      if (cancelled) return;
+      setChildrenReady(true);
+      if (result.status === "error") {
+        setChildrenError(result.message);
+        return;
+      }
+      setChildrenError(null);
+      setLinkedChild(result.children[0] ?? null);
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [canLoadChild, user]);
+  }, [canLoadChild, user, childrenRetryKey]);
 
   if (!user) return null;
 
@@ -524,8 +677,18 @@ export function ProfileWorkspace() {
             </div>
           </DashboardPanel>
           {isStudent && inviteCode ? <InviteCodeCard code={inviteCode} /> : null}
+          {isStudent ? <PendingParentRequestsCard /> : null}
           {!isStudent && user.profile.completed ? (
-            <LinkedChildCard child={child} />
+            <LinkedChildCard
+              child={child}
+              ready={childrenReady}
+              error={childrenError}
+              onRetry={() => {
+                setChildrenError(null);
+                setChildrenReady(false);
+                setChildrenRetryKey((key) => key + 1);
+              }}
+            />
           ) : null}
         </div>
         <div className="lg:col-span-7">

@@ -25,7 +25,7 @@ export function ReportPdfButton({
           try {
             await downloadReportCardPdf(studentId, period);
           } catch (err) {
-            setError(err instanceof Error ? err.message : "دانلود ناموفق بود.");
+            setError(err instanceof Error ? err.message : "دانلود ناموفق بود. دوباره تلاش کنید.");
           } finally {
             setBusy(false);
           }
@@ -36,7 +36,7 @@ export function ReportPdfButton({
         {busy ? "در حال تهیه…" : "دانلود PDF"}
       </button>
       {error ? (
-        <p role="alert" className="mt-1 text-xs text-red-600">
+        <p role="alert" className="mt-1 text-xs text-danger">
           {error}
         </p>
       ) : null}

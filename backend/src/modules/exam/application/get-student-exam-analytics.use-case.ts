@@ -82,13 +82,19 @@ export class GetStudentExamAnalyticsUseCase {
       (attempt) => attempt.status !== 'in_progress',
     );
 
+    // One batch query for every distinct exam in range (#28), replacing
+    // the per-exam findById loop. Deleted exams stay absent from the map.
     const examById = new Map<string, ExamRecord>();
-    for (const attempt of submitted) {
-      if (!examById.has(attempt.examId)) {
-        const exam = await this.exams.findById(attempt.examId);
-        if (exam) examById.set(attempt.examId, exam);
+    const examIds = [...new Set(submitted.map((attempt) => attempt.examId))];
+    if (examIds.length > 0) {
+      for (const exam of await this.exams.findByIds(examIds)) {
+        examById.set(exam.id, exam);
       }
     }
+
+    // Same fallback everywhere so trend rows group with their subject row.
+    const subjectOf = (examId: string): string =>
+      examById.get(examId)?.subject ?? 'سایر';
 
     const trend = submitted
       .slice()
@@ -96,6 +102,7 @@ export class GetStudentExamAnalyticsUseCase {
       .map((attempt) => ({
         attemptId: attempt.id,
         examTitle: examById.get(attempt.examId)?.title ?? 'آزمون',
+        subject: subjectOf(attempt.examId),
         date: tehranDayKey(attempt.startedAt),
         score: attempt.score ?? 0,
         maxScore: attempt.maxScore,
@@ -104,7 +111,7 @@ export class GetStudentExamAnalyticsUseCase {
 
     const bySubject = new Map<string, { total: number; count: number }>();
     for (const attempt of submitted) {
-      const subject = examById.get(attempt.examId)?.subject ?? 'سایر';
+      const subject = subjectOf(attempt.examId);
       const row = bySubject.get(subject) ?? { total: 0, count: 0 };
       row.total += attemptPercent(attempt);
       row.count += 1;

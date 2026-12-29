@@ -39,7 +39,7 @@ export function StudyStats({
       await onTargetChange?.(minutes);
       setEditing(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ذخیره هدف ناموفق بود.");
+      setError(err instanceof Error ? err.message : "ذخیره هدف ناموفق بود. دوباره تلاش کنید.");
     }
   }
 
@@ -58,7 +58,7 @@ export function StudyStats({
           suffix="دقیقه"
           icon={TrendingUp}
         />
-        <StatCard label="زنجیره روزها" value={stats.streakDays} icon={Flame} />
+        <StatCard label="زنجیره روز‌ها" value={stats.streakDays} icon={Flame} />
         <DashboardPanel padding="px-3.5 py-3" className="h-full">
           <div className="flex h-full items-center gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary-deep">
@@ -69,10 +69,10 @@ export function StudyStats({
                 هدف هفتگی
               </p>
               {editing ? (
-                <form onSubmit={(event) => void submit(event)} className="mt-1 flex gap-1">
+                <form onSubmit={(event) => void submit(event)} className="mt-1 flex gap-2">
                   <input
                     type="number"
-                    className="field-control min-h-9 w-24"
+                    className="field-control min-h-11 w-24"
                     min={60}
                     max={10080}
                     value={draft}
@@ -103,7 +103,7 @@ export function StudyStats({
                     setEditing(true);
                   }}
                 >
-                  <p className="font-display text-2xl font-bold leading-none text-primary-deep">
+                  <p className="font-sans text-2xl font-bold leading-none tabular-nums text-primary-deep">
                     {stats.targetMinutes == null
                       ? "تنظیم نشده"
                       : toFaDigits(stats.targetMinutes)}
@@ -114,7 +114,7 @@ export function StudyStats({
                 </button>
               )}
               {error ? (
-                <p role="alert" className="mt-1 text-[11px] font-bold text-accent">
+                <p role="alert" className="mt-1 text-[11px] font-bold text-danger">
                   {error}
                 </p>
               ) : null}

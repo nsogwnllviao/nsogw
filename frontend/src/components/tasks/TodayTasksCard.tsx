@@ -66,7 +66,7 @@ export function TodayTasksCard({
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof TaskError ? err.message : "بارگذاری تسکها ناموفق بود.",
+            err instanceof TaskError ? err.message : "بارگذاری تسک‌ها ناموفق بود. دوباره تلاش کنید.",
           );
         }
       }
@@ -86,7 +86,7 @@ export function TodayTasksCard({
         current.map((item) => (item.id === next.id ? next : item)),
       );
     } catch {
-      setError("تغییر وضعیت تسک ناموفق بود.");
+      setError("تغییر وضعیت تسک ناموفق بود. دوباره تلاش کنید.");
     }
   }
 
@@ -100,7 +100,7 @@ export function TodayTasksCard({
     >
       <PanelHeader
         icon={ListTodo}
-        title="تسکهای امروز"
+        title="تسک‌های امروز"
         description={
           (data ? data.overdue : overdue) > 0
             ? `${toFaDigits(data ? data.overdue : overdue)} مورد عقبافتاده`
@@ -109,7 +109,7 @@ export function TodayTasksCard({
         action={
           <Link
             href="/tasks"
-            className="text-xs font-bold text-primary-deep hover:text-primary"
+            className="text-xs font-bold text-primary-deep hover:text-primary-strong"
           >
             میز کار
           </Link>
@@ -140,14 +140,19 @@ export function TodayTasksCard({
                 <button
                   type="button"
                   onClick={() => void toggle(task)}
-                  className={`mt-0.5 inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border ${
-                    task.status === "done"
-                      ? "border-primary bg-primary text-on-primary"
-                      : "border-border"
-                  }`}
+                  className="mt-0.5 inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl"
                   aria-label="تغییر وضعیت"
                 >
-                  <Check className="h-3.5 w-3.5" aria-hidden />
+                  <span
+                    className={`inline-flex h-6 w-6 items-center justify-center rounded-md border ${
+                      task.status === "done"
+                        ? "border-primary-strong bg-primary-strong text-on-primary"
+                        : "border-border"
+                    }`}
+                    aria-hidden
+                  >
+                    <Check className="h-4 w-4" aria-hidden />
+                  </span>
                 </button>
               ) : null}
               <div className="min-w-0 flex-1">

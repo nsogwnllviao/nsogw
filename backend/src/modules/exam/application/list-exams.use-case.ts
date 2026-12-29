@@ -15,6 +15,7 @@ import {
 } from '../infrastructure/persistence/exam.repository';
 import {
   assertCanAccessExam,
+  assertCanIncludeAnswerKey,
   canSeeAnswerKey,
   resolveExamOwner,
 } from './resolve-exam-owner';
@@ -79,6 +80,11 @@ export class GetExamUseCase {
     }
     assertCanAccessExam(this.profiles, authUser, exam);
 
+    // Defense in depth alongside `serializeQuestion` (#13): non-staff
+    // callers never receive answer keys here, even when the exam was
+    // created with `includeAnswerKey` (that flag governs only the PDF
+    // answer sheet for staff-created exams — see #54 in
+    // `ExportExamPdfUseCase`).
     if (!canSeeAnswerKey(authUser.role) && exam.questions) {
       return {
         ...exam,
@@ -86,10 +92,8 @@ export class GetExamUseCase {
           ...link,
           question: {
             ...link.question,
-            correctKey: exam.includeAnswerKey ? link.question.correctKey : null,
-            essayRubric: exam.includeAnswerKey
-              ? link.question.essayRubric
-              : null,
+            correctKey: null,
+            essayRubric: null,
           },
         })),
       };
@@ -123,6 +127,7 @@ export class UpdateExamUseCase {
     }
     assertCanAccessExam(this.profiles, authUser, exam);
     const valid = validateUpdateExam(input);
+    assertCanIncludeAnswerKey(authUser.role, valid.includeAnswerKey);
     return this.exams.update(examId, valid);
   }
 }

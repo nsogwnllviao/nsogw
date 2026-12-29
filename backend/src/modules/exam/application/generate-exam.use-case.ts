@@ -18,7 +18,10 @@ import {
 } from '../infrastructure/persistence/question-bank.repository';
 import { ConsumeExamQuotaUseCase } from './consume-exam-quota';
 import { browseAccessFor } from '../domain/question-access';
-import { resolveExamOwner } from './resolve-exam-owner';
+import {
+  assertCanIncludeAnswerKey,
+  resolveExamOwner,
+} from './resolve-exam-owner';
 
 @Injectable()
 export class GenerateExamUseCase {
@@ -35,6 +38,7 @@ export class GenerateExamUseCase {
     input: GenerateExamInput,
   ): Promise<ExamRecord> {
     const valid = validateGenerateExam(input);
+    assertCanIncludeAnswerKey(authUser.role, valid.includeAnswerKey);
     const owner = await resolveExamOwner(
       this.profiles,
       authUser,
@@ -58,27 +62,27 @@ export class GenerateExamUseCase {
       );
     }
 
-    await this.quota.consume(authUser);
-
-    return this.exams.create({
-      id: randomUUID(),
-      creatorUserId: authUser.id,
-      ownerStudentId: owner.ownerStudentId,
-      title: valid.title,
-      grade: valid.grade,
-      subject: valid.subject,
-      topic: valid.topic,
-      difficulty: valid.difficulty,
-      status: 'ready',
-      includeAnswerKey: valid.includeAnswerKey,
-      access: valid.access,
-      durationMinutes: valid.durationMinutes,
-      questions: picked.map((question, index) => ({
+    return this.quota.runWithQuota(authUser, () =>
+      this.exams.create({
         id: randomUUID(),
-        questionId: question.id,
-        sortOrder: index + 1,
-        points: 1,
-      })),
-    });
+        creatorUserId: authUser.id,
+        ownerStudentId: owner.ownerStudentId,
+        title: valid.title,
+        grade: valid.grade,
+        subject: valid.subject,
+        topic: valid.topic,
+        difficulty: valid.difficulty,
+        status: 'ready',
+        includeAnswerKey: valid.includeAnswerKey,
+        access: valid.access,
+        durationMinutes: valid.durationMinutes,
+        questions: picked.map((question, index) => ({
+          id: randomUUID(),
+          questionId: question.id,
+          sortOrder: index + 1,
+          points: 1,
+        })),
+      }),
+    );
   }
 }

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { GRADES } from "@/lib/auth/types";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import { fetchMyChildren } from "@/lib/api/profile";
 import { downloadWeeklyReportPdf, getParentDashboard } from "@/lib/api/dashboard";
 import { getSubjectLabel } from "@/lib/curriculum";
@@ -43,7 +44,7 @@ import {
 
 function AlertIcon({ severity }: { severity: ParentAlert["severity"] }) {
   if (severity === "urgent") {
-    return <AlertTriangle className="h-4 w-4 text-accent" aria-hidden />;
+    return <AlertTriangle className="h-4 w-4 text-danger" aria-hidden />;
   }
   if (severity === "attention") {
     return <Bell className="h-4 w-4 text-primary-deep" aria-hidden />;
@@ -63,6 +64,7 @@ export function ParentHome() {
   const [data, setData] = useState<ParentDashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [missingChild, setMissingChild] = useState(false);
+  const [pendingApproval, setPendingApproval] = useState(false);
   const [loading, setLoading] = useState(true);
   const [answered, setAnswered] = useState<Record<string, boolean>>({});
   const [downloading, setDownloading] = useState(false);
@@ -75,12 +77,18 @@ export function ParentHome() {
         setLoading(true);
         setError(null);
         setMissingChild(false);
+        setPendingApproval(false);
         const children = await fetchMyChildren();
-        const child = children[0];
+        // #23: a pending link grants no dashboard access until approved.
+        const child = children.find((c) => c.profile.linkVerified) ?? null;
         if (!child) {
           if (!cancelled) {
             setData(null);
-            setMissingChild(true);
+            if (children.length > 0) {
+              setPendingApproval(true);
+            } else {
+              setMissingChild(true);
+            }
           }
           return;
         }
@@ -89,7 +97,7 @@ export function ParentHome() {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof DashboardError ? err.message : "بارگذاری داشبورد اولیاء ناموفق بود.",
+            err instanceof DashboardError ? err.message : "بارگذاری داشبورد اولیاء ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -117,6 +125,20 @@ export function ParentHome() {
         action={
           <Link href="/profile" className="btn-primary">
             پروفایل و کد دعوت
+          </Link>
+        }
+      />
+    );
+  }
+
+  if (pendingApproval) {
+    return (
+      <DashboardMessage
+        title="در انتظار تأیید فرزند"
+        body="کد دعوت ارسال شده است؛ پس از تأیید دانش‌آموز در پروفایل او، پیشرفت فرزند اینجا دیده می‌شود."
+        action={
+          <Link href="/profile" className="btn-primary">
+            پروفایل
           </Link>
         }
       />
@@ -177,7 +199,7 @@ export function ParentHome() {
           label="نسبت به هم‌پایه"
           value={Math.abs(peerDelta)}
           hint={
-            <span className={peerDelta >= 0 ? "text-primary-deep" : "text-accent"}>
+            <span className={peerDelta >= 0 ? "text-primary-deep" : "text-accent-ink"}>
               {peerDelta >= 0 ? "بالاتر از میانگین" : "پایین‌تر از میانگین"}
             </span>
           }
@@ -188,7 +210,7 @@ export function ParentHome() {
           delay={0.08}
           icon={Flame}
           tone="accent"
-          label="روزهای پیاپی"
+          label="روز‌های پیاپی"
           value={data.streakDays}
           hint="پیوستگی مطالعه فرزند"
         />
@@ -201,7 +223,7 @@ export function ParentHome() {
           hint={
             <span
               className={`inline-flex items-center gap-1 font-bold ${
-                deltaPositive ? "text-primary-deep" : "text-accent"
+                deltaPositive ? "text-primary-deep" : "text-accent-ink"
               }`}
             >
               {deltaPositive ? (
@@ -210,7 +232,7 @@ export function ParentHome() {
                 <TrendingDown className="h-3.5 w-3.5" aria-hidden />
               )}
               {deltaPositive ? "+" : ""}
-              {data.weeklyDelta} در ۶ هفته
+              {toFaDigits(data.weeklyDelta)} در ۶ هفته
             </span>
           }
         />
@@ -288,14 +310,14 @@ export function ParentHome() {
                   key={q.id}
                   className="rounded-xl border border-border/70 bg-surface/70 px-3 py-2.5"
                 >
-                  <p className="text-[11px] font-bold text-muted-fg">سوال {index + 1}</p>
+                  <p className="text-[11px] font-bold text-muted-fg">سوال {toFaDigits(index + 1)}</p>
                   <p className="mt-0.5 text-sm font-bold leading-5">{q.question}</p>
                   <p className="mt-0.5 text-[11px] leading-5 text-muted-fg">{q.hint}</p>
                   <button
                     type="button"
-                    className={`mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition ${
+                    className={`mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition ${
                       done
-                        ? "bg-soft text-primary-deep"
+                        ? "bg-soft text-primary-strong"
                         : "border border-border bg-surface hover:border-primary/40"
                     }`}
                     onClick={() => setAnswered((prev) => ({ ...prev, [q.id]: true }))}
@@ -335,7 +357,7 @@ export function ParentHome() {
                       await downloadWeeklyReportPdf(data.child.id);
                     } catch (err) {
                       setDownloadError(
-                        err instanceof DashboardError ? err.message : "دانلود گزارش ناموفق بود.",
+                        err instanceof DashboardError ? err.message : "دانلود گزارش ناموفق بود. دوباره تلاش کنید.",
                       );
                     } finally {
                       setDownloading(false);
@@ -361,7 +383,7 @@ export function ParentHome() {
               </ul>
             </div>
             <div className="rounded-xl border border-accent/25 bg-accent/6 p-3">
-              <h3 className="text-xs font-extrabold text-accent">تمرکز پیشنهادی</h3>
+              <h3 className="text-xs font-extrabold text-accent-ink">تمرکز پیشنهادی</h3>
               <ul className="mt-1.5 space-y-1.5">
                 {data.weeklyReport.focusAreas.map((item) => (
                   <li key={item} className="text-xs leading-5 text-muted-fg">
@@ -372,7 +394,7 @@ export function ParentHome() {
             </div>
           </div>
           {downloadError ? (
-            <p className="mt-2 text-sm text-accent" role="alert">
+            <p className="mt-2 text-sm text-danger" role="alert">
               {downloadError}
             </p>
           ) : null}
@@ -395,8 +417,8 @@ export function ParentHome() {
                           {getSubjectLabel(topic.subject)}
                         </p>
                       </div>
-                      <span className="text-sm font-extrabold" dir="ltr">
-                        {topic.mastery}٪
+                      <span className="text-sm font-extrabold">
+                        {toFaDigits(topic.mastery)}٪
                       </span>
                     </div>
                     <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-soft">
@@ -437,8 +459,8 @@ export function ParentHome() {
                           ({getSubjectLabel(topic.subject)})
                         </span>
                       </span>
-                      <span className="shrink-0 font-extrabold text-primary-deep" dir="ltr">
-                        {topic.mastery}٪
+                      <span className="shrink-0 font-extrabold text-primary-deep">
+                        {toFaDigits(topic.mastery)}٪
                       </span>
                     </li>
                   ))}

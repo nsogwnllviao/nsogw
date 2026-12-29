@@ -3,7 +3,11 @@ import type { AuthUser } from '../../../common/auth';
 import { ExamFacade } from '../../exam/application/exam.facade';
 import { ProfileFacade } from '../../profile/application/profile.facade';
 import { WorkspaceFacade } from '../../workspace/application/workspace.facade';
-import { addDayKey, tehranDayKey } from '../../workspace/domain/dates';
+import {
+  addDayKey,
+  isDayKey,
+  tehranDayKey,
+} from '../../workspace/domain/dates';
 import { AnalyticsDomainError } from '../domain/analytics.errors';
 import type { RankEstimateView } from '../domain/desktop';
 import { EstimateRankUseCase } from './estimate-rank.use-case';
@@ -43,6 +47,34 @@ export type ReportCard = {
   generatedAt: string;
 };
 
+const DAY_MS = 86_400_000;
+
+/** Whole days between two already-validated day keys. */
+function daySpan(from: string, to: string): number {
+  return Math.round(
+    (Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) /
+      DAY_MS,
+  );
+}
+
+/**
+ * First-half vs second-half average of one subject's attempts.
+ * Fewer than two attempts cannot form both halves, so the trend is flat.
+ */
+function subjectTrend(percents: number[]): 'up' | 'down' | 'flat' {
+  if (percents.length < 2) return 'flat';
+  const midpoint = Math.floor(percents.length / 2);
+  const first = percents.slice(0, midpoint);
+  const second = percents.slice(midpoint);
+  const firstAvg = first.reduce((a, b) => a + b, 0) / first.length;
+  const secondAvg = second.reduce((a, b) => a + b, 0) / second.length;
+  return secondAvg > firstAvg + 2
+    ? 'up'
+    : secondAvg < firstAvg - 2
+      ? 'down'
+      : 'flat';
+}
+
 @Injectable()
 export class GetReportCardUseCase {
   constructor(
@@ -75,10 +107,22 @@ export class GetReportCardUseCase {
       );
     }
 
+    // Validate `to` before deriving the default `from`: an impossible day key
+    // would otherwise crash addDayKey with a RangeError (500) (#229).
     const to = period.to ?? tehranDayKey();
-    const from = period.from ?? addDayKey(to, -89);
-    if (from > to || from.length !== 10 || to.length !== 10) {
+    if (!isDayKey(to)) {
       throw new AnalyticsDomainError('VALIDATION', 'بازه تاریخ نامعتبر است.');
+    }
+    const from = period.from ?? addDayKey(to, -89);
+    if (!isDayKey(from)) {
+      throw new AnalyticsDomainError('VALIDATION', 'بازه تاریخ نامعتبر است.');
+    }
+    const span = daySpan(from, to);
+    if (span < 0 || span > 365) {
+      throw new AnalyticsDomainError(
+        'VALIDATION',
+        'بازه تاریخ معتبر نیست (حداکثر ۳۶۵ روز).',
+      );
     }
 
     const [snapshot, analytics, study, target, rank] = await Promise.all([
@@ -89,31 +133,20 @@ export class GetReportCardUseCase {
       this.estimate.forStudent(studentId).catch(() => null),
     ]);
 
-    const trends = analytics.trend as Array<{ percent: number }>;
+    // Trend per subject (#21): group the chronological attempt rows by the
+    // subject each row carries; never reuse the all-subjects series.
+    const percentsBySubject = new Map<string, number[]>();
+    for (const row of analytics.trend) {
+      if (row.percent == null) continue;
+      const rows = percentsBySubject.get(row.subject) ?? [];
+      rows.push(row.percent);
+      percentsBySubject.set(row.subject, rows);
+    }
     const subjects: ReportCard['subjects'] = analytics.subjects.map(
-      (subject) => {
-        const trend = trends
-          .filter((row) => row.percent != null)
-          .map((row) => row.percent);
-        const midpoint = Math.floor(trend.length / 2);
-        const first = trend.slice(0, midpoint);
-        const second = trend.slice(midpoint);
-        const firstAvg = first.length
-          ? first.reduce((a, b) => a + b, 0) / first.length
-          : 0;
-        const secondAvg = second.length
-          ? second.reduce((a, b) => a + b, 0) / second.length
-          : 0;
-        return {
-          ...subject,
-          trend:
-            secondAvg > firstAvg + 2
-              ? 'up'
-              : secondAvg < firstAvg - 2
-                ? 'down'
-                : 'flat',
-        };
-      },
+      (subject) => ({
+        ...subject,
+        trend: subjectTrend(percentsBySubject.get(subject.subject) ?? []),
+      }),
     );
 
     return {
@@ -127,7 +160,7 @@ export class GetReportCardUseCase {
       exams: analytics.trend.map((attempt) => ({
         attemptId: attempt.attemptId,
         title: attempt.examTitle,
-        subject: '',
+        subject: attempt.subject,
         score: attempt.score,
         maxScore: attempt.maxScore,
         percent: attempt.percent,

@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
+import { useFocusTrap } from "@/lib/a11y/focus-trap";
 import { Field, FormError, TextInput } from "@/components/auth/FormFields";
 import { ShamsiDateField } from "@/components/tasks/ShamsiDateField";
 import { SUBJECTS, type SubjectId, type User } from "@/lib/auth/types";
@@ -19,32 +20,21 @@ import {
   tehranDateTimeToIso,
   tehranTodayKey,
 } from "@/lib/study/time";
+import {
+  prefillFromSession,
+  resolveSessionInitial,
+  toApiSource,
+  type SessionPrefill,
+} from "@/lib/study/session-form";
 
-export type SessionPrefill = Omit<Partial<CreateStudySessionInput>, "subject"> & {
-  subject?: string;
-};
+export type { SessionPrefill } from "@/lib/study/session-form";
+export { prefillFromSession };
 
 const SOURCE_LABELS: Record<StudyApiSource, string> = {
   manual: "دستی",
   timer: "زمانسنج",
   pomodoro: "پومودورو",
 };
-
-function prefillFromSession(session: StudySession): SessionPrefill {
-  return {
-    subject: session.subject,
-    topic: session.topic ?? "",
-    taskId: session.taskId ?? null,
-    startedAt: session.startedAt,
-    endedAt: session.endedAt ?? null,
-    durationMinutes: session.durationMinutes,
-    focusScore: session.focusScore ?? null,
-    source: session.source === "task" ? "manual" : session.source,
-    note: session.note ?? "",
-  };
-}
-
-export { prefillFromSession };
 
 type SessionFormProps = {
   user: User;
@@ -65,16 +55,12 @@ export function SessionForm({
   onClose,
   onSubmit,
 }: SessionFormProps) {
-  const source =
-    initial && "startedAt" in initial && "durationMinutes" in initial
-      ? (initial as SessionPrefill)
-      : initial
-        ? prefillFromSession(initial as StudySession)
-        : null;
+  const formRef = useRef<HTMLFormElement>(null);
+  const titleId = useId();
+  const { source, editing } = resolveSessionInitial(initial);
   const startParts = source?.startedAt
     ? isoToTehranParts(source.startedAt)
     : null;
-  const editing = Boolean(initial && "id" in initial);
 
   const [subject, setSubject] = useState(
     source?.subject ?? user.profile.subjects[0] ?? "",
@@ -98,7 +84,7 @@ export function SessionForm({
     String(source?.focusScore ?? ""),
   );
   const [sourceKind, setSourceKind] = useState<StudyApiSource>(
-    source?.source ?? "manual",
+    toApiSource(source?.source),
   );
   const [note, setNote] = useState(source?.note ?? "");
   const [localError, setLocalError] = useState<string | null>(null);
@@ -108,6 +94,8 @@ export function SessionForm({
     const ids = allowed.length > 0 ? allowed : SUBJECTS.map((item) => item.id);
     return SUBJECTS.filter((item) => ids.includes(item.id as SubjectId));
   }, [user.profile.subjects]);
+
+  useFocusTrap(formRef, { onEscape: onClose });
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -138,25 +126,31 @@ export function SessionForm({
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <button
         type="button"
+        tabIndex={-1}
         className="absolute inset-0 bg-night/40 backdrop-blur-[3px]"
         aria-label="بستن"
         onClick={onClose}
       />
       <form
+        ref={formRef}
         onSubmit={(event) => void handleSubmit(event)}
-        className="relative z-[1] max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[1.75rem] border border-border bg-surface p-5 shadow-[var(--shadow-lift)] sm:rounded-[1.75rem] sm:p-6"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="relative z-[1] max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[1.75rem] border border-border bg-surface p-5 shadow-[var(--shadow-lift)] outline-none sm:rounded-[1.75rem] sm:p-6"
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-primary-deep">مطالعه</p>
-            <h2 className="text-lg font-extrabold">
+            <h2 id={titleId} className="text-lg font-extrabold">
               {editing ? "ویرایش جلسه" : "ثبت جلسه مطالعه"}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border border-border text-muted-fg"
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border text-muted-fg"
             aria-label="بستن"
           >
             <X className="h-4 w-4" />
@@ -224,18 +218,18 @@ export function SessionForm({
 
           <fieldset>
             <legend className="mb-1.5 text-sm font-semibold">مدت مطالعه</legend>
-            <div className="inline-flex rounded-xl border border-border bg-surface p-1">
+            <div className="inline-flex gap-2 rounded-xl border border-border bg-surface p-1">
               <button
                 type="button"
                 onClick={() => setMode("duration")}
-                className={`min-h-10 cursor-pointer rounded-lg px-3 text-sm font-bold ${mode === "duration" ? "bg-soft text-primary-deep" : "text-muted-fg"}`}
+                className={`min-h-11 cursor-pointer rounded-lg px-3 text-sm font-bold ${mode === "duration" ? "bg-soft text-primary-strong" : "text-muted-fg"}`}
               >
                 به دقیقه
               </button>
               <button
                 type="button"
                 onClick={() => setMode("end")}
-                className={`min-h-10 cursor-pointer rounded-lg px-3 text-sm font-bold ${mode === "end" ? "bg-soft text-primary-deep" : "text-muted-fg"}`}
+                className={`min-h-11 cursor-pointer rounded-lg px-3 text-sm font-bold ${mode === "end" ? "bg-soft text-primary-strong" : "text-muted-fg"}`}
               >
                 زمان پایان
               </button>

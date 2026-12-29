@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, MessageCircle, Sparkles, UserRound } from "lucide-react";
@@ -11,16 +12,28 @@ export function AppHeader() {
   const router = useRouter();
   const pathname = usePathname();
   const chatActive = pathname.startsWith("/chat");
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   async function handleLogout() {
-    await logout();
-    router.replace("/login");
+    if (loggingOut) return;
+    setLogoutError(null);
+    setLoggingOut(true);
+    try {
+      await logout();
+      router.replace("/login");
+    } catch {
+      // #42: the session was not revoked, so stay on the page and say why.
+      setLogoutError("خروج از حساب ناموفق بود. دوباره تلاش کنید.");
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   return (
     <header className="sticky top-0 z-40 shrink-0 border-b border-border/70 bg-surface/80 px-3 py-3 backdrop-blur-md sm:px-4">
       <div className="mx-auto flex max-w-5xl min-w-0 items-center justify-between gap-2 sm:gap-3">
-        <Link href="/home" className="inline-flex min-w-0 items-center gap-2 sm:gap-2.5">
+        <Link href="/home" className="inline-flex min-h-11 min-w-0 items-center gap-2 sm:gap-2.5">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-deep text-on-primary">
             <Sparkles className="h-4 w-4" aria-hidden />
           </span>
@@ -54,13 +67,30 @@ export function AppHeader() {
           <button
             type="button"
             onClick={() => void handleLogout()}
-            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted-fg transition hover:border-primary/40 hover:text-foreground"
+            disabled={loggingOut}
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted-fg transition hover:border-primary/40 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
             aria-label="خروج"
           >
             <LogOut className="h-4 w-4" />
           </button>
         </div>
       </div>
+      {logoutError ? (
+        <div
+          role="alert"
+          className="mx-auto mt-2 flex max-w-5xl flex-wrap items-center gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger-deep"
+        >
+          <span className="min-w-0 flex-1">{logoutError}</span>
+          <button
+            type="button"
+            className="btn-secondary btn-compact"
+            disabled={loggingOut}
+            onClick={() => void handleLogout()}
+          >
+            {loggingOut ? "در حال خروج…" : "تلاش دوباره"}
+          </button>
+        </div>
+      ) : null}
     </header>
   );
 }

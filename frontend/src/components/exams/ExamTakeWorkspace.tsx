@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Check, ChevronLeft, ChevronRight, Send } from "lucide-react";
+import { ChevronLeft, ChevronRight, Send } from "lucide-react";
 import {
   saveExamAnswers,
   startExamAttempt,
@@ -16,6 +16,14 @@ import {
   PanelHeader,
 } from "@/components/dashboard/ui";
 import { toFaDigits } from "@/lib/calendar/jalali";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { shouldSaveDrafts } from "@/lib/exams/drafts";
+import { submitConfirmationCopy } from "@/lib/exams/submit-confirmation";
+import {
+  createExamAutosave,
+  saveIndicator,
+  type ExamAutosave,
+} from "@/lib/exams/autosave";
 import {
   DIFFICULTY_LABELS,
   ExamError,
@@ -23,11 +31,22 @@ import {
   type ExamAttemptView,
   type TakerQuestion,
 } from "@/lib/exams/types";
+import { QuestionNavButton } from "./QuestionNavButton";
 
 type AnswerMap = Record<
   string,
   { selectedKey: string | null; essayText: string | null }
 >;
+
+function countUnansweredQuestions(
+  attemptView: ExamAttemptView,
+  answerMap: AnswerMap,
+): number {
+  return attemptView.questions.filter((question) => {
+    const answer = answerMap[question.id];
+    return !answer?.selectedKey && !(answer?.essayText ?? "").trim();
+  }).length;
+}
 
 function toDrafts(answers: AnswerMap) {
   return Object.entries(answers).map(([examQuestionId, answer]) => ({
@@ -50,16 +69,68 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
   const router = useRouter();
   const [attempt, setAttempt] = useState<ExamAttemptView | null>(null);
   const [answers, setAnswers] = useState<AnswerMap>({});
-  const [dirty, setDirty] = useState(false);
+  const [answersVersion, setAnswersVersion] = useState(0);
+  const [savedVersion, setSavedVersion] = useState(0);
   const [active, setActive] = useState(0);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">(
-    "idle",
-  );
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "error">("idle");
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [exitTarget, setExitTarget] = useState<string | null>(null);
+  const [exitBusy, setExitBusy] = useState(false);
   const autoSubmitted = useRef(false);
+  // The autosave loop and the unmount flush run after the render that started
+  // them, so the latest answers and edit revision live in refs instead of a
+  // closure snapshot that may be stale (#195).
+  const answersRef = useRef<AnswerMap>({});
+  const revisionRef = useRef(0);
+  const dirtyRef = useRef(false);
+  const attemptRef = useRef<ExamAttemptView | null>(null);
+  const autosaveRef = useRef<ExamAutosave | null>(null);
+
+  // Created in an effect (not during render) so its callbacks may read refs.
+  useEffect(() => {
+    autosaveRef.current = createExamAutosave({
+      save: async () => {
+        const current = attemptRef.current;
+        if (!current) {
+          throw new ExamError("INVALID_STATE", "آزمون در دسترس نیست.");
+        }
+        return saveExamAnswers(current.id, toDrafts(answersRef.current));
+      },
+      hasPendingAnswers: () => dirtyRef.current,
+      currentRevision: () => revisionRef.current,
+      onSaving: () => setSaveState("saving"),
+      onSaved: ({ answersSavedAt, savedRevision }) => {
+        setSavedAt(answersSavedAt);
+        // Only the snapshot that actually reached the server is marked
+        // saved: an edit made meanwhile keeps the answers pending, so the
+        // indicator never claims «ذخیره شد» and the loop saves again.
+        setSavedVersion(savedRevision);
+        dirtyRef.current = revisionRef.current > savedRevision;
+        setSaveState("idle");
+        setError(null);
+      },
+      onError: (err) => {
+        setSaveState("error");
+        setError(
+          err instanceof ExamError
+            ? err.message
+            : "ذخیره پاسخ‌ها ناموفق بود. دوباره تلاش کنید.",
+        );
+      },
+    });
+  }, []);
+
+  const flush = useCallback(async () => {
+    await autosaveRef.current?.flush();
+  }, []);
+
+  useEffect(() => {
+    attemptRef.current = attempt;
+  }, [attempt]);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,11 +149,16 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
             essayText: answer.essayText,
           };
         }
+        answersRef.current = initial;
+        revisionRef.current = 0;
+        dirtyRef.current = false;
+        setAnswersVersion(0);
+        setSavedVersion(0);
         setAnswers(initial);
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof ExamError ? err.message : "شروع آزمون ناموفق بود.",
+            err instanceof ExamError ? err.message : "شروع آزمون ناموفق بود. دوباره تلاش کنید.",
           );
         }
       }
@@ -100,6 +176,9 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
 
   useEffect(() => {
     if (!attempt || attempt.status !== "in_progress") return;
+    // `beforeunload` only covers full page unloads/reloads. Browser back and
+    // in-app links are client-side navigations where it never runs; those are
+    // guarded by the anchor listener below and by the unmount flush.
     const guard = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = "";
@@ -108,70 +187,141 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
     return () => window.removeEventListener("beforeunload", guard);
   }, [attempt]);
 
-  const persist = useCallback(async () => {
+  useEffect(() => {
     if (!attempt || attempt.status !== "in_progress") return;
-    setSaveState("saving");
-    try {
-      const saved = await saveExamAnswers(attempt.id, toDrafts(answers));
-      setSavedAt(saved.answersSavedAt);
-      setDirty(false);
-      setSaveState("saved");
-      setError(null);
-    } catch (err) {
-      setSaveState("error");
-      setError(
-        err instanceof ExamError ? err.message : "ذخیره پاسخ\u200cها ناموفق بود.",
-      );
+    function handleClick(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const anchor = target.closest("a[href]");
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      if (anchor.target && anchor.target !== "_self") return;
+      if (anchor.hasAttribute("download")) return;
+      const href = anchor.getAttribute("href");
+      if (!href || href.startsWith("#")) return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      // Capture phase: an in-progress attempt never navigates straight away.
+      // The confirmation saves the pending answers first, then pushes the
+      // route the link pointed at.
+      event.preventDefault();
+      setExitTarget(`${url.pathname}${url.search}${url.hash}`);
     }
-  }, [attempt, answers]);
+    document.addEventListener("click", handleClick, true);
+    return () => document.removeEventListener("click", handleClick, true);
+  }, [attempt]);
 
   useEffect(() => {
-    if (!dirty || !attempt || attempt.status !== "in_progress") return;
-    const timeout = setTimeout(() => void persist(), 1800);
+    if (answersVersion <= savedVersion) return;
+    if (!attempt || attempt.status !== "in_progress") return;
+    // `savedVersion` is a dependency so a save that settled while newer
+    // answers were pending schedules the next one even without a new edit.
+    const timeout = setTimeout(() => void flush(), 1800);
     return () => clearTimeout(timeout);
-  }, [dirty, attempt, persist]);
+  }, [answersVersion, savedVersion, attempt, flush]);
 
-  function updateAnswer(
-    questionId: string,
-    patch: Partial<{ selectedKey: string | null; essayText: string | null }>,
-  ) {
-    setAnswers((current) => ({
-      ...current,
-      [questionId]: {
-        selectedKey: current[questionId]?.selectedKey ?? null,
-        essayText: current[questionId]?.essayText ?? null,
-        ...patch,
-      },
-    }));
-    setDirty(true);
-    setSaveState("idle");
-  }
+  const flushRef = useRef(flush);
+  useEffect(() => {
+    flushRef.current = flush;
+  }, [flush]);
 
-  const submit = useCallback(async () => {
+  useEffect(
+    () => () => {
+      // Unmounting is how client-side navigation (in-app links, browser back)
+      // leaves this page, and the debounce timer is cleared on unmount. Flush
+      // a pending save now; the request keeps running after unmount and the
+      // autosave loop still finishes a follow-up save for newer edits.
+      if (dirtyRef.current) void flushRef.current();
+    },
+    [],
+  );
+
+  // The handler reads the refs synchronously so an edit is never lost to a
+  // stale render snapshot; useCallback keeps it out of the render-time scope
+  // the React Compiler lint treats as unsafe for ref access.
+  const updateAnswer = useCallback(
+    (
+      questionId: string,
+      patch: Partial<{ selectedKey: string | null; essayText: string | null }>,
+    ) => {
+      const current = answersRef.current;
+      const next: AnswerMap = {
+        ...current,
+        [questionId]: {
+          selectedKey: current[questionId]?.selectedKey ?? null,
+          essayText: current[questionId]?.essayText ?? null,
+          ...patch,
+        },
+      };
+      answersRef.current = next;
+      revisionRef.current += 1;
+      dirtyRef.current = true;
+      setAnswers(next);
+      setAnswersVersion(revisionRef.current);
+      setSaveState("idle");
+    },
+    [],
+  );
+
+  // Actual submission, without any confirmation: manual clicks go through
+  // requestSubmit (which always confirms first), while the timer auto-submit
+  // at expiry must go straight here and never block on a dialog.
+  const submitAttempt = useCallback(async () => {
     if (!attempt || submitting) return;
-    const unanswered = attempt.questions.filter((question) => {
-      const answer = answers[question.id];
-      return !answer?.selectedKey && !(answer?.essayText ?? "").trim();
-    }).length;
-    if (
-      unanswered > 0 &&
-      !window.confirm(`${unanswered} سوال بدون پاسخ است. آزمون ارسال شود؟`)
-    ) {
-      return;
-    }
     setSubmitting(true);
     setError(null);
     try {
-      await saveExamAnswers(attempt.id, toDrafts(answers));
+      const drafts = toDrafts(answers);
+      // Submit grades blank answers itself and is idempotent, so only save
+      // when there is at least one draft (the API rejects an empty array).
+      if (shouldSaveDrafts(drafts)) {
+        await saveExamAnswers(attempt.id, drafts);
+      }
       await submitExamAttempt(attempt.id);
+      // The attempt is submitted: nothing is pending anymore, so the unmount
+      // flush must not fire a late save against a closed attempt.
+      dirtyRef.current = false;
       router.replace(`/exams/attempts/${attempt.id}/result`);
     } catch (err) {
       setError(
-        err instanceof ExamError ? err.message : "ارسال آزمون ناموفق بود.",
+        err instanceof ExamError ? err.message : "ارسال آزمون ناموفق بود. دوباره تلاش کنید.",
       );
       setSubmitting(false);
+      setConfirmSubmitOpen(false);
     }
   }, [attempt, answers, router, submitting]);
+
+  function requestSubmit() {
+    if (!attempt || submitting) return;
+    // Submitting is irreversible, so a manual click always confirms first -
+    // whether or not some questions are still unanswered (#196).
+    setConfirmSubmitOpen(true);
+  }
+
+  async function saveAndExit() {
+    if (exitTarget === null || exitBusy) return;
+    setExitBusy(true);
+    try {
+      // Drain any in-flight request and save the latest answers; a second
+      // flush covers an edit that landed while the first one was settling.
+      await flush();
+      if (dirtyRef.current) await flush();
+    } finally {
+      setExitBusy(false);
+    }
+    if (dirtyRef.current) {
+      // The last save failed: stay on the exam instead of losing answers.
+      // The error indicator above offers the retry.
+      setExitTarget(null);
+      return;
+    }
+    const target = exitTarget;
+    setExitTarget(null);
+    router.push(target);
+  }
 
   const durationMinutes = attempt?.exam.durationMinutes ?? null;
   const remaining =
@@ -191,9 +341,9 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
       !autoSubmitted.current
     ) {
       autoSubmitted.current = true;
-      void submit();
+      void submitAttempt();
     }
-  }, [remaining, attempt?.status, submitting, submit]);
+  }, [remaining, attempt?.status, submitting, submitAttempt]);
 
   if (!attempt) {
     return (
@@ -203,11 +353,11 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
             <>
               <FormError message={error} />
               <Link href="/exams" className="btn-secondary mt-3 inline-flex">
-                بازگشت به آزمون\u200cها
+                بازگشت به آزمون‌ها
               </Link>
             </>
           ) : (
-            <p className="text-sm text-muted-fg">در حال آماده\u200cسازی آزمون…</p>
+            <p className="text-sm text-muted-fg">در حال آماده‌سازی آزمون…</p>
           )}
         </DashboardPanel>
       </DashboardPage>
@@ -216,6 +366,9 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
 
   const questions = attempt.questions;
   const activeQuestion = questions[active] ?? questions[0];
+  const unansweredCount = countUnansweredQuestions(attempt, answers);
+  const submitCopy = submitConfirmationCopy(questions.length, unansweredCount);
+  const indicator = saveIndicator({ saveState, answersVersion, savedVersion });
 
   function questionCard(question: TakerQuestion, index: number) {
     const answer = answers[question.id] ?? { selectedKey: null, essayText: null };
@@ -223,7 +376,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
       <DashboardPanel key={question.id} padding="p-4">
         <p className="text-xs font-bold text-muted-fg">
           سوال {toFaDigits(String(index + 1))} · {TYPE_LABELS[question.type]} ·{" "}
-          {DIFFICULTY_LABELS[question.difficulty]} · {question.points} نمره
+          {DIFFICULTY_LABELS[question.difficulty]} · {toFaDigits(question.points)} نمره
         </p>
         <p className="mt-2 text-sm leading-7">{question.stem}</p>
         {question.type === "essay" ? (
@@ -235,11 +388,11 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
               onChange={(event) =>
                 updateAnswer(question.id, { essayText: event.target.value })
               }
-              aria-label={`پاسخ تشریحی سوال ${index + 1}`}
+              aria-label={`پاسخ تشریحی سوال ${toFaDigits(index + 1)}`}
               placeholder="پاسخ خود را بنویسید…"
             />
-            <p className="mt-1 text-xs text-muted-fg" dir="ltr">
-              {(answer.essayText ?? "").length} / 5000
+            <p className="mt-1 text-xs text-muted-fg">
+              {toFaDigits((answer.essayText ?? "").length)} / {toFaDigits(5000)}
             </p>
           </div>
         ) : (
@@ -274,15 +427,15 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold text-muted-fg">در حال شرکت در آزمون</p>
-          <h1 className="font-display text-xl font-extrabold">{attempt.exam.title}</h1>
+          <h1 className="text-xl font-extrabold">{attempt.exam.title}</h1>
         </div>
         {remaining != null ? (
           <div
             role="timer"
-            aria-label="زمان باقی\u200cمانده"
-            className={`rounded-xl border px-4 py-2 font-display text-lg font-bold tabular-nums ${
+            aria-label="زمان باقی‌مانده"
+            className={`rounded-xl border px-4 py-2 font-sans text-lg font-bold tabular-nums ${
               remaining <= 300
-                ? "border-amber-500 text-amber-600"
+                ? "border-warning text-warning"
                 : "border-border"
             }`}
             dir="ltr"
@@ -295,19 +448,19 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
       <FormError message={error} />
 
       <p className="mt-2 min-h-5 text-xs font-semibold text-muted-fg" role="status">
-        {saveState === "saving"
-          ? "در حال ذخیره پاسخ\u200cها…"
-          : saveState === "saved"
+        {indicator === "saving"
+          ? "در حال ذخیره پاسخ‌ها…"
+          : indicator === "saved"
             ? `ذخیره شد · ${savedAt ? new Date(savedAt).toLocaleTimeString("fa-IR") : ""}`
-            : saveState === "error"
+            : indicator === "error"
               ? "ذخیره ناموفق بود. دوباره تلاش کنید."
               : ""}
       </p>
-      {saveState === "error" ? (
+      {indicator === "error" ? (
         <button
           type="button"
-          onClick={() => void persist()}
-          className="btn-secondary mt-1 inline-flex min-h-10 items-center px-3 text-sm font-bold"
+          onClick={() => void flush()}
+          className="btn-secondary mt-1 inline-flex min-h-11 items-center px-3 text-sm font-bold"
         >
           تلاش دوباره ذخیره
         </button>
@@ -349,38 +502,26 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
         <aside className="xl:sticky xl:top-4 xl:h-fit">
           <DashboardPanel padding="p-3">
             <PanelHeader title="راهنمای سوالات" />
-            <div className="mt-2 grid grid-cols-5 gap-1.5 xl:grid-cols-4">
+            <div className="mt-2 grid grid-cols-5 gap-2 xl:grid-cols-4">
               {questions.map((question, index) => {
                 const answer = answers[question.id];
                 const answered = Boolean(
                   answer?.selectedKey || (answer?.essayText ?? "").trim(),
                 );
                 return (
-                  <button
+                  <QuestionNavButton
                     key={question.id}
-                    type="button"
-                    aria-label={`رفتن به سوال ${index + 1}`}
-                    onClick={() => setActive(index)}
-                    className={`flex h-10 items-center justify-center rounded-lg border text-xs font-bold ${
-                      active === index
-                        ? "border-primary bg-primary text-white"
-                        : answered
-                          ? "border-emerald-500 text-emerald-600"
-                          : "border-border text-muted-fg"
-                    }`}
-                  >
-                    {answered ? (
-                      <Check className="h-3.5 w-3.5" aria-hidden />
-                    ) : (
-                      toFaDigits(String(index + 1))
-                    )}
-                  </button>
+                    index={index}
+                    answered={answered}
+                    active={active === index}
+                    onSelect={() => setActive(index)}
+                  />
                 );
               })}
             </div>
             <button
               type="button"
-              onClick={() => void submit()}
+              onClick={requestSubmit}
               disabled={submitting || attempt.status !== "in_progress"}
               className="btn-primary mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 text-sm font-bold disabled:opacity-60"
             >
@@ -388,11 +529,33 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
               {submitting ? "در حال ارسال…" : "ارسال آزمون"}
             </button>
             <p className="mt-2 text-center text-xs text-muted-fg">
-              پاسخ\u200cها به\u200cصورت خودکار ذخیره می\u200cشوند.
+              پاسخ‌ها به‌صورت خودکار ذخیره می‌شوند.
             </p>
           </DashboardPanel>
         </aside>
       </div>
+
+      <ConfirmDialog
+        open={confirmSubmitOpen}
+        title="ارسال آزمون"
+        description={submitCopy.description}
+        confirmLabel="ارسال آزمون"
+        busy={submitting}
+        onConfirm={() => void submitAttempt()}
+        onCancel={() => setConfirmSubmitOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={exitTarget !== null}
+        title="خروج از آزمون"
+        description="پاسخ‌هایی که هنوز ذخیره نشده‌اند، پیش از خروج ذخیره می‌شوند. زمان آزمون همچنان ادامه دارد."
+        confirmLabel="ذخیره و خروج"
+        cancelLabel="ماندن"
+        tone="primary"
+        busy={exitBusy}
+        onConfirm={() => void saveAndExit()}
+        onCancel={() => setExitTarget(null)}
+      />
     </DashboardPage>
   );
 }

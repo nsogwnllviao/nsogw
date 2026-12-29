@@ -11,6 +11,8 @@ import {
   listQuestionTopics,
 } from "@/lib/api/exams";
 import { GRADES, SUBJECTS, getSubjectLabel } from "@/lib/curriculum";
+import { toFaDigits } from "@/lib/calendar/jalali";
+import { childOptionLabel, loadChildren } from "@/lib/exams/child-picker";
 import type { User } from "@/lib/auth/types";
 import { FormError, SubmitButton, TextInput, Field } from "@/components/auth/FormFields";
 import {
@@ -38,11 +40,63 @@ const DIFFICULTIES: QuestionDifficulty[] = [
   "konkoor",
 ];
 
+type ChildrenFieldProps = {
+  childOptions: User[];
+  studentId: string;
+  onStudentChange: (studentId: string) => void;
+  error: string | null;
+  onRetry: () => void;
+};
+
+/**
+ * Parent's child selector plus the load error (#253): the error is wired to the
+ * select through `Field` (`aria-invalid`/`aria-errormessage`) and the retry
+ * button re-runs the same load instead of leaving the parent with an empty
+ * selector and no message.
+ */
+export function ChildrenField({
+  childOptions,
+  studentId,
+  onStudentChange,
+  error,
+  onRetry,
+}: ChildrenFieldProps) {
+  return (
+    <div>
+      <Field label="فرزند" error={error ?? undefined}>
+        <select
+          className="field-control"
+          value={studentId}
+          onChange={(e) => onStudentChange(e.target.value)}
+          required
+        >
+          {childOptions.map((child) => (
+            <option key={child.id} value={child.id}>
+              {childOptionLabel(child)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {error ? (
+        <button
+          type="button"
+          className="btn-secondary btn-compact mt-2"
+          onClick={onRetry}
+        >
+          تلاش دوباره
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export function ExamBuilderWorkspace() {
   const { user } = useAuth();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("generate");
   const [children, setChildren] = useState<User[]>([]);
+  const [childrenError, setChildrenError] = useState<string | null>(null);
+  const [childrenReloadKey, setChildrenReloadKey] = useState(0);
   const [studentId, setStudentId] = useState("");
   const [title, setTitle] = useState("آزمون جدید");
   const [grade, setGrade] = useState<number>(user?.profile.grade ?? 9);
@@ -63,11 +117,20 @@ export function ExamBuilderWorkspace() {
 
   useEffect(() => {
     if (!user || user.role !== "parent") return;
-    void fetchMyChildren().then((next) => {
-      setChildren(next);
-      setStudentId(next[0]?.id ?? "");
+    let cancelled = false;
+    void loadChildren(fetchMyChildren, {
+      onChildren: (next) => {
+        setChildren(next);
+        setStudentId(next[0]?.id ?? "");
+        setChildrenError(null);
+      },
+      onError: setChildrenError,
+      isCancelled: () => cancelled,
     });
-  }, [user]);
+    return () => {
+      cancelled = true;
+    };
+  }, [user, childrenReloadKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,7 +165,7 @@ export function ExamBuilderWorkspace() {
           setError(
             err instanceof ExamError
               ? err.message
-              : "بارگذاری بانک سوال ناموفق بود.",
+              : "بارگذاری بانک سوال ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -164,7 +227,7 @@ export function ExamBuilderWorkspace() {
             });
       router.replace(`/exams/${exam.id}`);
     } catch (err) {
-      setError(err instanceof ExamError ? err.message : "ساخت آزمون ناموفق بود.");
+      setError(err instanceof ExamError ? err.message : "ساخت آزمون ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setSubmitting(false);
     }
@@ -193,9 +256,9 @@ export function ExamBuilderWorkspace() {
                 key={item.id}
                 type="button"
                 onClick={() => setMode(item.id)}
-                className={`min-h-10 rounded-xl border px-3 text-sm font-bold ${
+                className={`min-h-11 rounded-xl border px-3 text-sm font-bold ${
                   mode === item.id
-                    ? "border-primary bg-soft text-primary-deep"
+                    ? "border-primary bg-soft text-primary-strong"
                     : "border-border text-muted-fg"
                 }`}
               >
@@ -206,20 +269,16 @@ export function ExamBuilderWorkspace() {
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {isParent ? (
-              <Field label="فرزند">
-                <select
-                  className="field-control"
-                  value={studentId}
-                  onChange={(e) => setStudentId(e.target.value)}
-                  required
-                >
-                  {children.map((child) => (
-                    <option key={child.id} value={child.id}>
-                      {child.profile.fullName || child.email}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <ChildrenField
+                childOptions={children}
+                studentId={studentId}
+                onStudentChange={setStudentId}
+                error={childrenError}
+                onRetry={() => {
+                  setChildrenError(null);
+                  setChildrenReloadKey((key) => key + 1);
+                }}
+              />
             ) : null}
 
             <Field label="عنوان آزمون">
@@ -316,9 +375,9 @@ export function ExamBuilderWorkspace() {
                           key={type}
                           type="button"
                           onClick={() => toggleType(type)}
-                          className={`min-h-10 rounded-xl border px-3 text-sm font-bold ${
+                          className={`min-h-11 rounded-xl border px-3 text-sm font-bold ${
                             selectedType
-                              ? "border-primary bg-soft text-primary-deep"
+                              ? "border-primary bg-soft text-primary-strong"
                               : "border-border text-muted-fg"
                           }`}
                         >
@@ -340,7 +399,7 @@ export function ExamBuilderWorkspace() {
                 بانک سوال · {getSubjectLabel(subject as never)}
               </h2>
               <span className="text-xs font-bold text-muted-fg">
-                {selected.size} انتخاب‌شده
+                {toFaDigits(selected.size)} انتخاب‌شده
               </span>
             </div>
             {loadingBank ? (
@@ -356,7 +415,7 @@ export function ExamBuilderWorkspace() {
                   return (
                     <li key={item.id}>
                       <label
-                        className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${
+                        className={`flex min-h-11 cursor-pointer gap-3 rounded-xl border p-3 ${
                           checked
                             ? "border-primary bg-soft/60"
                             : "border-border bg-surface"
