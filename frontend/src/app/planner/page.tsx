@@ -4,7 +4,7 @@ import { AppShell } from "@/components/app/AppShell";
 import { PlannerWorkspace } from "@/components/planner/PlannerWorkspace";
 
 export const metadata: Metadata = {
-  title: "برنامه‌ریزی | Novis",
+  title: "برنامه‌ریزی | Nowvis",
   description: "ساخت و اعمال برنامه پیشنهادی مطالعه",
 };
 

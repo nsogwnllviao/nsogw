@@ -22,7 +22,7 @@ type AuthBody = {
   user: { id: string; role: string; email: string };
 };
 
-describe('Novis API (e2e)', () => {
+describe('Nowvis API (e2e)', () => {
   let app: NestFastifyApplication;
   let accessToken: string;
   let email: string;
@@ -42,7 +42,7 @@ describe('Novis API (e2e)', () => {
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
 
-    email = `e2e-${randomUUID()}@novis.test`;
+    email = `e2e-${randomUUID()}@nowvis.test`;
     const registered = await app.inject({
       method: 'POST',
       url: `${API}/auth/register`,
@@ -98,7 +98,7 @@ describe('Novis API (e2e)', () => {
       service: string;
     };
     expect(body.status).toBe('ok');
-    expect(body.service).toBe('novis-api');
+    expect(body.service).toBe('nowvis-api');
   });
 
   it('GET /ready confirms Postgres', async () => {
@@ -213,7 +213,7 @@ describe('Novis API (e2e)', () => {
 
   it('does not reveal whether an email has an account on password reset', async () => {
     const missing = await inject('POST', `${API}/auth/password/reset`, {
-      payload: { email: `missing-${randomUUID()}@novis.test` },
+      payload: { email: `missing-${randomUUID()}@nowvis.test` },
     });
     const existing = await inject('POST', `${API}/auth/password/reset`, {
       payload: { email },
@@ -417,7 +417,7 @@ describe('Novis API (e2e)', () => {
   }, 30_000);
 
   it('does not let another student read or change a study session', async () => {
-    const otherEmail = `e2e-other-${randomUUID()}@novis.test`;
+    const otherEmail = `e2e-other-${randomUUID()}@nowvis.test`;
     const registered = await inject('POST', `${API}/auth/register`, {
       payload: {
         email: otherEmail,
@@ -462,7 +462,7 @@ describe('Novis API (e2e)', () => {
   it('refuses register and checkout without legal consent', async () => {
     const denied = await inject('POST', `${API}/auth/register`, {
       payload: {
-        email: `e2e-legal-${randomUUID()}@novis.test`,
+        email: `e2e-legal-${randomUUID()}@nowvis.test`,
         password: 'ci-pass-1234',
         fullName: 'بدون رضایت',
         role: 'student',
@@ -476,7 +476,7 @@ describe('Novis API (e2e)', () => {
 
     const noTerms = await inject('POST', `${API}/auth/register`, {
       payload: {
-        email: `e2e-legal-${randomUUID()}@novis.test`,
+        email: `e2e-legal-${randomUUID()}@nowvis.test`,
         password: 'ci-pass-1234',
         fullName: 'بدون قوانین',
         role: 'parent',
@@ -499,7 +499,7 @@ describe('Novis API (e2e)', () => {
   });
 
   it('runs a public exam from start to analysis without leaking the key early', async () => {
-    const teacherEmail = `e2e-teacher-${randomUUID()}@novis.test`;
+    const teacherEmail = `e2e-teacher-${randomUUID()}@nowvis.test`;
     const teacherRegister = await inject('POST', `${API}/auth/register`, {
       payload: {
         email: teacherEmail,
@@ -840,7 +840,7 @@ describe('Novis API (e2e)', () => {
     expect(readAttempt.statusCode).toBe(200);
     expect(readAttempt.payload).not.toContain('correctKey');
 
-    const secondEmail = `e2e-other-${randomUUID()}@novis.test`;
+    const secondEmail = `e2e-other-${randomUUID()}@nowvis.test`;
     const secondRegister = await inject('POST', `${API}/auth/register`, {
       payload: {
         email: secondEmail,
@@ -950,7 +950,7 @@ describe('Novis API (e2e)', () => {
   }, 60_000);
 
   it('grounds a tutor answer in an ingested document and disables retrieval on demand', async () => {
-    const adminEmail = `e2e-admin-${randomUUID()}@novis.test`;
+    const adminEmail = `e2e-admin-${randomUUID()}@nowvis.test`;
     const registered = await inject('POST', `${API}/auth/register`, {
       payload: {
         email: adminEmail,
@@ -1207,7 +1207,7 @@ describe('Novis API (e2e)', () => {
       taskBody.items.filter((task) => task.title === 'مرور اصلاحشده'),
     ).toHaveLength(1);
 
-    const otherEmail = `e2e-other-plan-${randomUUID()}@novis.test`;
+    const otherEmail = `e2e-other-plan-${randomUUID()}@nowvis.test`;
     const otherRegister = await inject('POST', `${API}/auth/register`, {
       payload: {
         email: otherEmail,
@@ -1228,7 +1228,7 @@ describe('Novis API (e2e)', () => {
   }, 60_000);
 
   it('opens a demo support thread, replies, reads and hides it from others', async () => {
-    const supportEmail = `e2e-support-${randomUUID()}@novis.test`;
+    const supportEmail = `e2e-support-${randomUUID()}@nowvis.test`;
     const registered = await inject('POST', `${API}/auth/register`, {
       payload: {
         email: supportEmail,
@@ -1294,7 +1294,7 @@ describe('Novis API (e2e)', () => {
     expect(read.statusCode).toBe(200);
     expect(JSON.parse(read.payload)).toMatchObject({ unreadCount: 0 });
 
-    const otherEmail = `e2e-other-message-${randomUUID()}@novis.test`;
+    const otherEmail = `e2e-other-message-${randomUUID()}@nowvis.test`;
     const otherRegister = await inject('POST', `${API}/auth/register`, {
       payload: {
         email: otherEmail,
@@ -1380,7 +1380,7 @@ describe('Novis API (e2e)', () => {
     const studentIp = '203.0.113.71';
     const guesserIp = '203.0.113.72';
     const parentIp = '203.0.113.73';
-    const studentEmail = `e2e-invite-student-${randomUUID()}@novis.test`;
+    const studentEmail = `e2e-invite-student-${randomUUID()}@nowvis.test`;
     const studentRegistered = await inject('POST', `${API}/auth/register`, {
       ip: studentIp,
       payload: {
@@ -1411,13 +1411,13 @@ describe('Novis API (e2e)', () => {
         student: { inviteCode: string };
       }
     ).student.inviteCode;
-    expect(inviteCode).toMatch(/^NOVIS-[A-Z0-9]{8}$/);
+    expect(inviteCode).toMatch(/^NOWVIS-[A-Z0-9]{8}$/);
 
     async function registerParent(tag: string, ip: string) {
       const registered = await inject('POST', `${API}/auth/register`, {
         ip,
         payload: {
-          email: `e2e-invite-${tag}-${randomUUID()}@novis.test`,
+          email: `e2e-invite-${tag}-${randomUUID()}@nowvis.test`,
           password: 'ci-pass-1234',
           fullName: 'ولی آزمون',
           role: 'parent',
@@ -1432,7 +1432,7 @@ describe('Novis API (e2e)', () => {
     for (let i = 0; i < 5; i += 1) {
       const wrong = await inject('PATCH', `${API}/me`, {
         token: guessingToken,
-        payload: { fullName: 'ولی آزمون', childInviteCode: 'NOVIS-ZZZZZZZZ' },
+        payload: { fullName: 'ولی آزمون', childInviteCode: 'NOWVIS-ZZZZZZZZ' },
       });
       expect(wrong.statusCode).toBe(404);
       expect(JSON.parse(wrong.payload)).toMatchObject({
@@ -1613,9 +1613,9 @@ describe('Novis API (e2e)', () => {
 
     const image = Buffer.concat([
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-      Buffer.from('novis-e2e-homework'),
+      Buffer.from('nowvis-e2e-homework'),
     ]);
-    const boundary = `----novis-e2e-${randomUUID()}`;
+    const boundary = `----nowvis-e2e-${randomUUID()}`;
     const body = Buffer.concat([
       Buffer.from(
         `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="homework.png"\r\nContent-Type: image/png\r\n\r\n`,

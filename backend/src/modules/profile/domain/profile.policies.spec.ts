@@ -79,7 +79,7 @@ describe('profile.policies', () => {
 
   describe('assertParentChildInviteCode', () => {
     it('validates invite format', () => {
-      expect(assertParentChildInviteCode('novis-9a2k')).toBe('NOVIS-9A2K');
+      expect(assertParentChildInviteCode('nowvis-9a2k')).toBe('NOWVIS-9A2K');
       expect(() => assertParentChildInviteCode('')).toThrow(ProfileDomainError);
       expect(() => assertParentChildInviteCode('BAD')).toThrow(
         ProfileDomainError,

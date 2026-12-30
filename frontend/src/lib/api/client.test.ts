@@ -17,8 +17,8 @@ import { clearSession, readSession, writeSession } from "@/lib/auth/storage";
 import type { Session, User } from "@/lib/auth/types";
 import type { ApiProfile, AuthTokensResponse } from "./types";
 
-const SESSION_KEY = "novis.auth.session";
-const REFRESH_LOCK_KEY = "novis.auth.refresh.lock";
+const SESSION_KEY = "nowvis.auth.session";
+const REFRESH_LOCK_KEY = "nowvis.auth.refresh.lock";
 const OLD_ACCESS = "access-1";
 const OLD_REFRESH = "refresh-1";
 const NEW_ACCESS = "access-2";

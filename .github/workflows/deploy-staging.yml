@@ -1,4 +1,4 @@
-# Novis staging deploy — GitHub Actions -> server checkout over SSH.
+# Nowvis staging deploy — GitHub Actions -> server checkout over SSH.
 #
 # Triggered only after the CI workflow succeeds on `main` (workflow_run),
 # never on pull requests. Manual `workflow_dispatch` is allowed as a human
@@ -12,7 +12,7 @@
 # Required repository secrets (Settings > Secrets and variables > Actions):
 #   STAGING_SSH_KEY   ed25519 private key whose public half is in the
 #                     staging server's /root/.ssh/authorized_keys
-#   STAGING_HOST      staging hostname (novis.avyd.ir)
+#   STAGING_HOST      staging hostname (nowvis.avyd.ir)
 #   STAGING_USER      ssh user (root)
 #   STAGING_SSH_PORT  ssh port (9011 on this server; workflow defaults below
 #                     cover root/9011 if the vars are ever unset)
@@ -29,7 +29,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: novis-staging-deploy
+  group: nowvis-staging-deploy
   cancel-in-progress: false
 
 jobs:
@@ -108,4 +108,4 @@ jobs:
             -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
             -o GlobalKnownHostsFile=/dev/null \
             "${STAGING_USER:-root}@${STAGING_HOST}" \
-            "cd /root/srv/novis && STAGING_DIR=/root/srv/novis STAGING_HEALTH_URL=https://novis.avyd.ir DEPLOY_REF=$DEPLOY_TARGET_SHA sh ops/staging/deploy.sh"
+            "cd /root/srv/nowvis && STAGING_DIR=/root/srv/nowvis STAGING_HEALTH_URL=https://nowvis.avyd.ir DEPLOY_REF=$DEPLOY_TARGET_SHA sh ops/staging/deploy.sh"

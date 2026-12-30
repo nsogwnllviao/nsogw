@@ -1,9 +1,9 @@
-# Novis CI — GitHub Actions.
+# Nowvis CI — GitHub Actions.
 #
 # Mirrors `.gitlab-ci.yml` job-for-job (backend / frontend / integration /
 # docker / security). The GitLab file stays as the reference for the former self-hosted
 # runner; production stays OUT of CI on purpose: it needs human
-# `CONFIRM_PROD=yes` per deploy (AGENTS.md), same as the `novis-staging` skill.
+# `CONFIRM_PROD=yes` per deploy (AGENTS.md), same as the `nowvis-staging` skill.
 # All values below are fake/test-only; the pipeline needs no secret variables.
 # #34 supply-chain hardening: every action reference is pinned to a full commit SHA
 # (version in the trailing comment; Dependabot's github-actions ecosystem
@@ -40,14 +40,14 @@ jobs:
       PORT: '3001'
       API_PREFIX: api/v1
       CORS_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
-      DATABASE_URL: postgresql://novis:novis@127.0.0.1:15432/novis?schema=public
+      DATABASE_URL: postgresql://nowvis:nowvis@127.0.0.1:15432/nowvis?schema=public
       REDIS_HOST: localhost
       REDIS_PORT: '16379'
       REDIS_URL: redis://localhost:16379
       MINIO_ENDPOINT: localhost
       MINIO_API_PORT: '9000'
-      MINIO_BUCKET: novis
-      MINIO_ROOT_USER: novisminio
+      MINIO_BUCKET: nowvis
+      MINIO_ROOT_USER: nowvisminio
       MINIO_ROOT_PASSWORD: ci_minio_secret
       MINIO_USE_SSL: 'false'
       OCR_PROVIDER: fake
@@ -129,13 +129,13 @@ jobs:
       postgres:
         image: pgvector/pgvector:pg16
         env:
-          POSTGRES_USER: novis
-          POSTGRES_PASSWORD: novis
-          POSTGRES_DB: novis
+          POSTGRES_USER: nowvis
+          POSTGRES_PASSWORD: nowvis
+          POSTGRES_DB: nowvis
         ports:
           - 15432:5432
         options: >-
-          --health-cmd "pg_isready -U novis -d novis"
+          --health-cmd "pg_isready -U nowvis -d nowvis"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -153,14 +153,14 @@ jobs:
       PORT: '3001'
       API_PREFIX: api/v1
       CORS_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
-      DATABASE_URL: postgresql://novis:novis@127.0.0.1:15432/novis?schema=public
+      DATABASE_URL: postgresql://nowvis:nowvis@127.0.0.1:15432/nowvis?schema=public
       REDIS_HOST: localhost
       REDIS_PORT: '16379'
       REDIS_URL: redis://localhost:16379
       MINIO_ENDPOINT: localhost
       MINIO_API_PORT: '9000'
-      MINIO_BUCKET: novis
-      MINIO_ROOT_USER: novisminio
+      MINIO_BUCKET: nowvis
+      MINIO_ROOT_USER: nowvisminio
       MINIO_ROOT_PASSWORD: ci_minio_secret
       MINIO_USE_SSL: 'false'
       OCR_PROVIDER: fake
@@ -222,7 +222,7 @@ jobs:
         with:
           context: ./backend
           file: backend/Dockerfile
-          tags: novis-api:ci
+          tags: nowvis-api:ci
           load: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -231,7 +231,7 @@ jobs:
         with:
           context: ./frontend
           file: frontend/Dockerfile
-          tags: novis-web:ci
+          tags: nowvis-web:ci
           load: true
           build-args: |
             NEXT_PUBLIC_API_URL=${{ env.NEXT_PUBLIC_API_URL }}

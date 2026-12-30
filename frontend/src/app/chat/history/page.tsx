@@ -4,7 +4,7 @@ import { AppShell } from "@/components/app/AppShell";
 import { ChatHistoryWorkspace } from "@/components/chat/ChatHistoryWorkspace";
 
 export const metadata: Metadata = {
-  title: "تاریخچه گفتگو | Novis",
+  title: "تاریخچه گفتگو | Nowvis",
   description: "جستجو، ویرایش و بایگانی گفتگو‌های معلم هوشمند",
 };
 

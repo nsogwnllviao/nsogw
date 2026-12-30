@@ -10,14 +10,14 @@ const PARENT_ID = '22222222-2222-2222-2222-222222222222';
 const student: AuthUser = {
   id: STUDENT_ID,
   role: 'student',
-  email: 'student@novis.app',
+  email: 'student@nowvis.app',
   status: 'active',
 };
 
 const parent: AuthUser = {
   id: PARENT_ID,
   role: 'parent',
-  email: 'parent@novis.app',
+  email: 'parent@nowvis.app',
   status: 'active',
 };
 

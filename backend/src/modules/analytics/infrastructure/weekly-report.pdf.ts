@@ -44,7 +44,7 @@ export async function renderWeeklyReportPdf(
       doc.text(text, 48, doc.y, { width, align: 'right' });
     };
 
-    line('Novis — گزارش هفتگی', 18);
+    line('Nowvis — گزارش هفتگی', 18);
     doc.moveDown(0.6);
     line(dashboard.fullName, 14);
     line(dashboard.weeklyReport.weekLabel);

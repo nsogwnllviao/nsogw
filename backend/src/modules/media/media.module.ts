@@ -17,12 +17,12 @@ import { InMemoryObjectStorage } from './testing/in-memory-object-storage';
         }
 
         const accessKey =
-          config.get<string>('app.minio.accessKey') ?? 'novisminio';
+          config.get<string>('app.minio.accessKey') ?? 'nowvisminio';
         const secretKey = config.get<string>('app.minio.secretKey') ?? '';
         return new MinioObjectStorage({
           endpoint: config.get<string>('app.minio.endpoint') ?? 'localhost',
           port: config.get<number>('app.minio.port') ?? 9000,
-          bucket: config.get<string>('app.minio.bucket') ?? 'novis',
+          bucket: config.get<string>('app.minio.bucket') ?? 'nowvis',
           accessKey,
           secretKey,
           useSsl: config.get<boolean>('app.minio.useSsl') ?? false,

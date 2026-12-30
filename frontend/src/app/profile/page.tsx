@@ -4,7 +4,7 @@ import { AppShell } from "@/components/app/AppShell";
 import { ProfileWorkspace } from "@/components/profile/ProfileWorkspace";
 
 export const metadata: Metadata = {
-  title: "پروفایل | Novis",
+  title: "پروفایل | Nowvis",
   description: "تکمیل و ویرایش پروفایل کاربری",
 };
 

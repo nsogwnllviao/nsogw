@@ -59,7 +59,7 @@ export async function downloadReportCardPdf(
     );
     const disposition = response.headers["content-disposition"] as string | undefined;
     const match = disposition?.match(/filename="([^"]+)"/);
-    const fileName = match?.[1] ?? `novis-report-card-${studentId.slice(0, 8)}.pdf`;
+    const fileName = match?.[1] ?? `nowvis-report-card-${studentId.slice(0, 8)}.pdf`;
     const url = URL.createObjectURL(response.data);
     const link = document.createElement("a");
     link.href = url;

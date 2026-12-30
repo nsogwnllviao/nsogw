@@ -38,8 +38,8 @@ export const envSchema = z
 
     MINIO_ENDPOINT: z.string().default('localhost'),
     MINIO_API_PORT: z.coerce.number().int().positive().default(9000),
-    MINIO_BUCKET: z.string().default('novis'),
-    MINIO_ROOT_USER: z.string().default('novisminio'),
+    MINIO_BUCKET: z.string().default('nowvis'),
+    MINIO_ROOT_USER: z.string().default('nowvisminio'),
     MINIO_ROOT_PASSWORD: z.string().min(1),
     MINIO_USE_SSL: z
       .union([z.boolean(), z.string()])
@@ -112,7 +112,7 @@ export const envSchema = z
       .transform((value) => value === true || value === 'true')
       .optional()
       .default(false),
-    MAIL_FROM: z.string().optional().default('Novis <noreply@novis.app>'),
+    MAIL_FROM: z.string().optional().default('Nowvis <noreply@nowvis.app>'),
     MAIL_TLS_SERVERNAME: z.string().optional().default(''),
     // SMTP timeouts (#123): nodemailer defaults are 2 min to connect, 30 s for
     // the greeting and 10 min of socket inactivity, which pins the signup or

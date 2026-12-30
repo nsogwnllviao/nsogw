@@ -38,7 +38,7 @@ export function NewChatPanel({
             <Sparkles className="h-6 w-6" aria-hidden />
           </span>
           <h1 className="mt-5 text-2xl font-extrabold tracking-tight sm:text-3xl">
-            معلم هوشمند Novis
+            معلم هوشمند Nowvis
           </h1>
           <p className="mt-3 text-sm leading-7 text-muted-fg sm:text-base">
             سوال درسی‌ات را برای پایه‌های اول تا دوازدهم بپرس. پاسخ‌ها سقراطی‌اند: راهنمایی مرحله‌ای

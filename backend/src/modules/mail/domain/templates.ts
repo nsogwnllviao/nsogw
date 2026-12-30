@@ -1,4 +1,4 @@
-const PRODUCT = 'Novis';
+const PRODUCT = 'Nowvis';
 const FALLBACK_NAME = 'کاربر نوویس';
 
 export type LinkEmailInput = {

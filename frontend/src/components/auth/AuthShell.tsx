@@ -25,7 +25,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
               <Sparkles className="h-4 w-4" aria-hidden />
             </span>
             <span className="flex min-w-0 flex-col leading-none">
-              <span className="font-display text-xl font-bold tracking-tight">Novis</span>
+              <span className="font-display text-xl font-bold tracking-tight">Nowvis</span>
               <span className="mt-0.5 text-[11px] font-medium text-muted-fg">نوویس</span>
             </span>
           </Link>

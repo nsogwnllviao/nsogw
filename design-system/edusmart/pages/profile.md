@@ -33,7 +33,7 @@ Persian, instructional. First setup: “تکمیل پروفایل و ادامه�
 ## Data
 
 - Frontend mock only: `lib/auth/mock-auth.ts` + localStorage users/session
-- Student `inviteCode` generated on first complete (demo: `NOVIS-9A2K`)
+- Student `inviteCode` generated on first complete (demo: `NOWVIS-9A2K`)
 - Parent `childInviteCode` links via `findStudentByInviteCode`
 
 ## Avoid

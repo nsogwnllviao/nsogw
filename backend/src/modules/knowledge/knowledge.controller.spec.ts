@@ -45,7 +45,7 @@ class TestAuthGuard implements CanActivate {
     request[AUTH_USER_KEY] = {
       id,
       role: role as AuthUser['role'],
-      email: `${role}@novis.app`,
+      email: `${role}@nowvis.app`,
       status: 'active',
     };
     return true;

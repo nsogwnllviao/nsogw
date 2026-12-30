@@ -12,7 +12,7 @@ function studentAuth(): AuthUser {
   return {
     id: STUDENT_ID,
     role: 'student',
-    email: 'student@novis.app',
+    email: 'student@nowvis.app',
     status: 'active',
   };
 }

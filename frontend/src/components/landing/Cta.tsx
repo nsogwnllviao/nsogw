@@ -16,7 +16,7 @@ export function Cta() {
             id="cta-heading"
             className="max-w-2xl text-3xl font-extrabold leading-snug sm:text-4xl"
           >
-            همین امروز اولین مبحث را با Novis مرور کنید
+            همین امروز اولین مبحث را با Nowvis مرور کنید
           </h2>
           <p className="mt-4 max-w-xl text-base leading-8 text-white/85 sm:text-lg">
             پایه‌های اول تا دوازدهم پوشش داده شده‌اند. پلن رایگان برای شروع؛ وقتی آماده بودید، اشتراک دانش‌آموز یا دموی مدرسه را فعال کنید.
@@ -31,7 +31,7 @@ export function Cta() {
               <ArrowLeft className="h-4 w-4" aria-hidden />
             </Link>
             <a
-              href="mailto:hello@novis.app?subject=دموی%20مدرسه"
+              href="mailto:hello@nowvis.app?subject=دموی%20مدرسه"
               className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/35 bg-white/10 px-5 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white/15 sm:w-auto"
             >
               <Building2 className="h-4 w-4" aria-hidden />

@@ -18,7 +18,7 @@ import { UpdateMyProfileUseCase } from './update-my-profile.use-case';
 const STUDENT: AuthUser = {
   id: '11111111-1111-1111-1111-111111111111',
   role: 'student',
-  email: 'student@novis.app',
+  email: 'student@nowvis.app',
   status: 'active',
 };
 const PARENT: AuthUser = {

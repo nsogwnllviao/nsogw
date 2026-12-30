@@ -1,34 +1,34 @@
 # Staging server (item 9+, issues #13–#22)
 
-One checkout per environment (example: `/srv/novis-staging`, `/srv/novis` for
+One checkout per environment (example: `/srv/nowvis-staging`, `/srv/nowvis` for
 prod), each running the root `docker-compose.yml`. `nginx` is the only
 published port; host-level TLS terminates in front of it (item 9 / #13 —
 do NOT add `:443` to the compose file). The assistant usually has NO server
 access: default to preparing locally + printing the handoff. On the server,
-`novis-env` detection decides.
+`nowvis-env` detection decides.
 
-Actual staging (filled in 2026-12-16): checkout `/root/srv/novis` (root-owned,
-development checkout stays at `/home/novis/novis`), domain `novis.avyd.ir`.
+Actual staging (filled in 2026-12-16): checkout `/root/srv/nowvis` (root-owned,
+development checkout stays at `/home/nowvis/nowvis`), domain `nowvis.avyd.ir`.
 That host already runs nginx for other sites on 80/443, so host TLS terminates
 in front of compose nginx as usual, but compose nginx binds **loopback only**
 (`HTTP_PORT=127.0.0.1:8080` in `.env.staging` — the compose mapping
 `${HTTP_PORT}:80` then becomes `127.0.0.1:8080:80`) and the host nginx site
-`/etc/nginx/sites-available/novis.avyd.ir` proxies `443 -> 127.0.0.1:8080`
+`/etc/nginx/sites-available/nowvis.avyd.ir` proxies `443 -> 127.0.0.1:8080`
 with a webroot ACME location kept on port 80 for `certbot renew`. Do not
 "fix" this back to `HTTP_PORT=80`: the host nginx owns 80/443.
 
 ## First bring-up (on the server, human runs)
 
 ```bash
-git clone <repo> /srv/novis-staging && cd /srv/novis-staging
+git clone <repo> /srv/nowvis-staging && cd /srv/nowvis-staging
 git checkout main && git pull
 cp .env.staging.example .env.staging
 # fill .env.staging: JWT secrets (≥32 random chars, different, e.g.
 # `openssl rand -hex 32`; placeholders boot-fail, #17), ZARINPAL_MERCHANT_ID
 # (sandbox merchant), SMTP host/user/pass, SENTRY_DSN. Never commit this file.
 # env marker for ops/staging/env-detect.sh (alternative to .server-marker):
-#   NOVIS_WHERE=server  (already present in .env.staging.example; in
-#   .env.staging it implies staging, and NOVIS_ENV=staging names it explicitly)
+#   NOWVIS_WHERE=server  (already present in .env.staging.example; in
+#   .env.staging it implies staging, and NOWVIS_ENV=staging names it explicitly)
 echo staging > .server-marker
 docker compose --env-file .env.staging up --build -d   # also runs the one-shot `migrate` service (below) before `api` starts
 docker compose exec -T api npm run prisma:seed:questions
@@ -58,7 +58,7 @@ and JWT secrets that are ≥32 random chars and not known placeholders
 
 Backup → up → nginx config test + reload → migrate → seed → public-URL health.
 This order is scripted, never improvised per deploy: `sh ops/staging/deploy.sh`
-(full order also lives in the `novis-staging` skill; `@novis-deploy` executes
+(full order also lives in the `nowvis-staging` skill; `@nowvis-deploy` executes
 it after reviewer + ops gates). Since #26 the entrypoint no longer migrates,
 so the `up` step runs the one-shot `migrate` service before `api` (still
 after the step-1 backup), and the script's migrate step re-runs
@@ -88,7 +88,7 @@ both composes — never a single-file bind: that pins the host inode at
 container creation, and `git checkout` replaces files by rename, so the
 running gateway would keep seeing the old inode's content forever, reload or
 not — round 3). Even with the directory mount, a checkout only updates the
-file on disk while a still-Running `novis-nginx-1` keeps serving its
+file on disk while a still-Running `nowvis-nginx-1` keeps serving its
 in-memory config — compose does not recreate it when only the file changed
 (round 2). Step 3 of
 `deploy.sh` therefore runs `nginx -t` inside the container and reloads only
@@ -108,7 +108,7 @@ headers can go live on that deploy; the dispatch rerun then proves the
 reload path.)
 
 The script refuses to run when `ops/staging/env-detect.sh` does not report
-`NOVIS_WHERE=server` + `NOVIS_ENV=staging` (so a local or unknown checkout can
+`NOWVIS_WHERE=server` + `NOWVIS_ENV=staging` (so a local or unknown checkout can
 never compose up), on a dirty tree, on a checkout without `.env.staging`, on a ref
 that is not on `main`, or without a public health URL. `env-detect.sh` has its
 regression tests in `ops/staging/env-detect.test.sh` (`sh` it after changing the
@@ -120,17 +120,17 @@ the image built from the new commit, #243), then `nginx -t` + reload. Raw
 pieces, for debugging only:
 
 ```bash
-sh ops/postgres/backup.sh   # also: cron `0 2 * * * cd /srv/novis-staging && sh ops/postgres/backup.sh`
+sh ops/postgres/backup.sh   # also: cron `0 2 * * * cd /srv/nowvis-staging && sh ops/postgres/backup.sh`
 ```
 
 ## Known server facts (first visit 2026-12-16)
 
-- Staging checkout: `/root/srv/novis` (root-owned); dev checkout on the same
-  host: `/home/novis/novis`. Compose project name is `novis` (from the
-  compose `name:`), so containers/network are `novis-*` / `novis_default`.
-- Staging domain `novis.avyd.ir` (DNS A -> this host). Host nginx 1.26 owns
-  80/443 for other sites (`asn.avyd.ir`, `ass.avyd.ir`); the Novis host site
-  terminates TLS for `novis.avyd.ir` (Let's Encrypt via certbot webroot,
+- Staging checkout: `/root/srv/nowvis` (root-owned); dev checkout on the same
+  host: `/home/nowvis/nowvis`. Compose project name is `nowvis` (from the
+  compose `name:`), so containers/network are `nowvis-*` / `nowvis_default`.
+- Staging domain `nowvis.avyd.ir` (DNS A -> this host). Host nginx 1.26 owns
+  80/443 for other sites (`asn.avyd.ir`, `ass.avyd.ir`); the Nowvis host site
+  terminates TLS for `nowvis.avyd.ir` (Let's Encrypt via certbot webroot,
   `certbot.timer` active) and proxies to compose nginx on `127.0.0.1:8080`.
 - X-Forwarded-For contract (#14): the host site MUST append the real client
   address to `X-Forwarded-For` (`proxy_set_header X-Forwarded-For
@@ -147,18 +147,18 @@ sh ops/postgres/backup.sh   # also: cron `0 2 * * * cd /srv/novis-staging && sh 
 - SSH port is 9011 (not 22); GitHub Actions deploy uses secrets
   `STAGING_SSH_KEY` (ed25519, public half in root `authorized_keys`),
   `STAGING_HOST`, `STAGING_USER`, `STAGING_SSH_PORT`.
-- Backups: `novis-backup.timer` installed from `ops/systemd/` with the
-  checkout path substituted (`/srv/novis-staging` -> `/root/srv/novis` via
-  sed on the server copy). Issue #30 also adds `novis-backup-verify.timer`
+- Backups: `nowvis-backup.timer` installed from `ops/systemd/` with the
+  checkout path substituted (`/srv/nowvis-staging` -> `/root/srv/nowvis` via
+  sed on the server copy). Issue #30 also adds `nowvis-backup-verify.timer`
   (weekly Sunday 03:00 restore verification) and the
-  `novis-backup-alert@.service` `OnFailure` template — install all units
+  `nowvis-backup-alert@.service` `OnFailure` template — install all units
   together and `daemon-reload` (see `ops/postgres/README.md`).
   `.env.staging` must NOT set `BACKUP_DIR`, or the
-  systemd `Environment=BACKUP_DIR=/var/backups/novis` loses to the env file;
+  systemd `Environment=BACKUP_DIR=/var/backups/nowvis` loses to the env file;
   deploys use the `./backups` default. Server timezone is Asia/Kolkata, so
   the 02:00 timer fires at 02:00 IST.
 - Mail: `mail.avyd.ir:587` STARTTLS (`MAIL_SECURE=false`) authenticated OK
-  with the `novis@avyd.ir` mailbox; AI via `https://api.gapgpt.ir/v1`
+  with the `nowvis@avyd.ir` mailbox; AI via `https://api.gapgpt.ir/v1`
   (`/models`, chat and `text-embedding-3-small` embeddings verified).
 - Still TODO on the human side: replace the placeholder
   `ZARINPAL_MERCHANT_ID` in `.env.staging` with a real Zarinpal *sandbox*

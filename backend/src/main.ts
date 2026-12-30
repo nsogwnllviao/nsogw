@@ -56,8 +56,8 @@ async function bootstrap() {
   // Swagger stays a dev/test aid only; never exposed in production (issue #3).
   if (isSwaggerEnabled(nodeEnv)) {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('Novis API')
-      .setDescription('Edu Smart / Novis modular monolith API (Scope 1)')
+      .setTitle('Nowvis API')
+      .setDescription('Edu Smart / Nowvis modular monolith API (Scope 1)')
       .setVersion('0.1.0')
       .addBearerAuth()
       .build();
@@ -68,7 +68,7 @@ async function bootstrap() {
 
   await app.listen(port, '0.0.0.0');
   logger.log(
-    `Novis API listening on http://localhost:${port}/${apiPrefix} (${nodeEnv})`,
+    `Nowvis API listening on http://localhost:${port}/${apiPrefix} (${nodeEnv})`,
   );
   if (isSwaggerEnabled(nodeEnv)) {
     logger.log(`Swagger docs at http://localhost:${port}/docs`);

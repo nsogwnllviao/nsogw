@@ -13,7 +13,7 @@ const TEACHER_ID = '33333333-3333-3333-3333-333333333333';
 const teacher: AuthUser = {
   id: TEACHER_ID,
   role: 'teacher',
-  email: 'teacher@novis.app',
+  email: 'teacher@nowvis.app',
   status: 'active',
 };
 

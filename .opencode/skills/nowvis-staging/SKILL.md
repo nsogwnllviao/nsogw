@@ -1,21 +1,21 @@
 ---
-name: novis-staging
-description: Bring up and update the Novis staging stack on the server (docker compose + nginx + domain) with backup-first deploys and public-URL health gates.
+name: nowvis-staging
+description: Bring up and update the Nowvis staging stack on the server (docker compose + nginx + domain) with backup-first deploys and public-URL health gates.
 ---
 
-# novis-staging — staging bring-up and deploy
+# nowvis-staging — staging bring-up and deploy
 
-Server layout: one checkout per environment (e.g. `/srv/novis-staging` and `/srv/novis`), each running the root `docker-compose.yml` where `nginx` is the only published port and host-level TLS terminates in front of it (item 9, #13). If the real server differs, update `ops/staging/README.md` first — never improvise per-deploy.
+Server layout: one checkout per environment (e.g. `/srv/nowvis-staging` and `/srv/nowvis`), each running the root `docker-compose.yml` where `nginx` is the only published port and host-level TLS terminates in front of it (item 9, #13). If the real server differs, update `ops/staging/README.md` first — never improvise per-deploy.
 
 Staging boots with `NODE_ENV=production`, so all production hard-fails apply to it too: no `fake` gateway, real `ZARINPAL_MERCHANT_ID`, https public URLs, JWT secrets ≥16 chars and different.
 
 ## Preconditions (stop if any fail)
 
-1. `novis-env` says `NOVIS_WHERE=server`. On local, only prepare + print the handoff.
-2. Confirm `NOVIS_ENV=staging`. Anything targeting production needs human `CONFIRM_PROD=yes`.
+1. `nowvis-env` says `NOWVIS_WHERE=server`. On local, only prepare + print the handoff.
+2. Confirm `NOWVIS_ENV=staging`. Anything targeting production needs human `CONFIRM_PROD=yes`.
 3. `git status` clean, on `main`, freshly pulled. Staging deploys `main` only.
 4. CI green for the deployed commit (jobs `backend`, `frontend`, `integration`, `docker`).
-5. `.env.staging` exists (never committed — only `.env.staging.example` lives in git) and carries the env marker `NOVIS_WHERE=server`. Check key presence with redacted values only.
+5. `.env.staging` exists (never committed — only `.env.staging.example` lives in git) and carries the env marker `NOWVIS_WHERE=server`. Check key presence with redacted values only.
 
 ## Deploy (staging)
 

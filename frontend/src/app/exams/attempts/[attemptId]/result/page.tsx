@@ -4,7 +4,7 @@ import { AppShell } from "@/components/app/AppShell";
 import { ExamResultWorkspace } from "@/components/exams/ExamResultWorkspace";
 
 export const metadata: Metadata = {
-  title: "نتیجه آزمون | Novis",
+  title: "نتیجه آزمون | Nowvis",
   description: "مشاهده نمره و مرور پاسخ‌های آزمون",
 };
 

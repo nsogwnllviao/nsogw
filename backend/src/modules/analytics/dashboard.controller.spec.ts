@@ -76,7 +76,7 @@ class TestAuthGuard implements CanActivate {
     request[AUTH_USER_KEY] = {
       id,
       role: role as AuthUser['role'],
-      email: `${role}@novis.app`,
+      email: `${role}@nowvis.app`,
       status: 'active',
     };
     return true;
@@ -104,7 +104,7 @@ describe('Analytics HTTP', () => {
           grade: 9,
           track: null,
           subjects: ['math'],
-          inviteCode: 'NOVIS-9A2K',
+          inviteCode: 'NOWVIS-9A2K',
           schoolName: null,
           birthYear: null,
           profileCompletedAt: new Date(),
@@ -116,10 +116,10 @@ describe('Analytics HTTP', () => {
       {
         id: PARENT_ID,
         role: 'parent',
-        email: 'parent@novis.app',
+        email: 'parent@nowvis.app',
         status: 'active',
       },
-      { fullName: 'سارا محمدی', childInviteCode: 'NOVIS-9A2K' },
+      { fullName: 'سارا محمدی', childInviteCode: 'NOWVIS-9A2K' },
     );
     // #23: the link is pending until the student approves it.
     const [link] = await profiles.listChildren(PARENT_ID);

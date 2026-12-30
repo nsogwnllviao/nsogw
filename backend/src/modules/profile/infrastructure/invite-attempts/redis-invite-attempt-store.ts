@@ -63,10 +63,10 @@ export class RedisInviteAttemptStore
   }
 
   private counterKey(parentId: string): string {
-    return `novis:profile:invite-attempts:${parentId}`;
+    return `nowvis:profile:invite-attempts:${parentId}`;
   }
 
   private lockKey(parentId: string): string {
-    return `novis:profile:invite-lock:${parentId}`;
+    return `nowvis:profile:invite-lock:${parentId}`;
   }
 }

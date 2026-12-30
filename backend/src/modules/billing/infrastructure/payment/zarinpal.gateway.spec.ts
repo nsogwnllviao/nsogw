@@ -35,7 +35,7 @@ describe('ZarinpalGateway', () => {
     const created = await gateway.createPayment({
       amountRial: 7_000_000,
       description: 'test',
-      callbackUrl: 'https://api.novis.app/api/v1/billing/callback/zarinpal',
+      callbackUrl: 'https://api.nowvis.app/api/v1/billing/callback/zarinpal',
       paymentId: '11111111-1111-1111-1111-111111111111',
     });
 

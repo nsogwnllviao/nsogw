@@ -1,13 +1,13 @@
 #!/bin/sh
-# Daily Postgres backup for Novis (item 10 / issue #14).
+# Daily Postgres backup for Nowvis (item 10 / issue #14).
 # Run from the repo root against docker-compose.yml:
 #   sh ops/postgres/backup.sh
-# systemd timer: 02:00 daily (ops/systemd/novis-backup.timer)
+# systemd timer: 02:00 daily (ops/systemd/nowvis-backup.timer)
 # Before migrate: sh ops/postgres/backup.sh
 # Env:
-#   BACKUP_DIR        local backup directory (default: ./backups, systemd overrides to /var/backups/novis)
+#   BACKUP_DIR        local backup directory (default: ./backups, systemd overrides to /var/backups/nowvis)
 #   RETENTION_DAYS    local retention (default: 7)
-#   MINIO_BACKUP_BUCKET  Object-storage bucket for off-server backup (default: novis-backups)
+#   MINIO_BACKUP_BUCKET  Object-storage bucket for off-server backup (default: nowvis-backups)
 #   MINIO_ENDPOINT       Object-storage endpoint (default: storage:9000)
 #   MINIO_ROOT_USER      Object-storage access key
 #   MINIO_ROOT_PASSWORD  Object-storage secret key
@@ -23,14 +23,14 @@ umask 077
 
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
 RETENTION_DAYS="${RETENTION_DAYS:-7}"
-POSTGRES_USER_VAL="${POSTGRES_USER:-novis}"
-POSTGRES_DB_VAL="${POSTGRES_DB:-novis}"
+POSTGRES_USER_VAL="${POSTGRES_USER:-nowvis}"
+POSTGRES_DB_VAL="${POSTGRES_DB:-nowvis}"
 
 # Off-server object-storage backup config
-MINIO_BACKUP_BUCKET="${MINIO_BACKUP_BUCKET:-novis-backups}"
+MINIO_BACKUP_BUCKET="${MINIO_BACKUP_BUCKET:-nowvis-backups}"
 MINIO_ENDPOINT="${MINIO_ENDPOINT:-storage:9000}"
-MINIO_ROOT_USER="${MINIO_ROOT_USER:-novisminio}"
-MINIO_ROOT_PASSWORD="${MINIO_ROOT_PASSWORD:-novis_minio_secret}"
+MINIO_ROOT_USER="${MINIO_ROOT_USER:-nowvisminio}"
+MINIO_ROOT_PASSWORD="${MINIO_ROOT_PASSWORD:-nowvis_minio_secret}"
 MINIO_USE_SSL="${MINIO_USE_SSL:-false}"
 
 # Alerting (optional)
@@ -39,7 +39,7 @@ ALERT_WEBHOOK="${ALERT_WEBHOOK:-}"
 
 mkdir -p -m 700 "$BACKUP_DIR"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-OUT="$BACKUP_DIR/novis-$STAMP.dump"
+OUT="$BACKUP_DIR/nowvis-$STAMP.dump"
 
 log() {
   echo "[$(date -Is)] $*" >&2
@@ -49,12 +49,12 @@ fail() {
   log "FAIL: $*"
   # Send alert if configured
   if [ -n "$ALERT_EMAIL" ] && command -v sendmail >/dev/null 2>&1; then
-    printf "Subject: Novis Backup Failed\nTo: %s\n\nBackup failed at %s on %s\nError: %s\n" \
+    printf "Subject: Nowvis Backup Failed\nTo: %s\n\nBackup failed at %s on %s\nError: %s\n" \
       "$ALERT_EMAIL" "$(date -Is)" "$(hostname)" "$*" | sendmail -t 2>/dev/null || true
   fi
   if [ -n "$ALERT_WEBHOOK" ] && command -v curl >/dev/null 2>&1; then
     curl -sS -X POST -H 'Content-Type: application/json' \
-      -d "{\"text\":\"Novis backup failed: $*\"}" "$ALERT_WEBHOOK" >/dev/null 2>&1 || true
+      -d "{\"text\":\"Nowvis backup failed: $*\"}" "$ALERT_WEBHOOK" >/dev/null 2>&1 || true
   fi
   exit 1
 }
@@ -88,7 +88,7 @@ fi
 
 # Use pg_restore --list to verify the dump is readable (fast, no DB connection needed).
 # Copy to container first since pg_restore runs inside the container.
-CONTAINER_TMP="/tmp/novis-backup-validate-$STAMP.dump"
+CONTAINER_TMP="/tmp/nowvis-backup-validate-$STAMP.dump"
 docker compose cp "$OUT" "postgres:$CONTAINER_TMP" >/dev/null \
   || fail "Failed to copy backup to container for validation"
 docker compose exec -T postgres pg_restore --list "$CONTAINER_TMP" >/dev/null 2>&1 \
@@ -98,7 +98,7 @@ docker compose exec -T postgres rm -f "$CONTAINER_TMP" >/dev/null 2>&1
 log "Backup validated: $(ls -lh "$OUT" | awk '{print $5}')"
 
 # --- 3. Local retention ---
-find "$BACKUP_DIR" -maxdepth 1 -name 'novis-*.dump' -mtime +"$RETENTION_DAYS" -delete
+find "$BACKUP_DIR" -maxdepth 1 -name 'nowvis-*.dump' -mtime +"$RETENTION_DAYS" -delete
 log "Local retention applied (keep $RETENTION_DAYS days)"
 
 # --- 4. Off-server backup to object storage (S3-compatible) ---
@@ -116,7 +116,7 @@ export AWS_DEFAULT_REGION=us-east-1
 # and may contain spaces or glob characters, which must stay inside a single
 # quoted `-v` argument (issue #254).
 aws_cli() {
-  docker run --rm --network novis_default \
+  docker run --rm --network nowvis_default \
     -v "$BACKUP_DIR_ABS:/backup" \
     -e HTTP_PROXY= -e HTTPS_PROXY= \
     -e NO_PROXY=storage,minio,localhost,127.0.0.1 \
@@ -142,10 +142,10 @@ fi
 aws_cli --endpoint-url "$ENDPOINT_URL" s3api put-bucket-acl --bucket "$MINIO_BACKUP_BUCKET" --acl private >/dev/null 2>&1 || true
 
 # Upload with retention (storage governs its own lifecycle; we keep local retention only)
-aws_cli --endpoint-url "$ENDPOINT_URL" s3 cp "/backup/novis-$STAMP.dump" "s3://$MINIO_BACKUP_BUCKET/" >/dev/null 2>&1 \
+aws_cli --endpoint-url "$ENDPOINT_URL" s3 cp "/backup/nowvis-$STAMP.dump" "s3://$MINIO_BACKUP_BUCKET/" >/dev/null 2>&1 \
   || fail "upload to object storage failed"
 
-log "Uploaded to object storage: $MINIO_BACKUP_BUCKET/novis-$STAMP.dump"
+log "Uploaded to object storage: $MINIO_BACKUP_BUCKET/nowvis-$STAMP.dump"
 
 # --- 5. Output result ---
 ls -l "$OUT"

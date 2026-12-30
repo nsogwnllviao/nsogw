@@ -4,7 +4,7 @@ import { AppShell } from "@/components/app/AppShell";
 import { ReportsWorkspace } from "@/components/reports/ReportsWorkspace";
 
 export const metadata: Metadata = {
-  title: "کارنامه | Novis",
+  title: "کارنامه | Nowvis",
   description: "گزارش غیررسمی پیشرفت و تخمین رتبه",
 };
 

@@ -511,7 +511,7 @@ const FLAVORS: Flavor[] = [
     riddleCorrect: 'the word hello',
     riddleOthers: ['a silent chair', 'a closed window', 'a hungry eraser'],
     factStem:
-      'Novis English class in grade {gradeLabel} starts with which word?',
+      'Nowvis English class in grade {gradeLabel} starts with which word?',
     factCorrect: 'hello',
     factOthers: ['goodbye forever', 'silence', 'run'],
     sloganStem: 'شعار انگلیسی پایهٔ {gradeLabel} کدام است؟',

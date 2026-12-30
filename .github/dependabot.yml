@@ -1,4 +1,4 @@
-# Dependabot configuration for Novis (#34).
+# Dependabot configuration for Nowvis (#34).
 #
 # Weekly update PRs for npm (both packages), GitHub Actions (the SHA pins in
 # .github/workflows/ carry their version in a trailing comment, which

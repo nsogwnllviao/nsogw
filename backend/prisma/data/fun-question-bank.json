@@ -4608,7 +4608,7 @@
       "difficulty": "konkoor",
       "subject": "english",
       "topic": "کلمات سوار بر چمدان",
-      "stem": "Novis English class in grade {gradeLabel} starts with which word?",
+      "stem": "Nowvis English class in grade {gradeLabel} starts with which word?",
       "choices": [
         {
           "key": "a",

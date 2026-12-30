@@ -22,7 +22,7 @@ describe('RedisInviteAttemptStore', () => {
 
     await expect(store.isLocked('parent-1')).resolves.toBe(false);
     expect(redis.exists).toHaveBeenCalledWith(
-      'novis:profile:invite-lock:parent-1',
+      'nowvis:profile:invite-lock:parent-1',
     );
   });
 
@@ -35,8 +35,8 @@ describe('RedisInviteAttemptStore', () => {
     expect(redis.eval).toHaveBeenCalledTimes(1);
     const args = redis.eval.mock.calls[0] as unknown[];
     expect(args[1]).toBe(2);
-    expect(args[2]).toBe('novis:profile:invite-attempts:parent-1');
-    expect(args[3]).toBe('novis:profile:invite-lock:parent-1');
+    expect(args[2]).toBe('nowvis:profile:invite-attempts:parent-1');
+    expect(args[3]).toBe('nowvis:profile:invite-lock:parent-1');
     expect(args[4]).toBe(String(INVITE_ATTEMPT_LIMIT));
     expect(args[5]).toBe(String(INVITE_ATTEMPT_WINDOW_MS / 1000));
   });
@@ -71,8 +71,8 @@ describe('RedisInviteAttemptStore', () => {
     await store.reset('parent-1');
 
     expect(redis.del).toHaveBeenCalledWith(
-      'novis:profile:invite-attempts:parent-1',
-      'novis:profile:invite-lock:parent-1',
+      'nowvis:profile:invite-attempts:parent-1',
+      'nowvis:profile:invite-lock:parent-1',
     );
   });
 });

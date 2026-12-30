@@ -5,8 +5,8 @@ import { AppShell } from "@/components/app/AppShell";
 import { BillingResult } from "@/components/billing/BillingResult";
 
 export const metadata: Metadata = {
-  title: "نتیجه پرداخت | Novis",
-  description: "وضعیت فعال‌سازی اشتراک Novis",
+  title: "نتیجه پرداخت | Nowvis",
+  description: "وضعیت فعال‌سازی اشتراک Nowvis",
 };
 
 function ResultLoading() {

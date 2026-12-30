@@ -114,8 +114,8 @@ export class ProfileFacade {
   }
 
   async displayName(userId: string): Promise<string> {
-    if (!this.getUserContact) return 'کاربر Novis';
+    if (!this.getUserContact) return 'کاربر Nowvis';
     const contact = await this.getUserContact.execute(userId);
-    return contact?.fullName?.trim() || 'کاربر Novis';
+    return contact?.fullName?.trim() || 'کاربر Nowvis';
   }
 }

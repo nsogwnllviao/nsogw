@@ -33,14 +33,14 @@ const TEACHER_ID = '33333333-3333-3333-3333-333333333333';
 const student: AuthUser = {
   id: STUDENT_ID,
   role: 'student',
-  email: 'student@novis.app',
+  email: 'student@nowvis.app',
   status: 'active',
 };
 const otherStudent: AuthUser = { ...student, id: OTHER_STUDENT };
 const teacher: AuthUser = {
   id: TEACHER_ID,
   role: 'teacher',
-  email: 'teacher@novis.app',
+  email: 'teacher@nowvis.app',
   status: 'active',
 };
 
@@ -53,7 +53,7 @@ function makeProfiles(): ProfileFacade {
         grade: 9,
         track: null,
         subjects: ['math'],
-        inviteCode: 'NOVIS-9A2K',
+        inviteCode: 'NOWVIS-9A2K',
       }),
     ),
     requireLinkedChild: jest.fn(() => Promise.resolve({ id: STUDENT_ID })),
@@ -68,7 +68,7 @@ function makeProfiles(): ProfileFacade {
               grade: 9,
               track: null,
               subjects: ['math'],
-              inviteCode: 'NOVIS-9A2K',
+              inviteCode: 'NOWVIS-9A2K',
             },
           ]),
         ),

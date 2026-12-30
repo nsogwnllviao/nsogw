@@ -3,7 +3,7 @@
 Evidence-backed snapshot of the student panel at audit time. Use this to avoid rebuilding what exists and to confirm the gap before starting a phase.
 
 - Audit date: **2026-12-08**
-- Checkout: local (`NOVIS_WHERE=local`), no server access assumed
+- Checkout: local (`NOWVIS_WHERE=local`), no server access assumed
 - Method: read routes, modules, Prisma schema, controllers, frontend workspaces
 
 ## What already exists and should be reused

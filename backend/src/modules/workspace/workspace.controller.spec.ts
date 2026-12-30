@@ -59,7 +59,7 @@ class TestAuthGuard implements CanActivate {
     request[AUTH_USER_KEY] = {
       id,
       role: role as AuthUser['role'],
-      email: `${role}@novis.app`,
+      email: `${role}@nowvis.app`,
       status: 'active',
     };
     return true;
@@ -84,7 +84,7 @@ describe('WorkspaceController (http)', () => {
           grade: 9,
           track: null,
           subjects: ['math'],
-          inviteCode: 'NOVIS-9A2K',
+          inviteCode: 'NOWVIS-9A2K',
           schoolName: null,
           birthYear: null,
           profileCompletedAt: new Date(),

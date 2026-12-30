@@ -42,7 +42,7 @@ function studentAuth(): AuthUser {
   return {
     id: STUDENT_ID,
     role: 'student',
-    email: 'student@novis.app',
+    email: 'student@nowvis.app',
     status: 'active',
   };
 }
@@ -51,7 +51,7 @@ function parentAuth(): AuthUser {
   return {
     id: PARENT_ID,
     role: 'parent',
-    email: 'parent@novis.app',
+    email: 'parent@nowvis.app',
     status: 'active',
   };
 }
@@ -127,7 +127,7 @@ describe('Analytics use cases', () => {
           grade: 9,
           track: null,
           subjects: ['math'],
-          inviteCode: 'NOVIS-9A2K',
+          inviteCode: 'NOWVIS-9A2K',
           schoolName: null,
           birthYear: null,
           profileCompletedAt: new Date(),
@@ -137,7 +137,7 @@ describe('Analytics use cases', () => {
     profiles.seed(makeParentUser({ status: 'active' }));
     await new UpdateMyProfileUseCase(profiles).execute(parentAuth(), {
       fullName: 'سارا محمدی',
-      childInviteCode: 'NOVIS-9A2K',
+      childInviteCode: 'NOWVIS-9A2K',
     });
     // #23: the link is pending until the student approves it.
     const [link] = await profiles.listChildren(PARENT_ID);
@@ -208,7 +208,7 @@ describe('Analytics use cases', () => {
         {
           id: '55555555-5555-5555-5555-555555555555',
           role: 'parent',
-          email: 'other@novis.app',
+          email: 'other@nowvis.app',
           status: 'active',
         },
         STUDENT_ID,

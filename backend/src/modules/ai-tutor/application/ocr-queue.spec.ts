@@ -35,7 +35,7 @@ function studentAuth(id = STUDENT_ID): AuthUser {
   return {
     id,
     role: 'student',
-    email: 'student@novis.app',
+    email: 'student@nowvis.app',
     status: 'active',
   };
 }
@@ -61,7 +61,7 @@ describe('async OCR queue (#7)', () => {
           grade: 9,
           track: null,
           subjects: ['math'],
-          inviteCode: 'NOVIS-9A2K',
+          inviteCode: 'NOWVIS-9A2K',
           schoolName: null,
           birthYear: null,
           profileCompletedAt: new Date(),

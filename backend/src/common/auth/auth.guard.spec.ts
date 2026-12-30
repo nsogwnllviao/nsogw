@@ -35,7 +35,7 @@ describe('AuthGuard', () => {
           jest.fn().mockResolvedValue({
             id: userId,
             role: 'student',
-            email: 'student@novis.app',
+            email: 'student@nowvis.app',
             status: 'active',
           }),
       },
@@ -88,7 +88,7 @@ describe('AuthGuard', () => {
     const findUnique = jest.fn().mockResolvedValue({
       id: userId,
       role: 'student',
-      email: 'student@novis.app',
+      email: 'student@nowvis.app',
       status: 'active',
     });
     const guard = createGuard({ nodeEnv: 'development', findUnique });
@@ -113,13 +113,13 @@ describe('AuthGuard', () => {
     const findUnique = jest.fn().mockResolvedValue({
       id: userId,
       role: 'student',
-      email: 'student@novis.app',
+      email: 'student@nowvis.app',
       status: 'active',
     });
     const verifyAsync = jest.fn().mockResolvedValue({
       sub: userId,
       role: 'student',
-      email: 'student@novis.app',
+      email: 'student@nowvis.app',
       typ: 'access',
     });
     const guard = createGuard({

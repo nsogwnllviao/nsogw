@@ -15,7 +15,7 @@ import {
 
 /**
  * Approval gate (#6): support is the existing `platform_admin` role (there is
- * no separate support role in Novis — see AGENTS.md role list); only that
+ * no separate support role in Nowvis — see AGENTS.md role list); only that
  * role may review refund requests.
  */
 export function assertRefundReviewer(authUser: AuthUser): void {

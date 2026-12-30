@@ -47,7 +47,7 @@ class TestAuthGuard implements CanActivate {
     request[AUTH_USER_KEY] = {
       id,
       role: role as AuthUser['role'],
-      email: `${role}@novis.app`,
+      email: `${role}@nowvis.app`,
       status: 'active',
     };
     return true;
@@ -66,14 +66,14 @@ describe('ProfileController (http)', () => {
     repo.seed(
       makeStudentUser({
         id: '33333333-3333-3333-3333-333333333333',
-        email: 'ready@novis.app',
+        email: 'ready@nowvis.app',
         fullName: 'آوا محمدی',
         status: 'active',
         student: {
           grade: 9,
           track: null,
           subjects: ['math'],
-          inviteCode: 'NOVIS-9A2K',
+          inviteCode: 'NOWVIS-9A2K',
           schoolName: null,
           birthYear: null,
           profileCompletedAt: new Date(),
@@ -84,14 +84,14 @@ describe('ProfileController (http)', () => {
     repo.seed(
       makeStudentUser({
         id: '66666666-6666-6666-6666-666666666666',
-        email: 'eight@novis.app',
+        email: 'eight@nowvis.app',
         fullName: 'دانش‌آموز هشت‌نویسه‌ای',
         status: 'active',
         student: {
           grade: 9,
           track: null,
           subjects: ['math'],
-          inviteCode: 'NOVIS-9A2K4B8C',
+          inviteCode: 'NOWVIS-9A2K4B8C',
           schoolName: null,
           birthYear: null,
           profileCompletedAt: new Date(),
@@ -188,7 +188,7 @@ describe('ProfileController (http)', () => {
       student: { completed: boolean; inviteCode: string };
     };
     expect(body.student.completed).toBe(true);
-    expect(body.student.inviteCode).toMatch(/^NOVIS-/);
+    expect(body.student.inviteCode).toMatch(/^NOWVIS-/);
   });
 
   it('PATCH /me links parent via invite code then lists children', async () => {
@@ -200,7 +200,7 @@ describe('ProfileController (http)', () => {
       },
       payload: {
         fullName: 'سارا محمدی',
-        childInviteCode: 'NOVIS-9A2K',
+        childInviteCode: 'NOWVIS-9A2K',
       },
     });
     expect(patch.statusCode).toBe(200);
@@ -240,7 +240,7 @@ describe('ProfileController (http)', () => {
       },
       payload: {
         fullName: 'سارا محمدی',
-        childInviteCode: 'NOVIS-9A2K4B8C',
+        childInviteCode: 'NOWVIS-9A2K4B8C',
       },
     });
     expect(patch.statusCode).toBe(200);
@@ -297,8 +297,8 @@ describe('ProfileController (http)', () => {
     ).toBeTruthy();
     // Verified links keep the full summary (email + invite code) (#23 fix).
     expect(JSON.parse(approved.payload)).toMatchObject({
-      email: 'eight@novis.app',
-      inviteCode: 'NOVIS-9A2K4B8C',
+      email: 'eight@nowvis.app',
+      inviteCode: 'NOWVIS-9A2K4B8C',
     });
 
     const childrenAfter = await app.inject({
@@ -314,8 +314,8 @@ describe('ProfileController (http)', () => {
       inviteCode: string | null;
     }>;
     expect(verifiedList[0]).toMatchObject({
-      email: 'eight@novis.app',
-      inviteCode: 'NOVIS-9A2K4B8C',
+      email: 'eight@nowvis.app',
+      inviteCode: 'NOWVIS-9A2K4B8C',
     });
 
     const afterApproval = await app.inject({
@@ -364,7 +364,7 @@ describe('ProfileController (http)', () => {
         },
         payload: {
           fullName: 'سارا محمدی',
-          childInviteCode: 'NOVIS-9A2K4B8C',
+          childInviteCode: 'NOWVIS-9A2K4B8C',
         },
       });
       // Fail-closed (linking does not proceed) with Nest's generic unknown-
@@ -392,7 +392,7 @@ describe('ProfileController (http)', () => {
         headers,
         payload: {
           fullName: 'سارا محمدی',
-          childInviteCode: 'NOVIS-ZZZZZZZZ',
+          childInviteCode: 'NOWVIS-ZZZZZZZZ',
         },
       });
       expect(response.statusCode).toBe(404);
@@ -407,7 +407,7 @@ describe('ProfileController (http)', () => {
       headers,
       payload: {
         fullName: 'سارا محمدی',
-        childInviteCode: 'NOVIS-9A2K4B8C',
+        childInviteCode: 'NOWVIS-9A2K4B8C',
       },
     });
     expect(sixth.statusCode).toBe(429);
@@ -452,7 +452,7 @@ describe('ProfileController (http)', () => {
     repo.seed(
       makeStudentUser({
         id: '55555555-5555-5555-5555-555555555555',
-        email: 'taken@novis.app',
+        email: 'taken@nowvis.app',
         phone: '09123334444',
       }),
     );

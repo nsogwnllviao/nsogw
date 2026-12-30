@@ -1,9 +1,9 @@
 #!/bin/sh
 # Restore a Postgres backup into the local/staging compose database (item 10 / issue #14).
 # Run from the repo root:
-#   CONFIRM_RESTORE=yes sh ops/postgres/restore.sh ./backups/novis-<stamp>.dump
+#   CONFIRM_RESTORE=yes sh ops/postgres/restore.sh ./backups/nowvis-<stamp>.dump
 # Automated verification on a throwaway database (no CONFIRM_RESTORE needed):
-#   sh ops/postgres/restore.sh --verify ./backups/novis-<stamp>.dump
+#   sh ops/postgres/restore.sh --verify ./backups/nowvis-<stamp>.dump
 # Never point this at production without a fresh backup first.
 set -eu
 
@@ -27,8 +27,8 @@ if [ -z "$BACKUP_FILE" ] || [ ! -f "$BACKUP_FILE" ]; then
   exit 1
 fi
 
-POSTGRES_USER_VAL="${POSTGRES_USER:-novis}"
-POSTGRES_DB_VAL="${POSTGRES_DB:-novis}"
+POSTGRES_USER_VAL="${POSTGRES_USER:-nowvis}"
+POSTGRES_DB_VAL="${POSTGRES_DB:-nowvis}"
 
 log() {
   echo "[$(date -Is)] $*" >&2
@@ -36,7 +36,7 @@ log() {
 
 # --- Copy backup to container for all pg_restore/psql operations ---
 STAMP="$(date +%s)"
-CONTAINER_BACKUP="/tmp/novis-restore-$STAMP.dump"
+CONTAINER_BACKUP="/tmp/nowvis-restore-$STAMP.dump"
 log "Copying backup to container: $CONTAINER_BACKUP"
 docker compose cp "$BACKUP_FILE" "postgres:$CONTAINER_BACKUP" >/dev/null \
   || { log "FAIL: Failed to copy backup to container"; exit 1; }
@@ -54,7 +54,7 @@ docker compose exec -T postgres pg_restore --list "$CONTAINER_BACKUP" >/dev/null
 
 if [ "$VERIFY_MODE" = true ]; then
   # --- Automated verification on throwaway database ---
-  VERIFY_DB="novis_verify_$STAMP"
+  VERIFY_DB="nowvis_verify_$STAMP"
   # Drop the throwaway DB on the way out (success or failure) so a failed
   # verify never leaks a database behind.
   verify_cleanup() {

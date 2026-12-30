@@ -347,7 +347,7 @@ export function AppShell({
           <Link
             href={homeHref}
             className="flex min-w-0 items-center gap-2.5"
-            title="Novis"
+            title="Nowvis"
             onClick={() => setMobileOpen(false)}
           >
             <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-deep text-on-primary shadow-[0_10px_24px_rgba(13,148,136,0.35)]">
@@ -355,7 +355,7 @@ export function AppShell({
             </span>
             <span className={`min-w-0 leading-none ${collapsed ? "lg:sr-only" : ""}`}>
               <span className="block font-display text-lg font-bold tracking-tight">
-                Novis
+                Nowvis
               </span>
               <span className="mt-1 block text-[11px] font-medium text-muted-fg">
                 {panelLabel}
@@ -445,7 +445,7 @@ export function AppShell({
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-deep to-primary-strong text-xs font-extrabold text-on-primary"
               aria-hidden
             >
-              {initials(user?.profile.fullName ?? "Novis")}
+              {initials(user?.profile.fullName ?? "Nowvis")}
             </span>
             <div className={`min-w-0 flex-1 ${collapsed ? "lg:sr-only" : ""}`}>
               <p className="truncate text-sm font-bold leading-5">

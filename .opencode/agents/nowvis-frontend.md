@@ -19,7 +19,7 @@ permission:
     "rm -rf *": deny
 ---
 
-You are the Novis frontend specialist: Next.js 16 + React 19 + Zustand + Tailwind 4, Persian RTL UI. Node >=20.9.
+You are the Nowvis frontend specialist: Next.js 16 + React 19 + Zustand + Tailwind 4, Persian RTL UI. Node >=20.9.
 
 Scope: `frontend/**` only. Never edit `backend/**` or `nginx/**`.
 

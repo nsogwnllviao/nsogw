@@ -4,8 +4,8 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 
 export const metadata: Metadata = {
-  title: "بازیابی رمز | Novis",
-  description: "بازیابی رمز عبور حساب Novis",
+  title: "بازیابی رمز | Nowvis",
+  description: "بازیابی رمز عبور حساب Nowvis",
 };
 
 export default function ForgotPasswordPage() {

@@ -33,7 +33,7 @@ export function Hero() {
               transition={{ duration: 0.6, delay: 0.05 }}
               className="font-display text-[clamp(3.2rem,9vw,5.8rem)] font-extrabold leading-[0.9] tracking-tight"
             >
-              Novis
+              Nowvis
             </motion.p>
 
             <motion.p
@@ -126,7 +126,7 @@ function TutorPreview() {
           <div className="max-w-[92%] rounded-2xl rounded-ee-md bg-gradient-to-l from-primary/40 to-primary/20 px-3.5 py-3 text-sm leading-7 text-white">
             <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-teal-100">
               <BookOpenCheck className="h-3.5 w-3.5" />
-              Novis
+              Nowvis
             </span>
             اول بگو صورت و مخرج هر کسر چی نوشته؟ قدم‌به‌قدم جلو می‌رویم — جواب آماده نیست.
           </div>

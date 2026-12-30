@@ -12,7 +12,7 @@ import {
 } from 'class-validator';
 
 export class OpenSupportThreadDto {
-  @ApiPropertyOptional({ example: 'پشتیبانی Novis (دمو)' })
+  @ApiPropertyOptional({ example: 'پشتیبانی Nowvis (دمو)' })
   @IsOptional()
   @IsString()
   @MinLength(2)

@@ -4,7 +4,7 @@
 
 ## الف) شناخت پروژه
 
-**Novis (نوویس)** پلتفرم آموزشی هوشمند فارسی برای پایه‌های اول تا دوازدهم نظام آموزش ایران است؛ کاربران: دانش‌آموز و والد (نقش‌های `teacher`/`school_admin`/`platform_admin` در اسکیما هست ولی دامنه محصول فعلی دانش‌آموز+والد است).
+**Nowvis (نوویس)** پلتفرم آموزشی هوشمند فارسی برای پایه‌های اول تا دوازدهم نظام آموزش ایران است؛ کاربران: دانش‌آموز و والد (نقش‌های `teacher`/`school_admin`/`platform_admin` در اسکیما هست ولی دامنه محصول فعلی دانش‌آموز+والد است).
 
 ### معماری و استک
 
@@ -14,7 +14,7 @@
 | فرانت‌اند | Next.js 16.3 + React 19، RTL فارسی، Zustand، Tailwind 4؛ SSE برای چت |
 | داده | PostgreSQL + pgvector، Prisma 7 (اسکیما ۲۸ مدل، ۲۴ enum، ۱۸ مایگریشن)، Redis |
 | ذخیره‌سازی فایل | MinIO (S3-compatible، path-style signed URL) — ⚠️ وضعیت حیاتی در بخش‌های هـ/ط |
-| درگاه | `nginx/default.conf` تنها پورت عمومی: `/api/` با buffering خاموش تا ۱ ساعت (SSE)، `/novis/` به MinIO، `/` به وب |
+| درگاه | `nginx/default.conf` تنها پورت عمومی: `/api/` با buffering خاموش تا ۱ ساعت (SSE)، `/nowvis/` به MinIO، `/` به وب |
 | احراز هویت | JWT ‏access/refresh ‏(HS256)؛ `Bearer <uuid>` فقط در `development`/`test` (گارد، `backend/src/common/auth/auth.guard.ts`) |
 
 ### ماژول‌های بک‌اند (۱۲ ماژول در `app.module.ts`)
@@ -27,8 +27,8 @@
 
 ## ب) آماده‌سازی محیط
 
-- محیط: Debian 13 (trixie) روی KVM، ‏x86_64، ۶ هسته، RAM ‏۱۵Gi، دیسک آزاد ۶۶G. تشخیص محیط طبق `ops/staging/env-detect.sh`:‏ `NOVIS_WHERE=local` (بدون marker/سرور).
-- موجود از قبل: Node ‏v22.24.0 ‏(نیاز بک‌اند `>=22.12`)، npm ‏10.9.9، Git ‏2.47.3، PostgreSQL 17 + pgvector 0.8.0 با دیتابیس آماده و مایگریت‌شده `novis`، Redis، و `node_modules` نصب‌شده در هر دو پکیج.
+- محیط: Debian 13 (trixie) روی KVM، ‏x86_64، ۶ هسته، RAM ‏۱۵Gi، دیسک آزاد ۶۶G. تشخیص محیط طبق `ops/staging/env-detect.sh`:‏ `NOWVIS_WHERE=local` (بدون marker/سرور).
+- موجود از قبل: Node ‏v22.24.0 ‏(نیاز بک‌اند `>=22.12`)، npm ‏10.9.9، Git ‏2.47.3، PostgreSQL 17 + pgvector 0.8.0 با دیتابیس آماده و مایگریت‌شده `nowvis`، Redis، و `node_modules` نصب‌شده در هر دو پکیج.
 - **نصب شد (apt رسمی Debian):** `docker.io` ‏26.1.5، ‏`docker-compose` ‏2.26.1، ‏`docker-buildx`، ‏`gh` ‏2.46.0. دیمون Docker بالا آمد (overlay2) و کاربر به گروه `docker` اضافه شد.
 - احراز گیت با SSH به GitHub کار می‌کند (`avydn`)، اما `gh` وارد حساب نشده و توکنی در محیط نیست؛ عملیات API گیت‌هاب (ساخت issue/PR/خواندن issueها) از این محیط **مسدود** است. هیچ مایگریشن یا دیتای پروداکشنی دست نخورده است.
 
@@ -36,7 +36,7 @@
 
 - `AGENTS.md` (ریشه): نگه داشته و اصلاح شد — فهرست ماژول‌ها کامل و پاراگراف CI به‌روز شد (ورک‌فلوی Actions ساخته شد؛ پیش‌تر نوشته بود «در حال بازگردانی» ولی فایلی وجود نداشت).
 - `frontend/AGENTS.md`: بلوک تولیدشده توسط Next.js است، بدون تغییر نگه داشته شد.
-- `.opencode/` (هفت ایجنت `novis-*`، چهار کامند، دو اسکیل): نگه داشته شد؛ دو اصلاح — (۱) مدل `opencode-go/beam-free` در `opencode.json` و سه ایجنت `novis-explorer`/`novis-ops`/`novis-deploy` دیگر روی سرویس‌دهنده وجود نداشت (همه فراخوانی‌های ساب‌ایجنت با خطای «Model unavailable» شکست خوردند؛ فهرست `opencode models` وجود `beam-contributor` را نشان می‌دهد و `beam-free` را نه) → به `beam-contributor` تغییر کرد و با فراخوانی آزمایشی واقعی راستی‌آزمایی شد. (۲) فهرست ماژول‌ها در `.opencode/README.md` کامل شد.
+- `.opencode/` (هفت ایجنت `nowvis-*`، چهار کامند، دو اسکیل): نگه داشته شد؛ دو اصلاح — (۱) مدل `opencode-go/beam-free` در `opencode.json` و سه ایجنت `nowvis-explorer`/`nowvis-ops`/`nowvis-deploy` دیگر روی سرویس‌دهنده وجود نداشت (همه فراخوانی‌های ساب‌ایجنت با خطای «Model unavailable» شکست خوردند؛ فهرست `opencode models` وجود `beam-contributor` را نشان می‌دهد و `beam-free` را نه) → به `beam-contributor` تغییر کرد و با فراخوانی آزمایشی واقعی راستی‌آزمایی شد. (۲) فهرست ماژول‌ها در `.opencode/README.md` کامل شد.
 - `ops/issues-mapping.md`: یادداشت تاریخی بودن شماره‌های `mohammad-fazeli/novis` اضافه شد؛ ریموت واقعی گیت `avydn/avydn` است.
 - فایل‌های `CLAUDE.md`/`GEMINI.md`/`.cursorrules`/`TASK.md` در ریپو وجود ندارند (حذف `TASK.md` طبق خود `AGENTS.md` در ۲۰۲۶-۱۰-۰۱ انجام شده).
 
@@ -61,7 +61,7 @@
 ## و) بهبودهای اعمال‌شده در این برنچ (`fix/audit-2026-12-15`)
 
 1. **ورک‌فلوی CI گیت‌هاب ساخته شد** (`.github/workflows/ci.yml`): جاب‌های `backend` (لینت، تست واحد+کاوِریج، بیلد، چک فونت، پرایمرما)، `frontend` (لینت+بیلد)، `integration` (سرویس pgvector + migrate deploy/status + e2e)، `docker` (پارس هر ۳ compose + `nginx -t` + بیلد هر دو ایمیج با کش GHA)؛ تریگر push روی main و PR، کنسل‌کردن ران‌های هم‌زمان. YAML با `yq` اعتبارسنجی شد (چهار جاب) و اجرای واقعی روی گیت‌هاب هم سبز شد (هر چهار جاب در ران 49600375054 روی PR ‏#2 پاس شدند؛ بعد از احراز `gh` در همان روز).
-2. **مدل مرده احیا شد:** `beam-free` → `beam-contributor` در `opencode.json` و سه فایل ایجنت + جدول `.opencode/README.md`؛ با فراخوانی آزمایشی `novis-explorer` ثابت شد ایجنت اجرا می‌شود.
+2. **مدل مرده احیا شد:** `beam-free` → `beam-contributor` در `opencode.json` و سه فایل ایجنت + جدول `.opencode/README.md`؛ با فراخوانی آزمایشی `nowvis-explorer` ثابت شد ایجنت اجرا می‌شود.
 3. **مستندات با کد هم‌خط شدند:** ماژول‌های `knowledge`/`messaging` در `AGENTS.md` و `.opencode/README.md`؛ جدول کامل API و اصلاح بازیابی گذرواژه و بخش CI در `README.md`؛ یادداشت ریموت واقعی در `ops/issues-mapping.md`؛ اخطار صریح حذف ایمیج MinIO در هر سه compose.
 4. **محیط آماده شد:** نصب Docker Engine/Compose/buildx و `gh` از ریپوی رسمی Debian، اجرای دیمون، و آماده‌سازی برای تست‌های زیر. سکرتی چاپ یا کامیت نشد.
 
@@ -78,9 +78,9 @@
 | e2e (`test:e2e --runInBand --forceExit`) | PASS | ۱۶/۱۶ روی PostgreSQL واقعی هاست |
 | کامپوز ×۳ (`config --quiet`) | PASS | با و بدون فایل env (دقیقاً مثل جاب CI) |
 | `nginx -t` با کانتینر رسمی nginx | PASS | ‏syntax ok |
-| بیلد ایمیج API و Web (buildx) | PASS | هر دو ایمیج `novis-api:ci` و `novis-web:ci` ساخته شدند |
+| بیلد ایمیج API و Web (buildx) | PASS | هر دو ایمیج `nowvis-api:ci` و `nowvis-web:ci` ساخته شدند |
 | اسموک ران‌تایم | PASS | ‏`/health` و `/ready` ‏200، ‏`/docs` ‏200 (توسعه)، مسیر محافظت‌شده بدون توکن 401 با شکل استاندارد |
-| پارس YAML ورک‌فلو + آکومد ایجنت | PASS | ‏`yq` چهار جاب؛ فراخوان آزمایشی `novis-explorer` پاسخ داد |
+| پارس YAML ورک‌فلو + آکومد ایجنت | PASS | ‏`yq` چهار جاب؛ فراخوان آزمایشی `nowvis-explorer` پاسخ داد |
 | `docker compose up` استقرار تازه | **BLOCKED (P1)** | pull ‏`minio/minio` و `minio/mc` ‏404 (یافته P1 بالا) |
 | CI روی GitHub (PR ‏#2) + issue/PR با `gh` | PASS | هر چهار جاب سبز در ران 49600375054؛ PR #2 مرج شد (`b94a65b`)؛ issue ‏#1 ‏(P1 مینیو) ثبت شد |
 | تست واحد فرانت‌اند / بررسی مرورگری UI | NOT RUN | تست فرانت وجود ندارد؛ UI فقط در حد بیلد+ساختار مسیرها بررسی شد، ادعای تأیید مرورگری نمی‌شود |
@@ -112,7 +112,7 @@
 ## افزوده ۲۰۲۶-۱۲-۱۵ — انتقال ترکِر و رفع P1 مینیو (این افزوده بر بخش‌های هـ/ط/ی بالا حاکم است)
 
 - **ترکِر:** با احراز `gh` مشخص شد ریپوی قبلی (`mohammad-fazeli/novis`) در دسترس است؛ اپیک #4 و آیتم‌های #13 تا #22 و #28 همگی آنجا **CLOSED** هستند و #21 حذف شده است. طبق تصمیم مالک، خانه ترکِر و توسعه از این پس همین ریپوست (`avydn/avydn`) و قبلی بازنشسته است. شکاف‌های «بسته‌شده در قبلی ولی غایب در کد» روی خانه جدید ثبت شدند: #3 قفل Swagger پروداکشن (دو سوم دیگرِ item ۱۲ از قبل درست بود)، #4 تست واحد فرانت‌اند، #5 تست بار k6 (هیچ آرتیفکتی در ریپو نیست)، #6 مسیر استرداد (پشتیبانی هست، استرداد نیست)، #7 ‏OCR غیرهمزمان (وابستگی BullMQ در deps هست ولی در `src` صفر استفاده؛ OCR فعلی هم‌گام است).
-- **مینیُو ← RustFS:** شواهد حذف آپ‌استریم در #1 ثبت شد (هاب ۴۰۴، باینری ۴۱۰، quay/ghcr مسدود). سازگاری S3 برای دو نامزد (SeaweedFS و RustFS) با اسکریپت واقعی create/put/get/presign/delete تست شد؛ **RustFS** انتخاب شد چون احراز اجباری با env دارد (کرِد اشتباه رد شد)، presign به‌صورت path-style (`/novis/…`) پاس شد و دیف compose حداقلی است. هر سه compose: سرویس `storage` با ایمیج digest-pinشده + `storage-init` با aws-cli digest-pinشده (head-bucket/mb با retry و idempotent)؛ نام متغیرهای `MINIO_*` برای سازگاری کانفیگ برنامه ماند. `backup.sh` از `mc` حذف‌شده به همان aws-cli مهاجرت کرد و `nginx` upstream به `storage` تغییر کرد.
+- **مینیُو ← RustFS:** شواهد حذف آپ‌استریم در #1 ثبت شد (هاب ۴۰۴، باینری ۴۱۰، quay/ghcr مسدود). سازگاری S3 برای دو نامزد (SeaweedFS و RustFS) با اسکریپت واقعی create/put/get/presign/delete تست شد؛ **RustFS** انتخاب شد چون احراز اجباری با env دارد (کرِد اشتباه رد شد)، presign به‌صورت path-style (`/nowvis/…`) پاس شد و دیف compose حداقلی است. هر سه compose: سرویس `storage` با ایمیج digest-pinشده + `storage-init` با aws-cli digest-pinشده (head-bucket/mb با retry و idempotent)؛ نام متغیرهای `MINIO_*` برای سازگاری کانفیگ برنامه ماند. `backup.sh` از `mc` حذف‌شده به همان aws-cli مهاجرت کرد و `nginx` upstream به `storage` تغییر کرد.
 - **نتایج تست این مرحله:** پارس هر سه compose ✓، ‏`nginx -t` ✓، استقرار تازه `storage`+`storage-init` (‏Exited 0 و ساخت بکت) ✓، تست S3 روی پورت منتشرشده ✓، اجرای سرتاسری واقعی `backup.sh` (‏pg_dump ← validate ← upload ← تأیید آبجکت ریموت) ✓.
 - **هشدار مهاجرت داده:** ولوم‌های قبلی MinIO با RustFS خوانا نیستند؛ این تغییر داده‌ای را جا‌به‌جا نمی‌کند. روی استیجینگ قبل از دیپلو، اشیای موجود را export کنید.
 - **تکمیل:** PR #8 پس از یک دور REQUEST_CHANGES (اصلاح: دیفالت `MINIO_ENDPOINT=storage:9000` در env-exampleها، کوتیشن امن سکرت در `backup.sh` با export+passthrough، ارجاعات فنی) و APPROVE نهایی، با commit `7f19ebd` مرج شد؛ issue #1 بسته شد. CI هر چهار جاب در ران 49608265044 سبز بود.

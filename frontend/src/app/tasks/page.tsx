@@ -4,8 +4,8 @@ import { AppShell } from "@/components/app/AppShell";
 import { TasksWorkspace } from "@/components/tasks/TasksWorkspace";
 
 export const metadata: Metadata = {
-  title: "تسک‌ها | Novis",
-  description: "تعریف، مدیریت و پیگیری تسک‌های آموزشی در میز کار Novis",
+  title: "تسک‌ها | Nowvis",
+  description: "تعریف، مدیریت و پیگیری تسک‌های آموزشی در میز کار Nowvis",
 };
 
 export default function TasksPage() {

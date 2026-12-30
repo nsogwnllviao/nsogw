@@ -1,11 +1,11 @@
-# GitLab CI/CD (Novis) — DORMANT reference
+# GitLab CI/CD (Nowvis) — DORMANT reference
 
 > 2026-10-13: the repo moved back to GitHub. This file + `.gitlab-ci.yml`
 > no longer run — they are kept only as the job-parity reference
 > (backend, frontend, integration, docker) until the GitHub Actions
 > workflow is restored.
 
-# GitLab CI/CD (Novis)
+# GitLab CI/CD (Nowvis)
 
 Source of truth for CI is `.gitlab-ci.yml` at the repo root. The former
 `.github/workflows/ci.yml` was removed when the repo moved to GitLab
@@ -24,11 +24,11 @@ Source of truth for CI is `.gitlab-ci.yml` at the repo root. The former
 
 `workflow.rules` limits pipelines to merge requests, the default branch, and
 tags; `default.interruptible` replaces the old Actions cancel-in-progress, and
-`deploy_staging` additionally carries `resource_group: novis-staging` so two
+`deploy_staging` additionally carries `resource_group: nowvis-staging` so two
 deploys can never overlap on one server.
 
 Production is deliberately **not** in this file: prod deploys stay a manual,
-human-gated action (`CONFIRM_PROD=yes`, AGENTS.md + skill `novis-staging`).
+human-gated action (`CONFIRM_PROD=yes`, AGENTS.md + skill `nowvis-staging`).
 
 ## Runner setup (one-time, on the GitLab host)
 
@@ -47,11 +47,11 @@ docker exec -it gitlab-runner gitlab-runner register \
   --docker-image "docker:27-cli" \
   --docker-privileged=true \
   --run-untagged=false \
-  --tag-list "novis" \
-  --runner-tag-list "novis,dind"
+  --tag-list "nowvis" \
+  --runner-tag-list "nowvis,dind"
 ```
 
-The verify jobs (backend, frontend, docker, security) plus `integration` carry `tags: [novis]`, so a runner registered with
+The verify jobs (backend, frontend, docker, security) plus `integration` carry `tags: [nowvis]`, so a runner registered with
 `--run-untagged=false` picks them up; `deploy_staging` carries `tags: [staging]`.
 If privileged (dind) runners are separated later, add the extra tag to the
 `docker` job only.
@@ -76,12 +76,12 @@ secrets are needed for the verify jobs:
 
 | Variable | Scope | Example | Used by |
 | --- | --- | --- | --- |
-| `STAGING_DIR` | Protected | `/srv/novis-staging` | `deploy_staging` (script default too) |
+| `STAGING_DIR` | Protected | `/srv/nowvis-staging` | `deploy_staging` (script default too) |
 | `STAGING_HEALTH_URL` | Protected | `https://staging.example.ir` | `deploy_staging` health gate + environment URL |
 
 The staging checkout must also contain `echo staging > .server-marker`: the
 deploy script refuses to run unless `ops/staging/env-detect.sh` reports
-`NOVIS_WHERE=server` / `NOVIS_ENV=staging`, so a local or unknown checkout fails
+`NOWVIS_WHERE=server` / `NOWVIS_ENV=staging`, so a local or unknown checkout fails
 loudly instead of composing up.
 
 Settings → Merge requests: enable **Pipelines must succeed**. This is the hard

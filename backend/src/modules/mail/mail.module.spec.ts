@@ -57,7 +57,7 @@ describe('MailModule driver selection (TASK 1)', () => {
       user: 'user',
       password: 'pass',
       secure: false,
-      from: 'Novis <noreply@novis.app>',
+      from: 'Nowvis <noreply@nowvis.app>',
     });
     expect(mailer).toBeInstanceOf(SmtpMailer);
   });
@@ -76,7 +76,7 @@ describe('MailModule driver selection (TASK 1)', () => {
       user: 'user',
       password: 'pass',
       secure: false,
-      from: 'Novis <noreply@novis.app>',
+      from: 'Nowvis <noreply@nowvis.app>',
       tlsServername: 'mail.example.ir',
     });
     expect(mailer).toBeInstanceOf(SmtpMailer);

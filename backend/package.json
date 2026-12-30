@@ -1,8 +1,8 @@
 {
-  "name": "novis-api",
+  "name": "nowvis-api",
   "version": "0.1.0",
-  "description": "Novis / Edu Smart backend API (NestJS modular monolith)",
-  "author": "Novis",
+  "description": "Nowvis / Edu Smart backend API (NestJS modular monolith)",
+  "author": "Nowvis",
   "private": true,
   "license": "UNLICENSED",
   "overrides": {

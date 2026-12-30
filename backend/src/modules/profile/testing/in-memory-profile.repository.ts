@@ -283,7 +283,7 @@ export function makeStudentUser(
   const now = new Date('2026-08-01T10:00:00.000Z');
   return {
     id: '11111111-1111-1111-1111-111111111111',
-    email: 'student@novis.app',
+    email: 'student@nowvis.app',
     phone: null,
     fullName: 'آوا',
     role: 'student',
@@ -315,7 +315,7 @@ export function makeParentUser(
   const now = new Date('2026-08-01T10:00:00.000Z');
   return {
     id: '22222222-2222-2222-2222-222222222222',
-    email: 'parent@novis.app',
+    email: 'parent@nowvis.app',
     phone: null,
     fullName: 'سارا',
     role: 'parent',

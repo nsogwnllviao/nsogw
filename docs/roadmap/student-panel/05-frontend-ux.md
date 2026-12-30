@@ -40,7 +40,7 @@ Keep `/home` for parents unchanged (`ParentHome`). Staff home unchanged except o
 **Platform admin:** add «دانشنامه» `/admin/knowledge`.
 **Teacher:** keep آزمون‌ساز/بانک سوال; add تحلیل under exams.
 
-Also update `titles` for all new paths so the header does not fall back to "Novis". Badge count comes from `dashboard/desktop` or a lightweight poll; hide when zero.
+Also update `titles` for all new paths so the header does not fall back to "Nowvis". Badge count comes from `dashboard/desktop` or a lightweight poll; hide when zero.
 
 ## 3. Home desktop
 

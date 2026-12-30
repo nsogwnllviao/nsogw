@@ -5,8 +5,8 @@ import { AppShell } from "@/components/app/AppShell";
 import { ChatWorkspace } from "@/components/chat/ChatWorkspace";
 
 export const metadata: Metadata = {
-  title: "گفتگو | Novis",
-  description: "ادامه گفتگو با معلم هوشمند Novis",
+  title: "گفتگو | Nowvis",
+  description: "ادامه گفتگو با معلم هوشمند Nowvis",
 };
 
 type ChatConversationPageProps = {

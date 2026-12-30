@@ -43,7 +43,7 @@ describe('mail templates', () => {
   });
 
   it('includes the product name, link, and expiry', () => {
-    expect(reset.subject).toContain('Novis');
+    expect(reset.subject).toContain('Nowvis');
     expect(reset.text).toContain(
       'http://localhost:3000/reset-password?token=plain-reset-token',
     );
@@ -55,7 +55,7 @@ describe('mail templates', () => {
   });
 
   it('includes amount, plan, Jalali date, and gateway tracking numbers', () => {
-    expect(receipt.subject).toContain('Novis');
+    expect(receipt.subject).toContain('Nowvis');
     expect(receipt.text).toContain('۷۰۰٬۰۰۰ تومان');
     expect(receipt.text).toContain('پلن دانش‌آموز ماهانه');
     expect(receipt.text).toContain('۵ شهریور ۱۴۰۵، ۱۲:۰۰');
@@ -64,7 +64,7 @@ describe('mail templates', () => {
   });
 
   it('includes the plan, Jalali end date, and billing link', () => {
-    expect(expiry.subject).toContain('Novis');
+    expect(expiry.subject).toContain('Nowvis');
     expect(expiry.text).toContain('پلن دانش‌آموز ماهانه');
     expect(expiry.text).toContain('۸ شهریور ۱۴۰۵، ۱۲:۰۰');
     expect(expiry.text).toContain('http://localhost:3000/billing');

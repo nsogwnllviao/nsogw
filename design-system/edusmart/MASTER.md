@@ -5,11 +5,11 @@
 
 ---
 
-**Project:** Novis  
+**Project:** Nowvis  
 **Updated:** 2026-08-04 (v2 — modern redesign); 2026-12-19 (#188 WCAG AA contrast pass)  
 **Direction:** Signal Desk — luminous teal study terminal for Iranian edtech
 
-> Brand: **Novis** / **نوویس**  
+> Brand: **Nowvis** / **نوویس**  
 > Rejected: notebook lined-paper (felt dated), purple glass SaaS, rose engagement palette, cream+terracotta.
 
 ---

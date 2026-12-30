@@ -24,7 +24,7 @@ const ADMIN_ID = '99999999-9999-9999-9999-999999999999';
 const PAID_AT = new Date('2026-12-01T10:00:00.000Z');
 
 function studentAuth(id = STUDENT_ID): AuthUser {
-  return { id, role: 'student', email: 'student@novis.app', status: 'active' };
+  return { id, role: 'student', email: 'student@nowvis.app', status: 'active' };
 }
 
 function adminAuth(): AuthUser {

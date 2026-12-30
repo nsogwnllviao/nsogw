@@ -26,7 +26,7 @@ const baseOptions: SmtpMailerOptions = {
   user: 'user',
   password: 'pass',
   secure: false,
-  from: 'Novis <noreply@novis.app>',
+  from: 'Nowvis <noreply@nowvis.app>',
 };
 
 function resolveOptions(

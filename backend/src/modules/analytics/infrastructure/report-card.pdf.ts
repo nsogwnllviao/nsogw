@@ -36,7 +36,7 @@ export async function renderReportCardPdf(card: ReportCard): Promise<Buffer> {
       doc.text(text, 48, doc.y, { width, align: 'right' });
     };
 
-    line('Novis — کارنامه تحصیلی', 18);
+    line('Nowvis — کارنامه تحصیلی', 18);
     doc.moveDown(0.5);
     line(`دانشآموز: ${card.student.fullName}`, 13);
     line(`بازه: ${card.period.label}`);

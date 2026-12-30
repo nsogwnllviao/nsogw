@@ -10,7 +10,7 @@ export function Footer() {
             <Sparkles className="h-4 w-4" aria-hidden />
           </span>
           <div>
-            <p className="font-display text-xl font-bold text-foreground">Novis</p>
+            <p className="font-display text-xl font-bold text-foreground">Nowvis</p>
             <p className="mt-1 text-sm text-muted-fg">
               نوویس — یادگیری هوشمند برای پایه‌های اول تا دوازدهم
             </p>
@@ -22,25 +22,37 @@ export function Footer() {
         >
           <Link
             href="/#features"
-            className="cursor-pointer text-muted-fg transition-colors duration-200 hover:text-primary-strong"
+            className="inline-flex min-h-11 cursor-pointer items-center text-muted-fg transition-colors duration-200 hover:text-primary-strong"
           >
             قابلیت‌ها
           </Link>
           <Link
             href="/#how"
-            className="cursor-pointer text-muted-fg transition-colors duration-200 hover:text-primary-strong"
+            className="inline-flex min-h-11 cursor-pointer items-center text-muted-fg transition-colors duration-200 hover:text-primary-strong"
           >
             مسیر شروع
           </Link>
           <Link
+            href="/about"
+            className="inline-flex min-h-11 cursor-pointer items-center text-muted-fg transition-colors duration-200 hover:text-primary-strong"
+          >
+            درباره ما
+          </Link>
+          <Link
+            href="/contact"
+            className="inline-flex min-h-11 cursor-pointer items-center text-muted-fg transition-colors duration-200 hover:text-primary-strong"
+          >
+            تماس با ما
+          </Link>
+          <Link
             href="/terms"
-            className="cursor-pointer text-muted-fg transition-colors duration-200 hover:text-primary-strong"
+            className="inline-flex min-h-11 cursor-pointer items-center text-muted-fg transition-colors duration-200 hover:text-primary-strong"
           >
             قوانین استفاده
           </Link>
           <Link
             href="/privacy"
-            className="cursor-pointer text-muted-fg transition-colors duration-200 hover:text-primary-strong"
+            className="inline-flex min-h-11 cursor-pointer items-center text-muted-fg transition-colors duration-200 hover:text-primary-strong"
           >
             حریم خصوصی
           </Link>
@@ -48,7 +60,7 @@ export function Footer() {
       </div>
       <div className="border-t border-border/60">
         <p className="mx-auto max-w-6xl px-4 py-4 text-xs text-muted-fg sm:px-6 lg:px-8">
-          © {new Date().getFullYear()} Novis. تمامی حقوق محفوظ است.
+          © {new Date().getFullYear()} Nowvis. تمامی حقوق محفوظ است.
         </p>
       </div>
     </footer>

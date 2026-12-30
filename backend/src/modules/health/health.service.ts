@@ -8,7 +8,7 @@ export class HealthService {
   getLiveness() {
     return {
       status: 'ok',
-      service: 'novis-api',
+      service: 'nowvis-api',
       timestamp: new Date().toISOString(),
     };
   }

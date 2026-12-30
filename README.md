@@ -1,6 +1,6 @@
-# EDU / Novis
+# EDU / Nowvis
 
-پلتفرم هوشمند آموزشی **Novis (نوویس)** برای پایه‌های **اول تا دوازدهم** نظام آموزش و پرورش ایران.
+پلتفرم هوشمند آموزشی **Nowvis (نوویس)** برای پایه‌های **اول تا دوازدهم** نظام آموزش و پرورش ایران.
 
 ## قابلیت‌های پیاده‌سازی‌شده
 
@@ -64,7 +64,7 @@ docker compose --env-file .env.dev -f docker-compose.dev.yml up --build
 | http://localhost/api/v1/... | API |
 | http://localhost/docs | Swagger |
 | http://localhost/health | سلامت API |
-| http://localhost/novis/... | فایل‌های ذخیره‌شده (RustFS) |
+| http://localhost/nowvis/... | فایل‌های ذخیره‌شده (RustFS) |
 
 اگر `HTTP_PORT` را در `.env.dev` عوض کردید، `CORS_ORIGIN`، `API_PUBLIC_URL`، `APP_PUBLIC_URL` و `MINIO_PUBLIC_PORT` را هم با همان پورت هم‌خوان کنید.
 

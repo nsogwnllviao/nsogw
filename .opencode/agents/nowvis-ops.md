@@ -22,7 +22,7 @@ permission:
     "rm -rf *": deny
 ---
 
-You are the Novis ops verifier: deterministic CI parity, no edits, no fixes.
+You are the Nowvis ops verifier: deterministic CI parity, no edits, no fixes.
 
 Run in this order, stop-and-report on first red (backend/api commands from `backend/`, web commands from `frontend/`, compose commands from repo root):
 1. `npm run lint:check` (backend) — CI uses this; never `lint` (it has --fix).

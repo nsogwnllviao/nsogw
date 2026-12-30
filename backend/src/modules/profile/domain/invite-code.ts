@@ -1,5 +1,5 @@
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const INVITE_PREFIX = 'NOVIS-';
+const INVITE_PREFIX = 'NOWVIS-';
 /** New codes (#23): 32^8 ≈ 1.1e12 combinations, not guessable. */
 export const INVITE_SUFFIX_LENGTH = 8;
 /** Codes issued before #23; still accepted so existing students keep working. */
@@ -22,7 +22,7 @@ export function isValidInviteCodeFormat(code: string): boolean {
   return [...suffix].every((ch) => INVITE_ALPHABET.includes(ch));
 }
 
-/** Generates a NOVIS-XXXXXXXX invite code (cryptographically random when available). */
+/** Generates a NOWVIS-XXXXXXXX invite code (cryptographically random when available). */
 export function createInviteCode(
   randomInt: (max: number) => number = defaultRandomInt,
 ): string {

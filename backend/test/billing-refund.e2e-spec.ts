@@ -119,7 +119,7 @@ describe('Billing refund lifecycle over HTTP with the fake gateway (#6)', () => 
     role: 'student' | 'teacher',
     ip: string,
   ): Promise<Account> {
-    const email = `e2e-refund-${role}-${randomUUID()}@novis.test`;
+    const email = `e2e-refund-${role}-${randomUUID()}@nowvis.test`;
     const response = await inject('POST', `${API}/auth/register`, {
       ip,
       payload: {

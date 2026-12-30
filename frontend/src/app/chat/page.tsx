@@ -5,8 +5,8 @@ import { AppShell } from "@/components/app/AppShell";
 import { ChatWorkspace } from "@/components/chat/ChatWorkspace";
 
 export const metadata: Metadata = {
-  title: "معلم هوشمند | Novis",
-  description: "گفتگو با معلم هوشمند Novis و مرور تاریخچه مکالمات",
+  title: "معلم هوشمند | Nowvis",
+  description: "گفتگو با معلم هوشمند Nowvis و مرور تاریخچه مکالمات",
 };
 
 function ChatLoading() {

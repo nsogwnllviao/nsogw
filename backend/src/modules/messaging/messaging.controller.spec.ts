@@ -29,7 +29,7 @@ class TestAuthGuard implements CanActivate {
     request[AUTH_USER_KEY] = {
       id,
       role: role as AuthUser['role'],
-      email: `${role}@novis.app`,
+      email: `${role}@nowvis.app`,
       status: 'active',
     };
     return true;
@@ -40,10 +40,10 @@ const STUDENT_HEADER = 'Bearer student-1:student';
 
 const opened = {
   id: 'thread-opened',
-  subject: 'پشتیبانی Novis (دمو)',
+  subject: 'پشتیبانی Nowvis (دمو)',
   lastMessageAt: '2026-01-01T10:00:00.000Z',
   unreadCount: 1,
-  preview: 'سلام! من پشتیبانی دموی Novis هستم.',
+  preview: 'سلام! من پشتیبانی دموی Nowvis هستم.',
   participants: [
     { userId: 'student-1', role: 'student', displayName: 'دانش‌آموز' },
     { userId: 'support-1', role: 'support', displayName: 'پشتیبانی' },

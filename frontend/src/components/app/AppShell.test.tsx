@@ -115,7 +115,7 @@ describe("AppShell page titles (#48)", () => {
       "/billing-extra",
     ];
     for (const path of paths) {
-      expect(pageTitle(path)).not.toBe("Novis");
+      expect(pageTitle(path)).not.toBe("Nowvis");
     }
   });
 

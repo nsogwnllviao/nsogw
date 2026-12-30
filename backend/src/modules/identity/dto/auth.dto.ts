@@ -10,11 +10,11 @@ import {
 } from 'class-validator';
 
 export class RegisterDto {
-  @ApiProperty({ example: 'student@novis.app' })
+  @ApiProperty({ example: 'student@nowvis.app' })
   @IsEmail()
   email!: string;
 
-  @ApiProperty({ example: 'novis1234', minLength: 8 })
+  @ApiProperty({ example: 'nowvis1234', minLength: 8 })
   @IsString()
   @MinLength(8)
   @MaxLength(128)
@@ -49,11 +49,11 @@ export class RegisterDto {
 }
 
 export class LoginDto {
-  @ApiProperty({ example: 'student@novis.app' })
+  @ApiProperty({ example: 'student@nowvis.app' })
   @IsEmail()
   email!: string;
 
-  @ApiProperty({ example: 'novis1234' })
+  @ApiProperty({ example: 'nowvis1234' })
   @IsString()
   @MinLength(1)
   @MaxLength(128)
@@ -76,7 +76,7 @@ export class LogoutDto {
 }
 
 export class PasswordResetRequestDto {
-  @ApiProperty({ example: 'student@novis.app' })
+  @ApiProperty({ example: 'student@nowvis.app' })
   @IsEmail()
   email!: string;
 }
@@ -88,7 +88,7 @@ export class PasswordResetConfirmDto {
   @MaxLength(128)
   token!: string;
 
-  @ApiProperty({ example: 'novis1234', minLength: 8 })
+  @ApiProperty({ example: 'nowvis1234', minLength: 8 })
   @IsString()
   @MinLength(8)
   @MaxLength(128)

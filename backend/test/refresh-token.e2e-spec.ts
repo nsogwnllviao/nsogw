@@ -72,7 +72,7 @@ describe('refresh token rotation and reuse detection on real PostgreSQL (#137)',
     prisma = app.get(PrismaService);
     const user = await prisma.user.create({
       data: {
-        email: `refresh-store-${randomUUID()}@novis.test`,
+        email: `refresh-store-${randomUUID()}@nowvis.test`,
         role: 'student',
       },
     });
@@ -316,7 +316,7 @@ describe('refresh token rotation and reuse detection on real PostgreSQL (#137)',
   });
 
   it('rotates over HTTP via /auth/refresh and logout kills the rotated session', async () => {
-    httpEmail = `refresh-http-${randomUUID()}@novis.test`;
+    httpEmail = `refresh-http-${randomUUID()}@nowvis.test`;
     const registered = await app.inject({
       method: 'POST',
       url: `${API}/auth/register`,

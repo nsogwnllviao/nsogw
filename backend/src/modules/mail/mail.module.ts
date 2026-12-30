@@ -27,7 +27,7 @@ import { InMemoryMailer } from './testing/in-memory.mailer';
             secure: config.get<boolean>('app.mail.secure') ?? false,
             from:
               config.get<string>('app.mail.from') ??
-              'Novis <noreply@novis.app>',
+              'Nowvis <noreply@nowvis.app>',
             tlsServername: config.get<string>('app.mail.tlsServername') ?? '',
             connectionTimeoutMs: config.get<number>(
               'app.mail.connectionTimeoutMs',

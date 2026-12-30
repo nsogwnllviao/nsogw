@@ -4,7 +4,7 @@ import { PrismaService } from './prisma.service';
 function makeService(): PrismaService {
   const config = {
     getOrThrow: jest.fn(
-      () => 'postgresql://novis:novis@localhost:5432/novis?schema=public',
+      () => 'postgresql://nowvis:nowvis@localhost:5432/nowvis?schema=public',
     ),
   } as unknown as ConfigService;
   return new PrismaService(config);

@@ -58,7 +58,7 @@ export function Header() {
           </span>
           <span className="flex min-w-0 flex-col leading-none">
             <span className="font-display text-base font-bold tracking-tight text-foreground sm:text-xl">
-              Novis
+              Nowvis
             </span>
             <span className="mt-0.5 text-[11px] font-medium text-muted-fg">نوویس</span>
           </span>

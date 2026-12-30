@@ -17,7 +17,7 @@ const ADMIN_ID = '55555555-5555-5555-5555-555555555555';
 const PLATFORM_ADMIN_ID = '77777777-7777-7777-7777-777777777777';
 
 function auth(id: string, role: AuthUserRole): AuthUser {
-  return { id, role, email: `${role}@novis.app`, status: 'active' };
+  return { id, role, email: `${role}@nowvis.app`, status: 'active' };
 }
 
 const mcQuestion = () =>

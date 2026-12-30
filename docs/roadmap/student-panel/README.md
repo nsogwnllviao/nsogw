@@ -1,6 +1,6 @@
 # Student Panel — Implementation Roadmap
 
-Implementation-ready specification for the Novis student panel. This folder is the **build plan**; GitHub issues remain the work-order source of truth (`AGENTS.md`). Each phase file below is written so it can be copied into a GitHub issue with minimal editing.
+Implementation-ready specification for the Nowvis student panel. This folder is the **build plan**; GitHub issues remain the work-order source of truth (`AGENTS.md`). Each phase file below is written so it can be copied into a GitHub issue with minimal editing.
 
 - Audited: **2026-12-08** against `main`
 - Scope: `student` role (plus read access for linked parents and staff-facing exam analysis where stated)
@@ -118,4 +118,4 @@ docker compose -f backend/docker-compose.yml config --quiet
 
 ## Local vs server
 
-Audit and all implementation steps run on the local checkout. Deploys, remote migrations, and staging health checks happen only after `sh ops/staging/env-detect.sh` reports `NOVIS_WHERE=server`, following `novis-staging` (backup-first, `main` only, CI green, public-URL health). This roadmap never authorizes a production deploy.
+Audit and all implementation steps run on the local checkout. Deploys, remote migrations, and staging health checks happen only after `sh ops/staging/env-detect.sh` reports `NOWVIS_WHERE=server`, following `nowvis-staging` (backup-first, `main` only, CI green, public-URL health). This roadmap never authorizes a production deploy.

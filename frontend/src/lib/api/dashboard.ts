@@ -60,7 +60,7 @@ export async function downloadWeeklyReportPdf(studentId: string): Promise<void> 
     });
     const disposition = response.headers["content-disposition"] as string | undefined;
     const match = disposition?.match(/filename="([^"]+)"/);
-    const fileName = match?.[1] ?? `novis-weekly-${studentId.slice(0, 8)}.pdf`;
+    const fileName = match?.[1] ?? `nowvis-weekly-${studentId.slice(0, 8)}.pdf`;
     const url = URL.createObjectURL(response.data);
     const link = document.createElement("a");
     link.href = url;

@@ -4,8 +4,8 @@ import { AppShell } from "@/components/app/AppShell";
 import { AdminRefundsWorkspace } from "@/components/billing/AdminRefundsWorkspace";
 
 export const metadata: Metadata = {
-  title: "استرداد‌ها | Novis",
-  description: "بررسی درخواست‌های استرداد پرداخت در Novis",
+  title: "استرداد‌ها | Nowvis",
+  description: "بررسی درخواست‌های استرداد پرداخت در Nowvis",
 };
 
 export default function AdminRefundsPage() {

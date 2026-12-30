@@ -57,7 +57,7 @@
 
 - [ ] Full backend/frontend gates.
 - [ ] Swagger walkthrough with all new endpoints.
-- [ ] If server environment detected, follow `novis-staging` with backup-first; otherwise print the handoff commands.
+- [ ] If server environment detected, follow `nowvis-staging` with backup-first; otherwise print the handoff commands.
 
 ## Acceptance criteria
 

@@ -1,12 +1,12 @@
 #!/bin/sh
 # Weekly restore-ability check for the newest Postgres backup (issue #30).
-# Run by ops/systemd/novis-backup-verify.service (weekly timer); manual run:
+# Run by ops/systemd/nowvis-backup-verify.service (weekly timer); manual run:
 #   sh ops/postgres/verify-backup.sh
 # Picks the newest *.dump in BACKUP_DIR and verifies it via
 # restore.sh --verify (throwaway DB, dropped afterwards). No dump at all is
 # a hard failure (non-zero exit) so systemd OnFailure alerting fires.
 # Env:
-#   BACKUP_DIR   dump directory (default: /var/backups/novis; the systemd
+#   BACKUP_DIR   dump directory (default: /var/backups/nowvis; the systemd
 #                unit sets it explicitly, restore.sh semantics unchanged)
 #   RESTORE_SH   restore script override (default: sibling restore.sh) —
 #                exists so the selection logic is testable without Docker
@@ -14,7 +14,7 @@
 # which the systemd unit guarantees via WorkingDirectory.
 set -eu
 
-BACKUP_DIR="${BACKUP_DIR:-/var/backups/novis}"
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/nowvis}"
 RESTORE_SH="${RESTORE_SH:-$(dirname "$0")/restore.sh}"
 
 log() {
@@ -22,7 +22,7 @@ log() {
 }
 
 # Newest *.dump by modification time (GNU find -printf; server is Debian).
-# Filenames from backup.sh are novis-YYYYMMDD-HHMMSS.dump (no spaces), and
+# Filenames from backup.sh are nowvis-YYYYMMDD-HHMMSS.dump (no spaces), and
 # `cut -d' ' -f2-` keeps any space in a path intact regardless.
 DUMP=""
 if [ -d "$BACKUP_DIR" ]; then

@@ -7,7 +7,7 @@ DROP INDEX "knowledge_chunks_embedding_hnsw";
 -- CreateTable
 CREATE TABLE "message_threads" (
     "id" UUID NOT NULL,
-    "subject" TEXT NOT NULL DEFAULT 'پشتیبانی Novis',
+    "subject" TEXT NOT NULL DEFAULT 'پشتیبانی Nowvis',
     "created_by_user_id" UUID NOT NULL,
     "last_message_at" TIMESTAMP(3) NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

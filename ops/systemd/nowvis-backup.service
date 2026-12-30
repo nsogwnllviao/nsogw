@@ -1,28 +1,28 @@
-# Novis daily Postgres backup service (item 10 / issue #14).
-# Installed to /etc/systemd/system/novis-backup.service on the server.
+# Nowvis daily Postgres backup service (item 10 / issue #14).
+# Installed to /etc/systemd/system/nowvis-backup.service on the server.
 # Runs as root (docker access); environment sourced from the checkout's .env.staging.
-# OnFailure triggers novis-backup-alert@novis-backup.service (journal record
+# OnFailure triggers nowvis-backup-alert@nowvis-backup.service (journal record
 # + optional ALERT_WEBHOOK POST from .env.staging; issue #30).
 
 [Unit]
-Description=Novis daily Postgres backup
+Description=Nowvis daily Postgres backup
 Documentation=https://git.poorteghal.ir/novis/novis/-/blob/main/ops/postgres/README.md
 Requires=docker.service
 After=docker.service network-online.target
 Wants=network-online.target
-OnFailure=novis-backup-alert@%p.service
+OnFailure=nowvis-backup-alert@%p.service
 
 [Service]
 Type=oneshot
-WorkingDirectory=/srv/novis-staging
+WorkingDirectory=/srv/nowvis-staging
 # Source the staging env for POSTGRES_*, MINIO_*, RETENTION_DAYS, BACKUP_DIR, etc.
-EnvironmentFile=-/srv/novis-staging/.env.staging
+EnvironmentFile=-/srv/nowvis-staging/.env.staging
 # Override BACKUP_DIR to a persistent location outside the git checkout
-Environment=BACKUP_DIR=/var/backups/novis
+Environment=BACKUP_DIR=/var/backups/nowvis
 # Dumps contain PII: owner-only files (0600) and dirs (0700), issue #130.
 UMask=0077
-ExecStartPre=/bin/mkdir -p /var/backups/novis
-ExecStart=/bin/sh /srv/novis-staging/ops/postgres/backup.sh
+ExecStartPre=/bin/mkdir -p /var/backups/nowvis
+ExecStart=/bin/sh /srv/nowvis-staging/ops/postgres/backup.sh
 # Run as root for docker access; could use a dedicated user in docker group
 User=root
 Group=root

@@ -44,7 +44,7 @@ expect() { # $1 = expected exit code; stdin = exact expected stdout
   want_out=$(cat)
   # shellcheck disable=SC2086  # CASE_ENV is intentionally word-split KEY=VAL pairs
   got_out=$(cd "$CASE_DIR" && PATH="$CASE_DIR/bin:$PATH" \
-    env -u NOVIS_ENV -u NOVIS_WHERE $CASE_ENV sh env-detect.sh 2>"$CASE_DIR/stderr")
+    env -u NOWVIS_ENV -u NOWVIS_WHERE $CASE_ENV sh env-detect.sh 2>"$CASE_DIR/stderr")
   got_exit=$?
   if [ "$got_exit" -eq "$want_exit" ] && [ "$got_out" = "$want_out" ]; then
     echo "ok   - $CASE_NAME"
@@ -64,15 +64,15 @@ expect() { # $1 = expected exit code; stdin = exact expected stdout
   fi
 }
 
-# --- the reported bug: NOVIS_WHERE=server in .env.staging was "unknown" -----
+# --- the reported bug: NOWVIS_WHERE=server in .env.staging was "unknown" -----
 
-start_case ".env.staging NOVIS_WHERE=server implies staging"
+start_case ".env.staging NOWVIS_WHERE=server implies staging"
 file .env.staging <<'EOF'
-NOVIS_WHERE=server
+NOWVIS_WHERE=server
 EOF
 expect 0 <<'EOF'
-NOVIS_WHERE=server
-NOVIS_ENV=staging
+NOWVIS_WHERE=server
+NOWVIS_ENV=staging
 EOF
 
 # --- marker keeps its current priority --------------------------------------
@@ -82,8 +82,8 @@ file .server-marker <<'EOF'
 staging
 EOF
 expect 0 <<'EOF'
-NOVIS_WHERE=server
-NOVIS_ENV=staging
+NOWVIS_WHERE=server
+NOWVIS_ENV=staging
 EOF
 
 start_case ".server-marker production"
@@ -91,181 +91,181 @@ file .server-marker <<'EOF'
 production
 EOF
 expect 0 <<'EOF'
-NOVIS_WHERE=server
-NOVIS_ENV=production
+NOWVIS_WHERE=server
+NOWVIS_ENV=production
 EOF
 
 start_case ".server-marker with CRLF is trimmed"
 printf 'staging\r\n' > "$CASE_DIR/.server-marker"
 expect 0 <<'EOF'
-NOVIS_WHERE=server
-NOVIS_ENV=staging
+NOWVIS_WHERE=server
+NOWVIS_ENV=staging
 EOF
 
-# --- NOVIS_WHERE=server in .env: guide, never guess --------------------------
+# --- NOWVIS_WHERE=server in .env: guide, never guess --------------------------
 
-start_case ".env NOVIS_WHERE=server without NOVIS_ENV is not guessed"
+start_case ".env NOWVIS_WHERE=server without NOWVIS_ENV is not guessed"
 file .env <<'EOF'
-NOVIS_WHERE=server
+NOWVIS_WHERE=server
 EOF
 expect 2 <<'EOF'
-NOVIS_WHERE=server
-NOVIS_ENV=
-hint=NOVIS_WHERE=server in .env does not name an environment; set NOVIS_ENV=staging (or production) in .env/.env.staging or export it
+NOWVIS_WHERE=server
+NOWVIS_ENV=
+hint=NOWVIS_WHERE=server in .env does not name an environment; set NOWVIS_ENV=staging (or production) in .env/.env.staging or export it
 EOF
 
-start_case ".env NOVIS_WHERE=server with NOVIS_ENV=staging"
+start_case ".env NOWVIS_WHERE=server with NOWVIS_ENV=staging"
 file .env <<'EOF'
-NOVIS_WHERE=server
-NOVIS_ENV=staging
+NOWVIS_WHERE=server
+NOWVIS_ENV=staging
 EOF
 expect 0 <<'EOF'
-NOVIS_WHERE=server
-NOVIS_ENV=staging
+NOWVIS_WHERE=server
+NOWVIS_ENV=staging
 EOF
 
 # --- local ------------------------------------------------------------------
 
-start_case ".env NOVIS_WHERE=local"
+start_case ".env NOWVIS_WHERE=local"
 file .env <<'EOF'
-NOVIS_WHERE=local
+NOWVIS_WHERE=local
 EOF
 expect 0 <<'EOF'
-NOVIS_WHERE=local
-NOVIS_ENV=local
+NOWVIS_WHERE=local
+NOWVIS_ENV=local
 EOF
 
-start_case "explicit NOVIS_WHERE=local beats the containers hint"
+start_case "explicit NOWVIS_WHERE=local beats the containers hint"
 file .env <<'EOF'
-NOVIS_WHERE=local
+NOWVIS_WHERE=local
 EOF
-printf 'novis-api\nnovis-web\n' | containers
+printf 'nowvis-api\nnowvis-web\n' | containers
 expect 0 <<'EOF'
-NOVIS_WHERE=local
-NOVIS_ENV=local
+NOWVIS_WHERE=local
+NOWVIS_ENV=local
 EOF
 
 start_case "no files at all defaults to local"
 expect 0 <<'EOF'
-NOVIS_WHERE=local
-NOVIS_ENV=local
+NOWVIS_WHERE=local
+NOWVIS_ENV=local
 EOF
 
-start_case "development normalizes to local" "NOVIS_ENV=development"
+start_case "development normalizes to local" "NOWVIS_ENV=development"
 expect 0 <<'EOF'
-NOVIS_WHERE=local
-NOVIS_ENV=local
+NOWVIS_WHERE=local
+NOWVIS_ENV=local
 EOF
 
 # --- containers are the last hint only --------------------------------------
 
 start_case "containers running with nothing configured asks a human"
-printf 'novis-api\nnovis-web\n' | containers
+printf 'nowvis-api\nnowvis-web\n' | containers
 expect 2 <<'EOF'
-NOVIS_WHERE=unknown
-NOVIS_ENV=local
-hint=novis containers are running but no marker/var — confirm environment with a human
+NOWVIS_WHERE=unknown
+NOWVIS_ENV=local
+hint=nowvis containers are running but no marker/var — confirm environment with a human
 EOF
 
 # --- tolerant dotenv parsing ------------------------------------------------
 
 start_case "export, double quotes and trailing spaces"
 file .env.staging <<'EOF'
-export NOVIS_WHERE="server"   
+export NOWVIS_WHERE="server"   
 EOF
 expect 0 <<'EOF'
-NOVIS_WHERE=server
-NOVIS_ENV=staging
+NOWVIS_WHERE=server
+NOWVIS_ENV=staging
 EOF
 
 start_case "single quotes"
 file .env.staging <<'EOF'
-NOVIS_WHERE='server'
+NOWVIS_WHERE='server'
 EOF
 expect 0 <<'EOF'
-NOVIS_WHERE=server
-NOVIS_ENV=staging
+NOWVIS_WHERE=server
+NOWVIS_ENV=staging
 EOF
 
 start_case "commented line ignored, inline comment stripped"
 file .env.staging <<'EOF'
-# NOVIS_WHERE=local
-NOVIS_WHERE=server # inline comment
+# NOWVIS_WHERE=local
+NOWVIS_WHERE=server # inline comment
 EOF
 expect 0 <<'EOF'
-NOVIS_WHERE=server
-NOVIS_ENV=staging
+NOWVIS_WHERE=server
+NOWVIS_ENV=staging
 EOF
 
 start_case "CRLF line endings"
-printf 'NOVIS_WHERE=server\r\n' > "$CASE_DIR/.env.staging"
+printf 'NOWVIS_WHERE=server\r\n' > "$CASE_DIR/.env.staging"
 expect 0 <<'EOF'
-NOVIS_WHERE=server
-NOVIS_ENV=staging
+NOWVIS_WHERE=server
+NOWVIS_ENV=staging
 EOF
 
-# --- explicit NOVIS_ENV wins over the where hint -----------------------------
+# --- explicit NOWVIS_ENV wins over the where hint -----------------------------
 
-start_case "NOVIS_ENV in .env.staging wins over the where hint"
+start_case "NOWVIS_ENV in .env.staging wins over the where hint"
 file .env.staging <<'EOF'
-NOVIS_WHERE=server
-NOVIS_ENV=production
+NOWVIS_WHERE=server
+NOWVIS_ENV=production
 EOF
 expect 0 <<'EOF'
-NOVIS_WHERE=server
-NOVIS_ENV=production
+NOWVIS_WHERE=server
+NOWVIS_ENV=production
 EOF
 
-start_case "real NOVIS_ENV beats dotenv" "NOVIS_ENV=staging"
+start_case "real NOWVIS_ENV beats dotenv" "NOWVIS_ENV=staging"
 file .env <<'EOF'
-NOVIS_WHERE=local
+NOWVIS_WHERE=local
 EOF
 expect 0 <<'EOF'
-NOVIS_WHERE=server
-NOVIS_ENV=staging
+NOWVIS_WHERE=server
+NOWVIS_ENV=staging
 EOF
 
-start_case ".env where hint plus .env.staging NOVIS_ENV"
+start_case ".env where hint plus .env.staging NOWVIS_ENV"
 file .env <<'EOF'
-NOVIS_WHERE=server
+NOWVIS_WHERE=server
 EOF
 file .env.staging <<'EOF'
-NOVIS_ENV=staging
+NOWVIS_ENV=staging
 EOF
 expect 0 <<'EOF'
-NOVIS_WHERE=server
-NOVIS_ENV=staging
+NOWVIS_WHERE=server
+NOWVIS_ENV=staging
 EOF
 
 start_case ".env where hint is read before .env.staging"
 file .env <<'EOF'
-NOVIS_WHERE=local
+NOWVIS_WHERE=local
 EOF
 file .env.staging <<'EOF'
-NOVIS_WHERE=server
+NOWVIS_WHERE=server
 EOF
 expect 0 <<'EOF'
-NOVIS_WHERE=local
-NOVIS_ENV=local
+NOWVIS_WHERE=local
+NOWVIS_ENV=local
 EOF
 
 # --- invalid values are reported, not guessed -------------------------------
 
-start_case "NOVIS_WHERE=bogus is reported"
+start_case "NOWVIS_WHERE=bogus is reported"
 file .env.staging <<'EOF'
-NOVIS_WHERE=bogus
+NOWVIS_WHERE=bogus
 EOF
 expect 2 <<'EOF'
-NOVIS_WHERE=unknown
-NOVIS_ENV=
-hint=NOVIS_WHERE must be server or local (got: bogus)
+NOWVIS_WHERE=unknown
+NOWVIS_ENV=
+hint=NOWVIS_WHERE must be server or local (got: bogus)
 EOF
 
-start_case "invalid NOVIS_ENV is reported" "NOVIS_ENV=bogus"
+start_case "invalid NOWVIS_ENV is reported" "NOWVIS_ENV=bogus"
 expect 2 <<'EOF'
-NOVIS_WHERE=unknown
-NOVIS_ENV=bogus
-hint=set NOVIS_ENV or .server-marker to one of: local, staging, production
+NOWVIS_WHERE=unknown
+NOWVIS_ENV=bogus
+hint=set NOWVIS_ENV or .server-marker to one of: local, staging, production
 EOF
 
 # ---------------------------------------------------------------------------

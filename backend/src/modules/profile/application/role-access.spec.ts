@@ -10,7 +10,7 @@ const PARENT_ID = '22222222-2222-2222-2222-222222222222';
 const STUDENT_ID = '11111111-1111-1111-1111-111111111111';
 
 function auth(role: AuthUser['role'], id = PARENT_ID): AuthUser {
-  return { id, role, email: `${role}@novis.app`, status: 'active' };
+  return { id, role, email: `${role}@nowvis.app`, status: 'active' };
 }
 
 function child(verifiedAt: Date | null): LinkedChildRecord {

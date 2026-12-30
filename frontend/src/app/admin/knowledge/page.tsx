@@ -4,7 +4,7 @@ import { AppShell } from "@/components/app/AppShell";
 import { KnowledgeAdminWorkspace } from "@/components/knowledge/KnowledgeAdminWorkspace";
 
 export const metadata: Metadata = {
-  title: "دانشنامه | Novis",
+  title: "دانشنامه | Nowvis",
   description: "مدیریت منابع دانشنامه معلم هوشمند",
 };
 

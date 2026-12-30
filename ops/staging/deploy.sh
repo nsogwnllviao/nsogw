@@ -1,7 +1,7 @@
 #!/bin/sh
-# Backup-first staging deploy for Novis.
+# Backup-first staging deploy for Nowvis.
 #
-# Runs the `novis-staging` skill order, unchanged:
+# Runs the `nowvis-staging` skill order, unchanged:
 #   backup -> compose up --build -d -> nginx config test + reload
 #   -> prisma migrate deploy -> seed questions
 #   -> health via the PUBLIC domain (never container ports).
@@ -10,7 +10,7 @@
 #   1. CI deploy (Deploy Staging workflow, .github/workflows/deploy-staging.yml).
 #      It SSHes into the server checkout and runs this script from there; the
 #      script itself syncs the checkout to the deployed SHA:
-#        STAGING_DIR=/srv/novis-staging STAGING_HEALTH_URL=https://<domain> \
+#        STAGING_DIR=/srv/nowvis-staging STAGING_HEALTH_URL=https://<domain> \
 #          DEPLOY_REF=<sha> sh ops/staging/deploy.sh
 #      Bootstrap caveat: the script starts from the server checkout's on-disk
 #      copy, so a change to deploy.sh itself only takes effect from the NEXT
@@ -22,7 +22,7 @@
 # Never prints secrets; env values are only ever passed through to compose.
 set -eu
 
-STAGING_DIR="${STAGING_DIR:-/srv/novis-staging}"
+STAGING_DIR="${STAGING_DIR:-/srv/nowvis-staging}"
 DEPLOY_REF="${DEPLOY_REF:-HEAD}"
 HEALTH_URL="${STAGING_HEALTH_URL:-}"
 HEALTH_ATTEMPTS="${HEALTH_ATTEMPTS:-60}"
@@ -59,12 +59,12 @@ cd "$STAGING_DIR"
 # Environment gate (AGENTS.md: never deploy from a local/unknown checkout).
 [ -f ops/staging/env-detect.sh ] || fail "ops/staging/env-detect.sh is missing in this checkout"
 detect="$(sh ops/staging/env-detect.sh 2>/dev/null || true)"
-where="$(printf '%s\n' "$detect" | sed -n 's/^NOVIS_WHERE=//p')"
-env_name="$(printf '%s\n' "$detect" | sed -n 's/^NOVIS_ENV=//p')"
+where="$(printf '%s\n' "$detect" | sed -n 's/^NOWVIS_WHERE=//p')"
+env_name="$(printf '%s\n' "$detect" | sed -n 's/^NOWVIS_ENV=//p')"
 [ "$where" = "server" ] ||
-  fail "refusing to deploy: NOVIS_WHERE=${where:-unknown} (run ops/staging/env-detect.sh). Local checkouts never deploy."
+  fail "refusing to deploy: NOWVIS_WHERE=${where:-unknown} (run ops/staging/env-detect.sh). Local checkouts never deploy."
 [ "$env_name" = "staging" ] ||
-  fail "refusing to deploy: NOVIS_ENV=${env_name:-unknown} (production needs human CONFIRM_PROD=yes and a separate script)"
+  fail "refusing to deploy: NOWVIS_ENV=${env_name:-unknown} (production needs human CONFIRM_PROD=yes and a separate script)"
 
 if [ -n "$(git status --porcelain)" ]; then
   fail "staging checkout is dirty — commit/stash first (AGENTS.md: clean tree)"
@@ -81,7 +81,7 @@ PREV_SHA="$(git rev-parse --short HEAD)"
 git checkout --quiet --force "$DEPLOY_REF"
 DEPLOY_SHA="$(git rev-parse HEAD)"
 
-# Staging deploys main only (skill novis-staging). A rollback to an older main
+# Staging deploys main only (skill nowvis-staging). A rollback to an older main
 # commit still passes this check; a rebased/feature commit does not.
 if [ "${ALLOW_NON_MAIN:-0}" != "1" ] &&
   ! git merge-base --is-ancestor "$DEPLOY_SHA" origin/main 2>/dev/null; then
@@ -111,8 +111,8 @@ POSTGRES_USER="${POSTGRES_USER:-$(read_env_value POSTGRES_USER)}"
 POSTGRES_DB="${POSTGRES_DB:-$(read_env_value POSTGRES_DB)}"
 # Same defaults as docker-compose.yml / backup.sh, so the readiness check below
 # probes the DB the dump will actually use.
-POSTGRES_USER="${POSTGRES_USER:-novis}"
-POSTGRES_DB="${POSTGRES_DB:-novis}"
+POSTGRES_USER="${POSTGRES_USER:-nowvis}"
+POSTGRES_DB="${POSTGRES_DB:-nowvis}"
 export POSTGRES_USER POSTGRES_DB
 # backup.sh reads the rest from the environment (with dev defaults), so forward
 # the staging values too — otherwise the pre-migrate backup would upload with
@@ -164,7 +164,7 @@ compose run --rm -T storage-init >/dev/null ||
   fail "object storage did not become ready for the backup upload (check: docker compose --env-file $ENV_FILE logs storage)"
 
 sh ops/postgres/backup.sh
-BACKUP_FILE="$(ls -t backups/novis-*.dump 2>/dev/null | head -n 1 || true)"
+BACKUP_FILE="$(ls -t backups/nowvis-*.dump 2>/dev/null | head -n 1 || true)"
 log "backup file: ${BACKUP_FILE:-unknown}"
 
 # --- 2. up --------------------------------------------------------------------

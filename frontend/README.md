@@ -1,6 +1,6 @@
-# Novis Frontend
+# Nowvis Frontend
 
-Next.js app for **Novis** — AI tutoring aligned with Iranian Ministry textbooks for grades 1–12 (پایه‌های اول تا دوازدهم).
+Next.js app for **Nowvis** — AI tutoring aligned with Iranian Ministry textbooks for grades 1–12 (پایه‌های اول تا دوازدهم).
 
 ## Getting Started
 

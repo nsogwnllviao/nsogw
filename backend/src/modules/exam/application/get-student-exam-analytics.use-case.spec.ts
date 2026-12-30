@@ -11,7 +11,7 @@ const STUDENT_ID = '11111111-1111-1111-1111-111111111111';
 const student: AuthUser = {
   id: STUDENT_ID,
   role: 'student',
-  email: 'student@novis.app',
+  email: 'student@nowvis.app',
   status: 'active',
 };
 

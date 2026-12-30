@@ -124,7 +124,7 @@ async function renderExamPdf(
       doc.text(text, 48, doc.y, { width, align: 'right' });
     };
 
-    line('Novis — آزمون‌ساز', 16);
+    line('Nowvis — آزمون‌ساز', 16);
     doc.moveDown(0.4);
     line(exam.title, 14);
     line(

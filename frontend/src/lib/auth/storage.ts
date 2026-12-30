@@ -1,7 +1,7 @@
 import type { Session, User } from "@/lib/auth/types";
 
-const SESSION_KEY = "novis.auth.session";
-const COOKIE_NAME = "novis_session";
+const SESSION_KEY = "nowvis.auth.session";
+const COOKIE_NAME = "nowvis_session";
 
 type SessionListener = (session: Session | null) => void;
 

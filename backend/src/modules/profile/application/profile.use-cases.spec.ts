@@ -95,7 +95,7 @@ describe('Profile use cases', () => {
       expect(view.phone).toBe('09120000001');
       expect(view.student?.completed).toBe(true);
       expect(view.student?.grade).toBe(9);
-      expect(view.student?.inviteCode).toMatch(/^NOVIS-[A-Z0-9]{8}$/);
+      expect(view.student?.inviteCode).toMatch(/^NOWVIS-[A-Z0-9]{8}$/);
       expect(view.status).toBe('active');
     });
 
@@ -107,7 +107,7 @@ describe('Profile use cases', () => {
           {
             id: '11111111-1111-1111-1111-111111111111',
             role: 'student',
-            email: 'student@novis.app',
+            email: 'student@nowvis.app',
             status: 'pending',
           },
           {
@@ -127,7 +127,7 @@ describe('Profile use cases', () => {
             grade: 9,
             track: null,
             subjects: ['math'],
-            inviteCode: 'NOVIS-9A2K',
+            inviteCode: 'NOWVIS-9A2K',
             schoolName: null,
             birthYear: null,
             profileCompletedAt: completedAt,
@@ -139,7 +139,7 @@ describe('Profile use cases', () => {
         {
           id: '11111111-1111-1111-1111-111111111111',
           role: 'student',
-          email: 'student@novis.app',
+          email: 'student@nowvis.app',
           status: 'active',
         },
         {
@@ -149,7 +149,7 @@ describe('Profile use cases', () => {
         },
       );
 
-      expect(view.student?.inviteCode).toBe('NOVIS-9A2K');
+      expect(view.student?.inviteCode).toBe('NOWVIS-9A2K');
       expect(view.student?.subjects).toEqual(['math', 'persian']);
       expect(view.student?.completed).toBe(true);
 
@@ -166,7 +166,7 @@ describe('Profile use cases', () => {
       repo.seed(
         makeStudentUser({
           id: '44444444-4444-4444-4444-444444444444',
-          email: 'other@novis.app',
+          email: 'other@nowvis.app',
           phone: '09120000099',
         }),
       );
@@ -176,7 +176,7 @@ describe('Profile use cases', () => {
           {
             id: '11111111-1111-1111-1111-111111111111',
             role: 'student',
-            email: 'student@novis.app',
+            email: 'student@nowvis.app',
             status: 'pending',
           },
           {
@@ -196,7 +196,7 @@ describe('Profile use cases', () => {
             grade: 11,
             track: 'math-physics',
             subjects: ['math'],
-            inviteCode: 'NOVIS-9A2K',
+            inviteCode: 'NOWVIS-9A2K',
             schoolName: null,
             birthYear: null,
             profileCompletedAt: new Date(),
@@ -208,7 +208,7 @@ describe('Profile use cases', () => {
         {
           id: '11111111-1111-1111-1111-111111111111',
           role: 'student',
-          email: 'student@novis.app',
+          email: 'student@nowvis.app',
           status: 'active',
         },
         {
@@ -227,7 +227,7 @@ describe('Profile use cases', () => {
     const parentAuth = {
       id: '22222222-2222-2222-2222-222222222222',
       role: 'parent' as const,
-      email: 'parent@novis.app',
+      email: 'parent@nowvis.app',
       status: 'pending',
     };
 
@@ -249,11 +249,11 @@ describe('Profile use cases', () => {
     }
 
     it('links parent to child via a legacy 4-character invite code, pending approval (#23)', async () => {
-      const student = seedStudentWithCode('NOVIS-9A2K');
+      const student = seedStudentWithCode('NOWVIS-9A2K');
 
       const view = await updateMyProfile.execute(parentAuth, {
         fullName: 'سارا محمدی',
-        childInviteCode: 'novis-9a2k',
+        childInviteCode: 'nowvis-9a2k',
       });
 
       expect(view.parent?.completed).toBe(true);
@@ -281,11 +281,11 @@ describe('Profile use cases', () => {
     });
 
     it('links parent to child via an 8-character invite code, pending approval (#23)', async () => {
-      const student = seedStudentWithCode('NOVIS-9A2K4B8C');
+      const student = seedStudentWithCode('NOWVIS-9A2K4B8C');
 
       await updateMyProfile.execute(parentAuth, {
         fullName: 'سارا محمدی',
-        childInviteCode: 'NOVIS-9A2K4B8C',
+        childInviteCode: 'NOWVIS-9A2K4B8C',
       });
 
       const children = await getMyChildren.execute({
@@ -302,19 +302,19 @@ describe('Profile use cases', () => {
       await expect(
         updateMyProfile.execute(parentAuth, {
           fullName: 'سارا محمدی',
-          childInviteCode: 'NOVIS-ZZZZZZZZ',
+          childInviteCode: 'NOWVIS-ZZZZZZZZ',
         }),
       ).rejects.toMatchObject({ code: 'INVITE_NOT_FOUND' });
     });
 
     it('locks the parent after 5 failed invite attempts; the 6th is TOO_MANY_ATTEMPTS even with the right code (#23)', async () => {
-      seedStudentWithCode('NOVIS-9A2K4B8C');
+      seedStudentWithCode('NOWVIS-9A2K4B8C');
 
       for (let i = 0; i < INVITE_ATTEMPT_LIMIT; i += 1) {
         await expect(
           updateMyProfile.execute(parentAuth, {
             fullName: 'سارا محمدی',
-            childInviteCode: 'NOVIS-ZZZZZZZZ',
+            childInviteCode: 'NOWVIS-ZZZZZZZZ',
           }),
         ).rejects.toMatchObject({ code: 'INVITE_NOT_FOUND' });
       }
@@ -322,26 +322,26 @@ describe('Profile use cases', () => {
       await expect(
         updateMyProfile.execute(parentAuth, {
           fullName: 'سارا محمدی',
-          childInviteCode: 'NOVIS-9A2K4B8C',
+          childInviteCode: 'NOWVIS-9A2K4B8C',
         }),
       ).rejects.toMatchObject({ code: 'TOO_MANY_ATTEMPTS' });
     });
 
     it('a successful link resets the failed-attempt counter (#23)', async () => {
-      seedStudentWithCode('NOVIS-9A2K4B8C');
+      seedStudentWithCode('NOWVIS-9A2K4B8C');
 
       for (let i = 0; i < INVITE_ATTEMPT_LIMIT - 1; i += 1) {
         await expect(
           updateMyProfile.execute(parentAuth, {
             fullName: 'سارا محمدی',
-            childInviteCode: 'NOVIS-ZZZZZZZZ',
+            childInviteCode: 'NOWVIS-ZZZZZZZZ',
           }),
         ).rejects.toMatchObject({ code: 'INVITE_NOT_FOUND' });
       }
 
       await updateMyProfile.execute(parentAuth, {
         fullName: 'سارا محمدی',
-        childInviteCode: 'NOVIS-9A2K4B8C',
+        childInviteCode: 'NOWVIS-9A2K4B8C',
       });
 
       // Counter was reset: another LIMIT-1 failures still do not lock.
@@ -349,7 +349,7 @@ describe('Profile use cases', () => {
         await expect(
           updateMyProfile.execute(parentAuth, {
             fullName: 'سارا محمدی',
-            childInviteCode: 'NOVIS-ZZZZZZZZ',
+            childInviteCode: 'NOWVIS-ZZZZZZZZ',
           }),
         ).rejects.toMatchObject({ code: 'INVITE_NOT_FOUND' });
       }
@@ -360,7 +360,7 @@ describe('Profile use cases', () => {
     const studentAuth = {
       id: '11111111-1111-1111-1111-111111111111',
       role: 'student' as const,
-      email: 'student@novis.app',
+      email: 'student@nowvis.app',
       status: 'active',
     };
 
@@ -370,7 +370,7 @@ describe('Profile use cases', () => {
           grade: 9,
           track: null,
           subjects: ['math'],
-          inviteCode: 'NOVIS-9A2K4B8C',
+          inviteCode: 'NOWVIS-9A2K4B8C',
           schoolName: null,
           birthYear: null,
           profileCompletedAt: new Date(),
@@ -386,7 +386,7 @@ describe('Profile use cases', () => {
           email: parent.email,
           status: 'pending',
         },
-        { fullName: 'سارا محمدی', childInviteCode: 'NOVIS-9A2K4B8C' },
+        { fullName: 'سارا محمدی', childInviteCode: 'NOWVIS-9A2K4B8C' },
       );
       const [child] = await repo.listChildren(parent.id);
       return { student, parent, linkId: child.linkId };
@@ -427,7 +427,7 @@ describe('Profile use cases', () => {
       expect(approved.verifiedAt).not.toBeNull();
       // Verified summaries keep the full fields (review fix parity).
       expect(approved.email).toBe(student.email);
-      expect(approved.inviteCode).toBe('NOVIS-9A2K4B8C');
+      expect(approved.inviteCode).toBe('NOWVIS-9A2K4B8C');
 
       await expect(
         requireLinkedChild.execute(parentAuth, student.id),
@@ -478,7 +478,7 @@ describe('Profile use cases', () => {
         getMyChildren.execute({
           id: '11111111-1111-1111-1111-111111111111',
           role: 'student',
-          email: 'student@novis.app',
+          email: 'student@nowvis.app',
           status: 'active',
         }),
       ).rejects.toMatchObject({ code: 'FORBIDDEN' });
@@ -494,7 +494,7 @@ describe('Profile use cases', () => {
             grade: 9,
             track: null,
             subjects: ['math'],
-            inviteCode: 'NOVIS-9A2K',
+            inviteCode: 'NOWVIS-9A2K',
             schoolName: null,
             birthYear: null,
             profileCompletedAt: new Date(),
@@ -509,7 +509,7 @@ describe('Profile use cases', () => {
         fullName: 'آوا محمدی',
         grade: 9,
         subjects: ['math'],
-        inviteCode: 'NOVIS-9A2K',
+        inviteCode: 'NOWVIS-9A2K',
       });
     });
 
@@ -525,7 +525,7 @@ describe('Profile use cases', () => {
       repo.seed(
         makeStudentUser({
           id: '33333333-3333-3333-3333-333333333333',
-          email: 'peer@novis.app',
+          email: 'peer@nowvis.app',
           fullName: 'بهار احمدی',
         }),
       );
@@ -569,7 +569,7 @@ describe('Profile use cases', () => {
             grade: 9,
             track: null,
             subjects: ['math'],
-            inviteCode: 'NOVIS-9A2K',
+            inviteCode: 'NOWVIS-9A2K',
             schoolName: null,
             birthYear: null,
             profileCompletedAt: new Date(),
@@ -579,12 +579,12 @@ describe('Profile use cases', () => {
       repo.seed(
         makeStudentUser({
           id: '33333333-3333-3333-3333-333333333333',
-          email: 'peer@novis.app',
+          email: 'peer@nowvis.app',
           student: {
             grade: 9,
             track: null,
             subjects: ['math'],
-            inviteCode: 'NOVIS-PEER',
+            inviteCode: 'NOWVIS-PEER',
             schoolName: null,
             birthYear: null,
             profileCompletedAt: new Date(),
@@ -594,12 +594,12 @@ describe('Profile use cases', () => {
       repo.seed(
         makeStudentUser({
           id: '44444444-4444-4444-4444-444444444444',
-          email: 'other-grade@novis.app',
+          email: 'other-grade@nowvis.app',
           student: {
             grade: 8,
             track: null,
             subjects: ['math'],
-            inviteCode: 'NOVIS-G8',
+            inviteCode: 'NOWVIS-G8',
             schoolName: null,
             birthYear: null,
             profileCompletedAt: new Date(),
@@ -620,7 +620,7 @@ describe('Profile use cases', () => {
           grade: 9,
           track: null,
           subjects: ['math'],
-          inviteCode: 'NOVIS-9A2K',
+          inviteCode: 'NOWVIS-9A2K',
           schoolName: null,
           birthYear: null,
           profileCompletedAt: new Date(),
@@ -636,7 +636,7 @@ describe('Profile use cases', () => {
           email: parent.email,
           status: parent.status,
         },
-        { fullName: 'سارا محمدی', childInviteCode: 'NOVIS-9A2K' },
+        { fullName: 'سارا محمدی', childInviteCode: 'NOWVIS-9A2K' },
       );
       // #23: the link only counts once the student approves it.
       const [pending] = await repo.listChildren(parent.id);
@@ -668,7 +668,7 @@ describe('Profile use cases', () => {
           {
             id: '11111111-1111-1111-1111-111111111111',
             role: 'student',
-            email: 'student@novis.app',
+            email: 'student@nowvis.app',
             status: 'active',
           },
           '11111111-1111-1111-1111-111111111111',
@@ -681,7 +681,7 @@ describe('Profile use cases', () => {
           {
             id: '22222222-2222-2222-2222-222222222222',
             role: 'parent',
-            email: 'parent@novis.app',
+            email: 'parent@nowvis.app',
             status: 'active',
           },
           '11111111-1111-1111-1111-111111111111',

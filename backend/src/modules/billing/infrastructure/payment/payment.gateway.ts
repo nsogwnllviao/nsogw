@@ -27,7 +27,7 @@ export type RefundGatewayPaymentInput = {
   /** Original payment authority (ZarinPal refund refunds the whole authority). */
   authority: string;
   amountRial: number;
-  /** Novis refund-request idempotency key, forwarded for traceability. */
+  /** Nowvis refund-request idempotency key, forwarded for traceability. */
   idempotencyKey: string;
 };
 

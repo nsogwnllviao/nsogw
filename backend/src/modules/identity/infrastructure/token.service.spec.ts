@@ -7,7 +7,7 @@ import { InMemoryRefreshTokenStore } from '../testing/in-memory-refresh-token.st
 const USER = {
   id: '11111111-1111-1111-1111-111111111111',
   role: 'student',
-  email: 'student@novis.app',
+  email: 'student@nowvis.app',
 };
 
 function configService(): ConfigService {

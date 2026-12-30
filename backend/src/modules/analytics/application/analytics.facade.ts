@@ -100,7 +100,7 @@ export class AnalyticsFacade {
     const card = await this.reportCard.execute(authUser, studentId, period);
     const buffer = await renderReportCardPdf(card);
     return {
-      fileName: `novis-report-card-${studentId.slice(0, 8)}.pdf`,
+      fileName: `nowvis-report-card-${studentId.slice(0, 8)}.pdf`,
       buffer,
     };
   }

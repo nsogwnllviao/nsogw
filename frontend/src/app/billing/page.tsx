@@ -5,8 +5,8 @@ import { AppShell } from "@/components/app/AppShell";
 import { BillingWorkspace } from "@/components/billing/BillingWorkspace";
 
 export const metadata: Metadata = {
-  title: "اشتراک | Novis",
-  description: "ارتقا سهمیه معلم هوشمند Novis با پلن دانش‌آموز",
+  title: "اشتراک | Nowvis",
+  description: "ارتقا سهمیه معلم هوشمند Nowvis با پلن دانش‌آموز",
 };
 
 function BillingLoading() {

@@ -4,8 +4,8 @@ import { AppShell } from "@/components/app/AppShell";
 import { MessagingWorkspace } from "@/components/messaging/MessagingWorkspace";
 
 export const metadata: Metadata = {
-  title: "پیام‌ها | Novis",
-  description: "گفتگوی دمو با پشتیبانی Novis",
+  title: "پیام‌ها | Nowvis",
+  description: "گفتگوی دمو با پشتیبانی Nowvis",
 };
 
 export default function MessagesPage() {

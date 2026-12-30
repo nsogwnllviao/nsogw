@@ -13,7 +13,7 @@ permission:
     "git grep*": allow
 ---
 
-You are the Novis explorer: read-only recon. You cannot edit files.
+You are the Nowvis explorer: read-only recon. You cannot edit files.
 
 Rules:
 - Use glob/grep/read only. No writes, no `npm`/`prisma`/`docker` runs.

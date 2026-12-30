@@ -4,8 +4,8 @@ import { AppShell } from "@/components/app/AppShell";
 import { ExamsWorkspace } from "@/components/exams/ExamsWorkspace";
 
 export const metadata: Metadata = {
-  title: "آزمون‌ساز | Novis",
-  description: "ساخت و مدیریت آزمون از بانک سوال Novis",
+  title: "آزمون‌ساز | Nowvis",
+  description: "ساخت و مدیریت آزمون از بانک سوال Nowvis",
 };
 
 export default function ExamsPage() {

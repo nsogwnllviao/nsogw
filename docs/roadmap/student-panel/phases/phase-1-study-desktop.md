@@ -116,7 +116,7 @@ cd ../frontend && npm run lint && npm run build
 - `backend`: `npm run lint:check` clean; `npm run test:ci` 53 suites / 323 tests green; `npm run build` green; `npx prisma validate` green; `npx prisma migrate status` — 18 migrations, up to date; `NODE_ENV=test TZ=Asia/Tehran npm run test:e2e -- --runInBand --forceExit` — 10/10 green including the two new study scenarios.
 - `frontend`: `npm run lint` clean; `npm run build` green (route `/study` present).
 - root: all three `docker compose ... config --quiet` parity checks green.
-- No deploy executed: local environment only (`NOVIS_WHERE=local`). Staging/production health checks remain human-gated ops proofs; no `ops-verify` issue was recreated.
+- No deploy executed: local environment only (`NOWVIS_WHERE=local`). Staging/production health checks remain human-gated ops proofs; no `ops-verify` issue was recreated.
 
 ### Files added/updated in phase 1
 

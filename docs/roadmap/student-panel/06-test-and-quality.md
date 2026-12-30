@@ -118,7 +118,7 @@ Known flake: frontend `npm run build` can fail with `TurbopackInternalError` fro
 - [ ] `AGENTS.md` unchanged unless a new global command/env gotcha must be documented (then update it in the same PR).
 - [ ] Rollback path stated in the PR description.
 
-## 9. Code review checklist (Novis-specific)
+## 9. Code review checklist (Nowvis-specific)
 
 - [ ] Module boundary respected: no cross-module repository imports.
 - [ ] Facade method used instead of duplicating another module's logic.

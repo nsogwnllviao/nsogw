@@ -85,9 +85,9 @@ Record the answer in the phase issue before implementation.
 
 From a **local** checkout (the default): prepare code, migrations, and the exact handoff commands. Do not deploy, SSH, or run remote migrations.
 
-From the **server** checkout (`NOVIS_WHERE=server`):
+From the **server** checkout (`NOWVIS_WHERE=server`):
 
-1. `NOVIS_ENV` must be announced (staging vs production).
+1. `NOWVIS_ENV` must be announced (staging vs production).
 2. Staging: clean tree on `main`, CI green, `sh ops/postgres/backup.sh`, `docker compose ... up -d --build` via `ops/staging/deploy.sh`, then public-URL health.
 3. Production: identical order **plus** explicit human `CONFIRM_PROD=yes` for every mutating step. Never automatic.
 4. Verify: `/health`, `/ready`, login, one read endpoint, new endpoint smoke test.

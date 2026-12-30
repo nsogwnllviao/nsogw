@@ -8,7 +8,7 @@ import {
   writeSession,
 } from "./storage";
 
-const SESSION_KEY = "novis.auth.session";
+const SESSION_KEY = "nowvis.auth.session";
 
 const user: User = {
   id: "u1",
@@ -59,7 +59,7 @@ describe("auth session storage", () => {
     const session = makeSession();
     writeSession(session);
     expect(readSession()).toEqual(session);
-    expect(document.cookie).toContain("novis_session=1");
+    expect(document.cookie).toContain("nowvis_session=1");
   });
 
   it("rejects corrupt JSON and incomplete sessions", () => {

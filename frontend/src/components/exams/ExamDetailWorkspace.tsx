@@ -69,7 +69,7 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `novis-exam-${examId}.pdf`;
+      anchor.download = `nowvis-exam-${examId}.pdf`;
       anchor.click();
       URL.revokeObjectURL(url);
     } catch (err) {

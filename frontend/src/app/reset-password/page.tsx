@@ -4,8 +4,8 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
 
 export const metadata: Metadata = {
-  title: "رمز جدید | Novis",
-  description: "تعیین رمز عبور جدید حساب Novis",
+  title: "رمز جدید | Nowvis",
+  description: "تعیین رمز عبور جدید حساب Nowvis",
 };
 
 export default function ResetPasswordPage() {

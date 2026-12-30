@@ -14,7 +14,7 @@ import {
 import { DemoAutoresponder } from './demo-autoresponder';
 
 const WELCOME_MESSAGE =
-  'سلام! من پشتیبانی دموی Novis هستم. سوال خود را درباره مطالعه یا آزمونها بپرسید تا راهنمایی کنم.';
+  'سلام! من پشتیبانی دموی Nowvis هستم. سوال خود را درباره مطالعه یا آزمونها بپرسید تا راهنمایی کنم.';
 
 async function participantView(
   thread: MessagingThread,
@@ -64,7 +64,7 @@ export class GetOrCreateSupportThreadUseCase {
     if (existing) return { thread: existing, created: false };
     const thread = await this.repository.createThread({
       id: randomUUID(),
-      subject: subject?.trim().slice(0, 120) || 'پشتیبانی Novis (دمو)',
+      subject: subject?.trim().slice(0, 120) || 'پشتیبانی Nowvis (دمو)',
       studentId: authUser.id,
       supportUserId,
       welcomeContent: WELCOME_MESSAGE,

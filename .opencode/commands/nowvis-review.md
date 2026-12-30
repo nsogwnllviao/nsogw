@@ -1,6 +1,6 @@
 ---
 description: Standards and security review of the current diff against AGENTS.md and the item issue.
-agent: novis-reviewer
+agent: nowvis-reviewer
 subtask: true
 ---
 

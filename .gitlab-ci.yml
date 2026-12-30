@@ -1,9 +1,9 @@
-# Novis CI/CD — GitLab (self-hosted: git.poorteghal.ir)
+# Nowvis CI/CD — GitLab (self-hosted: git.poorteghal.ir)
 #
 # Replaces the former `.github/workflows/ci.yml` after the GitHub -> GitLab move.
 # Job parity is intentional: backend / frontend / integration / docker / security + a staging
 # deploy job. Production stays OUT of CI on purpose: it needs human
-# `CONFIRM_PROD=yes` per deploy (AGENTS.md), same as the `novis-staging` skill.
+# `CONFIRM_PROD=yes` per deploy (AGENTS.md), same as the `nowvis-staging` skill.
 #
 # Runner requirement: Docker executor (+ privileged dind for the `docker` job),
 # see ops/ci/README.md. All values below are fake/test-only; the pipeline needs
@@ -36,14 +36,14 @@ variables:
   PORT: '3001'
   API_PREFIX: api/v1
   CORS_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
-  DATABASE_URL: postgresql://novis:novis@127.0.0.1:5432/novis?schema=public
+  DATABASE_URL: postgresql://nowvis:nowvis@127.0.0.1:5432/nowvis?schema=public
   REDIS_HOST: localhost
   REDIS_PORT: '6379'
   REDIS_URL: redis://localhost:6379
   MINIO_ENDPOINT: localhost
   MINIO_API_PORT: '9000'
-  MINIO_BUCKET: novis
-  MINIO_ROOT_USER: novisminio
+  MINIO_BUCKET: nowvis
+  MINIO_ROOT_USER: nowvisminio
   MINIO_ROOT_PASSWORD: ci_minio_secret
   MINIO_USE_SSL: 'false'
   OCR_PROVIDER: fake
@@ -84,7 +84,7 @@ variables:
   image: node:22-bookworm
   timeout: 20m
   tags:
-    - novis
+    - nowvis
   cache:
     key:
       prefix: npm
@@ -98,7 +98,7 @@ variables:
   image: node:22-bookworm
   timeout: 15m
   tags:
-    - novis
+    - nowvis
   cache:
     key:
       prefix: npm
@@ -173,7 +173,7 @@ docker:
   image: docker:27-cli
   timeout: 40m
   tags:
-    - novis
+    - nowvis
   services:
     # The runner must be privileged for dind.
     - name: docker:27-dind
@@ -231,13 +231,13 @@ docker:
       docker buildx build --load --progress=plain \
         --cache-from type=local,src=.cache/buildx/api \
         --cache-to type=local,dest=.cache/buildx/api-new,mode=min \
-        -f backend/Dockerfile -t novis-api:ci ./backend
+        -f backend/Dockerfile -t nowvis-api:ci ./backend
       rm -rf .cache/buildx/api && mv .cache/buildx/api-new .cache/buildx/api
     - |
       docker buildx build --load --progress=plain \
         --cache-from type=local,src=.cache/buildx/web \
         --cache-to type=local,dest=.cache/buildx/web-new,mode=min \
-        -f frontend/Dockerfile -t novis-web:ci \
+        -f frontend/Dockerfile -t nowvis-web:ci \
         --build-arg NEXT_PUBLIC_API_URL="$NEXT_PUBLIC_API_URL" \
         --build-arg NEXT_PUBLIC_API_STREAM_URL="$NEXT_PUBLIC_API_STREAM_URL" \
         --build-arg API_PROXY_TARGET="$API_PROXY_TARGET" \
@@ -258,11 +258,11 @@ integration:
   variables:
     NODE_ENV: test
     FF_NETWORK_PER_BUILD: 'true'
-    POSTGRES_USER: novis
-    POSTGRES_PASSWORD: novis
-    POSTGRES_DB: novis
+    POSTGRES_USER: nowvis
+    POSTGRES_PASSWORD: nowvis
+    POSTGRES_DB: nowvis
     # GitLab services are reachable by alias on the job network (no published ports).
-    DATABASE_URL: postgresql://novis:novis@postgres:5432/novis?schema=public
+    DATABASE_URL: postgresql://nowvis:nowvis@postgres:5432/nowvis?schema=public
   script:
     - cd backend
     - npm ci
@@ -283,7 +283,7 @@ integration:
 
 # --- deploy ------------------------------------------------------------------
 
-# Staging only, mirroring the `novis-staging` skill exactly: backup -> up ->
+# Staging only, mirroring the `nowvis-staging` skill exactly: backup -> up ->
 # migrate -> seed -> public-domain health. Needs a SHELL runner on the staging
 # host (tags: [staging]) because it drives that host's docker/compose stack —
 # a dind runner would deploy into its own throwaway daemon.
@@ -293,7 +293,7 @@ deploy_staging:
     - staging
   timeout: 45m
   interruptible: false
-  resource_group: novis-staging # one deploy at a time on the staging host
+  resource_group: nowvis-staging # one deploy at a time on the staging host
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: manual

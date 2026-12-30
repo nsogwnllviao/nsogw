@@ -2,7 +2,7 @@ import { validateEnv } from './env.validation';
 
 function baseEnv(overrides: Record<string, unknown> = {}) {
   return {
-    DATABASE_URL: 'postgresql://novis:novis@localhost:5432/novis',
+    DATABASE_URL: 'postgresql://nowvis:nowvis@localhost:5432/nowvis',
     MINIO_ROOT_PASSWORD: 'minio-secret',
     JWT_ACCESS_SECRET: 'access-secret-16',
     JWT_REFRESH_SECRET: 'refresh-secret-16',
@@ -19,8 +19,8 @@ function productionEnv(overrides: Record<string, unknown> = {}) {
     NODE_ENV: 'production',
     PAYMENT_PROVIDER: 'zarinpal',
     ZARINPAL_MERCHANT_ID: 'merchant-id-value',
-    API_PUBLIC_URL: 'https://api.novis.app',
-    APP_PUBLIC_URL: 'https://novis.app',
+    API_PUBLIC_URL: 'https://api.nowvis.app',
+    APP_PUBLIC_URL: 'https://nowvis.app',
     JWT_ACCESS_SECRET: PROD_ACCESS_SECRET,
     JWT_REFRESH_SECRET: PROD_REFRESH_SECRET,
     ...overrides,
@@ -43,7 +43,7 @@ describe('validateEnv billing (production)', () => {
   it('rejects a public http callback URL in production', () => {
     expect(() =>
       validateEnv(
-        productionEnv({ API_PUBLIC_URL: 'http://staging.novis.app' }),
+        productionEnv({ API_PUBLIC_URL: 'http://staging.nowvis.app' }),
       ),
     ).toThrow(/API_PUBLIC_URL must be https/);
   });

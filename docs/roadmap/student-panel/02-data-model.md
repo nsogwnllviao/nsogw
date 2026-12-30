@@ -11,7 +11,7 @@ npx prisma generate
 npx prisma validate
 ```
 
-For staging later: backup first (`sh ops/postgres/backup.sh`), then `npx prisma migrate deploy` per `novis-staging`. Do not run remote migrations from a local checkout.
+For staging later: backup first (`sh ops/postgres/backup.sh`), then `npx prisma migrate deploy` per `nowvis-staging`. Do not run remote migrations from a local checkout.
 
 ## 1. Study sessions and plans (phase 0/1/4)
 
@@ -331,7 +331,7 @@ enum ThreadParticipantRole {
 
 model MessageThread {
   id              String    @id @default(uuid()) @db.Uuid
-  subject         String    @default("پشتیبانی Novis")
+  subject         String    @default("پشتیبانی Nowvis")
   createdByUserId String    @map("created_by_user_id") @db.Uuid
   lastMessageAt   DateTime  @map("last_message_at")
   createdAt       DateTime  @default(now()) @map("created_at")

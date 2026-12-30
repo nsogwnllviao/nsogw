@@ -5,8 +5,8 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { RegisterForm } from "@/components/auth/RegisterForm";
 
 export const metadata: Metadata = {
-  title: "ثبت‌نام | Novis",
-  description: "ساخت حساب رایگان دانش‌آموز یا ولی در Novis",
+  title: "ثبت‌نام | Nowvis",
+  description: "ساخت حساب رایگان دانش‌آموز یا ولی در Nowvis",
 };
 
 export default function RegisterPage() {

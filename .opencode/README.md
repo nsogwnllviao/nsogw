@@ -1,4 +1,4 @@
-# Novis multi-agent workflow (OpenCode)
+# Nowvis multi-agent workflow (OpenCode)
 
 ## Project recap
 
@@ -19,13 +19,13 @@ agent prompts only add role-specific deltas.
 
 | Agent | Mode | Model | Owns |
 |---|---|---|---|
-| `novis-orchestrator` | primary (default) | opencode-go/muse-spark-1.3-contributor | plan, decompose, dispatch, conflict resolution, final gate |
-| `novis-backend` | subagent | opencode-go/muse-spark-1.3-contributor | `backend/**`, `prisma/**` |
-| `novis-frontend` | subagent | opencode-go/muse-spark-1.3-contributor | `frontend/**` |
-| `novis-explorer` | subagent, read-only | opencode-go/beam-contributor | recon, `file:line` findings |
-| `novis-reviewer` | subagent, read-only | opencode-go/muse-spark-1.3-contributor | standards + security gate |
-| `novis-ops` | subagent, read-only | opencode-go/beam-contributor | CI-parity verification |
-| `novis-deploy` | subagent, no edits | opencode-go/beam-contributor | staging deploy on server (backup-first), handoff print on local |
+| `nowvis-orchestrator` | primary (default) | opencode-go/muse-spark-1.3-contributor | plan, decompose, dispatch, conflict resolution, final gate |
+| `nowvis-backend` | subagent | opencode-go/muse-spark-1.3-contributor | `backend/**`, `prisma/**` |
+| `nowvis-frontend` | subagent | opencode-go/muse-spark-1.3-contributor | `frontend/**` |
+| `nowvis-explorer` | subagent, read-only | opencode-go/beam-contributor | recon, `file:line` findings |
+| `nowvis-reviewer` | subagent, read-only | opencode-go/muse-spark-1.3-contributor | standards + security gate |
+| `nowvis-ops` | subagent, read-only | opencode-go/beam-contributor | CI-parity verification |
+| `nowvis-deploy` | subagent, no edits | opencode-go/beam-contributor | staging deploy on server (backup-first), handoff print on local |
 
 Model rationale: strong model (Spark) where reasoning matters
 (decomposition, NestJS/Next.js implementation, security review); fast
@@ -40,29 +40,29 @@ subtask with a sync check.
 ## Standard flow
 
 ```
-/novis-task <item or issue, e.g. "item 10" / "#3">
+/nowvis-task <item or issue, e.g. "item 10" / "#3">
   orchestrator → explorer (scout) → backend + frontend (parallel,
     contract-first) → reviewer → ops → report
-/novis-next            # next open launch-gate issue in order → task flow above,
-                       # then deploy via @novis-deploy (server/staging) or print
+/nowvis-next            # next open launch-gate issue in order → task flow above,
+                       # then deploy via @nowvis-deploy (server/staging) or print
                        # the server handoff (local)
-/novis-review [scope]   # read-only gate, VERDICT + fix table
-/novis-verify [e2e]     # CI parity sweep, no edits
+/nowvis-review [scope]   # read-only gate, VERDICT + fix table
+/nowvis-verify [e2e]     # CI parity sweep, no edits
 ```
 
-Environment rule: `novis-env` skill decides local vs server on every run
+Environment rule: `nowvis-env` skill decides local vs server on every run
 that may touch staging/prod. Local = prepare + print handoff, never deploy.
-Staging flow lives in the `novis-staging` skill, `ops/staging/README.md`,
-and `.env.staging.example`; `@novis-deploy` executes it after green gates.
+Staging flow lives in the `nowvis-staging` skill, `ops/staging/README.md`,
+and `.env.staging.example`; `@nowvis-deploy` executes it after green gates.
 
-Manual equivalent: `@novis-backend …`, `@novis-frontend …`, etc.
+Manual equivalent: `@nowvis-backend …`, `@nowvis-frontend …`, etc.
 Subagents return short handoffs (files, behavior, test evidence,
 open questions) — never full file dumps.
 
 ## Files
 
 - `opencode.json` — default model `opencode-go/muse-spark-1.3-contributor`,
-  `small_model: opencode-go/beam-contributor`, `default_agent: novis-orchestrator`,
+  `small_model: opencode-go/beam-contributor`, `default_agent: nowvis-orchestrator`,
   `instructions: [AGENTS.md]`, safe bash baseline (`ask` default, allowlist for
   lint/test/build/prisma/compose, `rm -rf` denied).
 - Model policy (owner decision, 2026-10-27): every request runs on one of
@@ -73,9 +73,9 @@ open questions) — never full file dumps.
   `beam-free` was removed from the live catalog). IDs are verified against
   the live model catalog — never use the retired `opencode/muse-spark-1.3-contributor-free`
   or `opencode/space-bunny-free`.
-- `.opencode/agents/novis-*.md` — role prompts with scoped permissions.
-- `.opencode/commands/novis-{task,next,verify,review}.md` — slash commands.
-- `.opencode/skills/novis-{env,staging}/SKILL.md` — env detection + staging deploy.
+- `.opencode/agents/nowvis-*.md` — role prompts with scoped permissions.
+- `.opencode/commands/nowvis-{task,next,verify,review}.md` — slash commands.
+- `.opencode/skills/nowvis-{env,staging}/SKILL.md` — env detection + staging deploy.
 - `ops/staging/{README.md,env-detect.sh}` + `.env.staging.example` — server guide.
 
 ## Maintenance

@@ -11,11 +11,11 @@ import {
 const stagingConfig: MinioStorageConfig = {
   endpoint: 'storage',
   port: 9000,
-  bucket: 'novis',
+  bucket: 'nowvis',
   accessKey: 'test-access-key',
   secretKey: 'test-secret-key',
   useSsl: false,
-  publicEndpoint: 'novis.avyd.ir',
+  publicEndpoint: 'nowvis.avyd.ir',
   publicPort: 443,
   publicUseSsl: true,
   signedUrlTtlSeconds: 900,
@@ -48,7 +48,7 @@ describe('MinioObjectStorage public signed URL origin', () => {
 
     const url = await storage.getSignedGetUrl('homework/u1/c1/a1.jpg');
 
-    expect(url.startsWith('https://novis.avyd.ir/novis/')).toBe(true);
+    expect(url.startsWith('https://nowvis.avyd.ir/nowvis/')).toBe(true);
     expect(url).not.toContain(':443');
   });
 
@@ -61,7 +61,7 @@ describe('MinioObjectStorage public signed URL origin', () => {
     const url = await storage.getSignedGetUrl('homework/u1/c1/a1.jpg');
 
     // The mixed-content bug from #119: https app, http media URL.
-    expect(url.startsWith('http://novis.avyd.ir:443/novis/')).toBe(true);
+    expect(url.startsWith('http://nowvis.avyd.ir:443/nowvis/')).toBe(true);
   });
 
   it('omits :80 for plain http on the default port', async () => {
@@ -73,7 +73,7 @@ describe('MinioObjectStorage public signed URL origin', () => {
 
     const url = await storage.getSignedGetUrl('homework/u1/c1/a1.jpg');
 
-    expect(url.startsWith('http://novis.avyd.ir/novis/')).toBe(true);
+    expect(url.startsWith('http://nowvis.avyd.ir/nowvis/')).toBe(true);
     expect(url).not.toContain(':80');
   });
 });

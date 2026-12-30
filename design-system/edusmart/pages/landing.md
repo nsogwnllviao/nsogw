@@ -1,11 +1,11 @@
-# Landing Page Override — Novis
+# Landing Page Override — Nowvis
 
 **Overrides Master for:** `/` marketing landing  
 **Updated:** 2026-08-04 (modern redesign)
 
 ## Brand
 
-- English: **Novis**
+- English: **Nowvis**
 - Persian: **نوویس**
 
 ## Page Job

@@ -4,7 +4,7 @@ import { assertCanManageExamAttempts, assertCanTakeExam } from './exam-access';
 const student = (id: string): AuthUser => ({
   id,
   role: 'student',
-  email: `${id}@novis.app`,
+  email: `${id}@nowvis.app`,
   status: 'active',
 });
 
@@ -82,7 +82,7 @@ describe('exam access policy', () => {
     const teacher: AuthUser = {
       id: 'teacher-1',
       role: 'teacher',
-      email: 't@novis.app',
+      email: 't@nowvis.app',
       status: 'active',
     };
     expect(() =>

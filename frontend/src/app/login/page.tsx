@@ -6,15 +6,15 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { LoginForm } from "@/components/auth/LoginForm";
 
 export const metadata: Metadata = {
-  title: "ورود | Novis",
-  description: "ورود به حساب کاربری Novis",
+  title: "ورود | Nowvis",
+  description: "ورود به حساب کاربری Nowvis",
 };
 
 export default function LoginPage() {
   return (
     <AuthGuard guestOnly>
       <AuthShell
-        title="ورود به Novis"
+        title="ورود به Nowvis"
         subtitle="با ایمیل و رمز عبور وارد شوید."
         footer={
           <>

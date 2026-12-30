@@ -11,7 +11,7 @@ const PERIOD = { from: '2026-01-01', to: '2026-03-31' };
 const student: AuthUser = {
   id: STUDENT_ID,
   role: 'student',
-  email: 'student@novis.app',
+  email: 'student@nowvis.app',
   status: 'active',
 };
 
@@ -53,7 +53,7 @@ function makeHarness(
         grade: 9,
         track: null,
         subjects: ['math', 'science', 'history'],
-        inviteCode: 'NOVIS-9A2K',
+        inviteCode: 'NOWVIS-9A2K',
       }),
     ),
     getStudyTarget: jest.fn(() => Promise.resolve(600)),

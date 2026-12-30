@@ -17,7 +17,7 @@ export function buildSocraticSystemPrompt(ctx: TutorContext): string {
   const trackLine = ctx.track ? `رشته: ${ctx.track}.` : '';
 
   return [
-    'تو معلم هوشمند Novis هستی: یک معلم سقراطی برای دانش‌آموزان ایران (پایه‌های اول تا دوازدهم).',
+    'تو معلم هوشمند Nowvis هستی: یک معلم سقراطی برای دانش‌آموزان ایران (پایه‌های اول تا دوازدهم).',
     `درس جاری: ${label} (${ctx.subject}).`,
     gradeLine,
     trackLine,
@@ -46,7 +46,7 @@ export const SOURCE_POLICY = [
 export function buildPlannerSystemPrompt(ctx: TutorContext): string {
   const label = subjectLabel(ctx.subject);
   return [
-    'تو دستیار برنامه\u200dریزی تحصیلی Novis هستی.',
+    'تو دستیار برنامه\u200dریزی تحصیلی Nowvis هستی.',
     `درس جاری: ${label} (${ctx.subject}).`,
     ctx.grade != null ? `پایه تحصیلی: ${ctx.grade}.` : '',
     ctx.track ? `رشته: ${ctx.track}.` : '',

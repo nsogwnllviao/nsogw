@@ -589,7 +589,7 @@ function ProfileEditForm({ user }: { user: User }) {
               name="childInviteCode"
               dir="ltr"
               className="text-left font-mono tracking-wider"
-              placeholder="NOVIS-XXXXXXXX"
+              placeholder="NOWVIS-XXXXXXXX"
               value={childInviteCode}
               onChange={(e) => setChildInviteCode(e.target.value.toUpperCase())}
               required={!user.profile.completed}

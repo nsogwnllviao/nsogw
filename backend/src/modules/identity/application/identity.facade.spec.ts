@@ -14,7 +14,7 @@ const USER_ID = '11111111-1111-1111-1111-111111111111';
 
 const profile: UserProfileView = {
   id: USER_ID,
-  email: 'student@novis.app',
+  email: 'student@nowvis.app',
   phone: null,
   fullName: 'Test Student',
   role: 'student',
@@ -28,7 +28,7 @@ const profile: UserProfileView = {
     grade: 9,
     track: null,
     subjects: [],
-    inviteCode: 'NOVIS-TEST',
+    inviteCode: 'NOWVIS-TEST',
     schoolName: null,
     birthYear: null,
     completed: true,
@@ -44,7 +44,7 @@ function setup(status: 'active' | 'suspended' | 'inactive' | null) {
           ? {
               id: USER_ID,
               role: 'student',
-              email: 'student@novis.app',
+              email: 'student@nowvis.app',
               status,
               fullName: 'Test Student',
               emailVerifiedAt: new Date('2026-08-01T00:00:00.000Z'),
@@ -159,7 +159,7 @@ describe('IdentityFacade.refresh', () => {
       expect.objectContaining({
         id: USER_ID,
         role: 'student',
-        email: 'student@novis.app',
+        email: 'student@nowvis.app',
         status: 'active',
       }),
     );
@@ -184,13 +184,13 @@ describe('IdentityFacade.register', () => {
     prisma.user.create.mockResolvedValue({
       id: USER_ID,
       role: 'student',
-      email: 'new@novis.app',
+      email: 'new@nowvis.app',
       fullName: 'New Student',
     });
     sendMail.mockRejectedValue(new Error('smtp down'));
 
     const result = await facade.register({
-      email: 'new@novis.app',
+      email: 'new@nowvis.app',
       password: 'password1',
       fullName: 'New Student',
       role: 'student',
@@ -206,7 +206,7 @@ describe('IdentityFacade.register', () => {
     );
     expect(sendMail).toHaveBeenCalledTimes(1);
     const verifyMail = sendMail.mock.calls[0]?.[0];
-    expect(verifyMail?.to).toBe('new@novis.app');
+    expect(verifyMail?.to).toBe('new@nowvis.app');
     expect(verifyMail?.text).toContain('/verify-email?token=');
   });
 
@@ -216,7 +216,7 @@ describe('IdentityFacade.register', () => {
 
     await expect(
       facade.register({
-        email: 'new@novis.app',
+        email: 'new@nowvis.app',
         password: 'password1',
         fullName: 'New Student',
         role: 'student',
@@ -232,7 +232,7 @@ describe('IdentityFacade.register', () => {
 
     await expect(
       facade.register({
-        email: 'parent@novis.app',
+        email: 'parent@nowvis.app',
         password: 'password1',
         fullName: 'Parent User',
         role: 'parent',
@@ -248,12 +248,12 @@ describe('IdentityFacade.register', () => {
     prisma.user.create.mockResolvedValue({
       id: USER_ID,
       role: 'student',
-      email: 'new@novis.app',
+      email: 'new@nowvis.app',
       fullName: 'New Student',
     });
 
     await facade.register({
-      email: 'new@novis.app',
+      email: 'new@nowvis.app',
       password: 'password1',
       fullName: 'New Student',
       role: 'student',
@@ -276,7 +276,7 @@ describe('IdentityFacade.register', () => {
 
     await expect(
       facade.register({
-        email: 'new@novis.app',
+        email: 'new@nowvis.app',
         password: 'password1',
         fullName: 'New Student',
         role: 'student',
@@ -296,7 +296,7 @@ describe('IdentityFacade.register', () => {
     prisma.user.findUnique.mockResolvedValue({
       id: USER_ID,
       role: 'student',
-      email: 'student@novis.app',
+      email: 'student@nowvis.app',
       status: 'active',
       fullName: 'Test Student',
       emailVerifiedAt: null,
@@ -304,7 +304,7 @@ describe('IdentityFacade.register', () => {
 
     await expect(
       facade.register({
-        email: 'student@novis.app',
+        email: 'student@nowvis.app',
         password: 'password1',
         fullName: 'Test Student',
         role: 'student',
@@ -331,7 +331,7 @@ describe('IdentityFacade.register', () => {
 
     await expect(
       facade.register({
-        email: 'new@novis.app',
+        email: 'new@nowvis.app',
         password: 'password1',
         fullName: 'New Student',
         role: 'student',
@@ -350,7 +350,7 @@ describe('IdentityFacade.resendVerification', () => {
       facade.resendVerification({
         id: USER_ID,
         role: 'student',
-        email: 'student@novis.app',
+        email: 'student@nowvis.app',
         status: 'active',
       }),
     ).resolves.toEqual({ ok: true });
@@ -364,7 +364,7 @@ describe('IdentityFacade.requestPasswordReset', () => {
     const { facade, prisma, sendMail, issueToken } = setup(null);
 
     await expect(
-      facade.requestPasswordReset('missing@novis.app'),
+      facade.requestPasswordReset('missing@nowvis.app'),
     ).resolves.toEqual({ ok: true });
     expect(prisma.user.findUnique).toHaveBeenCalled();
     expect(issueToken).not.toHaveBeenCalled();
@@ -375,7 +375,7 @@ describe('IdentityFacade.requestPasswordReset', () => {
     const { facade, sendMail, issueToken } = setup('active');
 
     await expect(
-      facade.requestPasswordReset('student@novis.app'),
+      facade.requestPasswordReset('student@nowvis.app'),
     ).resolves.toEqual({ ok: true });
     expect(issueToken).toHaveBeenCalledWith(
       USER_ID,
@@ -384,8 +384,8 @@ describe('IdentityFacade.requestPasswordReset', () => {
     );
     expect(sendMail).toHaveBeenCalledTimes(1);
     const resetMail = sendMail.mock.calls[0]?.[0];
-    expect(resetMail?.to).toBe('student@novis.app');
-    expect(resetMail?.subject).toContain('Novis');
+    expect(resetMail?.to).toBe('student@nowvis.app');
+    expect(resetMail?.subject).toContain('Nowvis');
     expect(resetMail?.text).toContain('/reset-password?token=');
     expect(resetMail?.text).not.toContain('accessToken');
     expect(resetMail?.text).not.toMatch(/eyJ/);
@@ -395,13 +395,13 @@ describe('IdentityFacade.requestPasswordReset', () => {
     const { facade, prisma, sendMail, issueToken } = setup('active');
     prisma.user.findUnique.mockResolvedValue({
       id: USER_ID,
-      email: 'student@novis.app',
+      email: 'student@nowvis.app',
       fullName: 'Test Student',
       emailVerifiedAt: null,
     });
 
     await expect(
-      facade.requestPasswordReset('student@novis.app'),
+      facade.requestPasswordReset('student@nowvis.app'),
     ).resolves.toEqual({ ok: true });
     expect(issueToken).not.toHaveBeenCalled();
     expect(sendMail).not.toHaveBeenCalled();
@@ -471,13 +471,13 @@ describe('IdentityFacade mail failures (#114)', () => {
     prisma.user.create.mockResolvedValue({
       id: USER_ID,
       role: 'student',
-      email: 'new@novis.app',
+      email: 'new@nowvis.app',
       fullName: 'New Student',
     });
     sendMail.mockRejectedValue(new Error('smtp down'));
 
     await facade.register({
-      email: 'new@novis.app',
+      email: 'new@nowvis.app',
       password: 'password1',
       fullName: 'New Student',
       role: 'student',
@@ -487,7 +487,7 @@ describe('IdentityFacade mail failures (#114)', () => {
 
     const logged = JSON.stringify(errorLog.mock.calls);
     expect(logged).toContain('Failed to send transactional email');
-    expect(logged).not.toContain('new@novis.app');
+    expect(logged).not.toContain('new@nowvis.app');
     expect(logged).toContain('smtp down');
   });
 
@@ -500,15 +500,15 @@ describe('IdentityFacade mail failures (#114)', () => {
     prisma.user.create.mockResolvedValue({
       id: USER_ID,
       role: 'student',
-      email: 'new@novis.app',
+      email: 'new@nowvis.app',
       fullName: 'New Student',
     });
     sendMail.mockRejectedValue(
-      new Error('550 <new@novis.app> rejected by relay (code 550)'),
+      new Error('550 <new@nowvis.app> rejected by relay (code 550)'),
     );
 
     await facade.register({
-      email: 'new@novis.app',
+      email: 'new@nowvis.app',
       password: 'password1',
       fullName: 'New Student',
       role: 'student',
@@ -517,7 +517,7 @@ describe('IdentityFacade mail failures (#114)', () => {
     });
 
     const logged = JSON.stringify(errorLog.mock.calls);
-    expect(logged).not.toContain('new@novis.app');
+    expect(logged).not.toContain('new@nowvis.app');
     expect(logged).toContain('550');
     expect(logged).toContain('rejected by relay');
     expect(logged).toContain('Failed to send transactional email');

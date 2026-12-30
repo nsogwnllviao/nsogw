@@ -1,6 +1,6 @@
-# Novis Backend
+# Nowvis Backend
 
-NestJS modular monolith for the Edu Smart / Novis platform (Scope 1).
+NestJS modular monolith for the Edu Smart / Nowvis platform (Scope 1).
 
 ## Stack
 

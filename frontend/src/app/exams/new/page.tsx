@@ -4,7 +4,7 @@ import { AppShell } from "@/components/app/AppShell";
 import { ExamBuilderWorkspace } from "@/components/exams/ExamBuilderWorkspace";
 
 export const metadata: Metadata = {
-  title: "ساخت آزمون | Novis",
+  title: "ساخت آزمون | Nowvis",
   description: "ساخت آزمون از بانک سوال یا تولید خودکار",
 };
 

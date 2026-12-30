@@ -3,8 +3,8 @@ import { LegalPage } from "@/components/legal/LegalPage";
 import { TERMS_SECTIONS } from "@/lib/legal/documents";
 
 export const metadata: Metadata = {
-  title: "قوانین استفاده | Novis",
-  description: "شرایط استفاده از حساب و اشتراک Novis برای دانش‌آموز و ولی",
+  title: "قوانین استفاده | Nowvis",
+  description: "شرایط استفاده از حساب و اشتراک Nowvis برای دانش‌آموز و ولی",
 };
 
 export default function TermsRoute() {

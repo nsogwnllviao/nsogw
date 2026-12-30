@@ -478,7 +478,7 @@ export function buildProgressDashboard(
         (topic) =>
           `تمرکز روی ${topic.topic} (${subjectLabel(topic.subject)}) — ${topic.mastery}٪`,
       ),
-    fileName: `novis-weekly-${fileSlug(input.studentId)}.pdf`,
+    fileName: `nowvis-weekly-${fileSlug(input.studentId)}.pdf`,
   };
 
   return {

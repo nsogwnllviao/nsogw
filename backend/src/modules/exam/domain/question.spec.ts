@@ -14,28 +14,28 @@ import { makeQuestion } from '../testing/in-memory-exam.repository';
 const TEACHER: AuthUser = {
   id: '33333333-3333-3333-3333-333333333333',
   role: 'teacher',
-  email: 'teacher@novis.app',
+  email: 'teacher@nowvis.app',
   status: 'active',
 };
 
 const OTHER_TEACHER: AuthUser = {
   id: '44444444-4444-4444-4444-444444444444',
   role: 'teacher',
-  email: 'other@novis.app',
+  email: 'other@nowvis.app',
   status: 'active',
 };
 
 const STUDENT: AuthUser = {
   id: '11111111-1111-1111-1111-111111111111',
   role: 'student',
-  email: 'student@novis.app',
+  email: 'student@nowvis.app',
   status: 'active',
 };
 
 const ADMIN: AuthUser = {
   id: '55555555-5555-5555-5555-555555555555',
   role: 'school_admin',
-  email: 'admin@novis.app',
+  email: 'admin@nowvis.app',
   status: 'active',
 };
 

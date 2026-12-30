@@ -18,7 +18,7 @@ const STUDENT_ID = '11111111-1111-1111-1111-111111111111';
 const ADMIN_ID = '55555555-5555-5555-5555-555555555555';
 
 function auth(id: string, role: AuthUser['role']): AuthUser {
-  return { id, role, email: `${role}@novis.app`, status: 'active' };
+  return { id, role, email: `${role}@nowvis.app`, status: 'active' };
 }
 
 const teacher = () => auth(TEACHER_ID, 'teacher');

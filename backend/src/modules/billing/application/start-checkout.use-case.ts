@@ -67,7 +67,7 @@ export class StartCheckoutUseCase {
 
     const created = await this.gateway.createPayment({
       amountRial: tomanToRial(plan.amountToman),
-      description: `اشتراک Novis — ${plan.nameFa}`,
+      description: `اشتراک Nowvis — ${plan.nameFa}`,
       callbackUrl,
       paymentId,
       email: authUser.email,

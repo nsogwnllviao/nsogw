@@ -4,8 +4,8 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { VerifyEmailForm } from "@/components/auth/VerifyEmailForm";
 
 export const metadata: Metadata = {
-  title: "تأیید ایمیل | Novis",
-  description: "تأیید نشانی ایمیل حساب Novis",
+  title: "تأیید ایمیل | Nowvis",
+  description: "تأیید نشانی ایمیل حساب Nowvis",
 };
 
 export default function VerifyEmailPage() {

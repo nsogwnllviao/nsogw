@@ -2,7 +2,7 @@ import configuration from './configuration';
 import { validateEnv } from './env.validation';
 
 const REQUIRED_ENV = {
-  DATABASE_URL: 'postgresql://novis:novis@localhost:5432/novis',
+  DATABASE_URL: 'postgresql://nowvis:nowvis@localhost:5432/nowvis',
   MINIO_ROOT_PASSWORD: 'minio-secret',
   JWT_ACCESS_SECRET: 'access-secret-16',
   JWT_REFRESH_SECRET: 'refresh-secret-16',
@@ -14,8 +14,8 @@ const PRODUCTION_ENV = {
   NODE_ENV: 'production',
   PAYMENT_PROVIDER: 'zarinpal',
   ZARINPAL_MERCHANT_ID: 'merchant-id-value',
-  API_PUBLIC_URL: 'https://api.novis.app',
-  APP_PUBLIC_URL: 'https://novis.app',
+  API_PUBLIC_URL: 'https://api.nowvis.app',
+  APP_PUBLIC_URL: 'https://nowvis.app',
   JWT_ACCESS_SECRET: 'prod-access-secret-0123456789abcdef',
   JWT_REFRESH_SECRET: 'prod-refresh-secret-0123456789abcde',
 };

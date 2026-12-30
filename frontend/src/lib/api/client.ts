@@ -12,7 +12,7 @@ import {
 } from "@/lib/api/types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
-const REFRESH_LOCK_KEY = "novis.auth.refresh.lock";
+const REFRESH_LOCK_KEY = "nowvis.auth.refresh.lock";
 const REFRESH_LOCK_TTL_MS = 10_000;
 const REFRESH_LOCK_POLL_MS = 50;
 

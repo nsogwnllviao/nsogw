@@ -67,7 +67,7 @@
 ### 7. PDF (optional in this phase)
 
 - [ ] Single-attempt result PDF using the existing font/RTL helper. *(deferred — optional in this phase)*
-- [ ] Filename: `novis-exam-result-<attemptSlug>.pdf`.
+- [ ] Filename: `nowvis-exam-result-<attemptSlug>.pdf`.
 
 ### 8. E2E
 
@@ -111,5 +111,5 @@ cd ../frontend && npm run lint && npm run build
 - Additive route `GET /exams/available` lists ready public/cohort/owned exams for the take tab using the key-free taker serializer.
 - Contract decisions: `percent = score / maxScore` rounded to 2 decimals with essay points retained in `maxScore`; essays are never auto-scored (`grader=null`, `isCorrect=null`, pending flag in the result); cohort = same grade as the exam and the intended student's track when known; `answersSavedAt = attempt.updatedAt`; `POST attempts` returns 201 for a new attempt and 200 when resuming an active one.
 - Frontend: `ExamTabs` (mine/take/analytics), `/exams/[id]/take` with navigator + timer + 1.8s debounced autosave + submit confirm + unload guard, `/exams/attempts/[attemptId]/result`, `/exams/analysis`, start CTA on exam detail with key hidden from students, and real desktop widgets.
-- Verification (local, `NOVIS_WHERE=local`): backend `npm run lint:check`, `npm run test:ci` (58 suites / 345 tests), compile check via `npx tsc -p tsconfig.build.json --noEmit`, `npx prisma validate`, and e2e (11/11, including the full public-exam flow) all green; frontend `npm run lint` and `npm run build` green with all three new routes. `npm run build` on backend was not run because `backend/dist` is root-owned on this machine (EACCES); the same TypeScript compile was verified with `tsc --noEmit`.
+- Verification (local, `NOWVIS_WHERE=local`): backend `npm run lint:check`, `npm run test:ci` (58 suites / 345 tests), compile check via `npx tsc -p tsconfig.build.json --noEmit`, `npx prisma validate`, and e2e (11/11, including the full public-exam flow) all green; frontend `npm run lint` and `npm run build` green with all three new routes. `npm run build` on backend was not run because `backend/dist` is root-owned on this machine (EACCES); the same TypeScript compile was verified with `tsc --noEmit`.
 - No deploy or remote migration was run. Optional single-attempt PDF remains deferred.

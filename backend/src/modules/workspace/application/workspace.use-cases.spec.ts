@@ -38,7 +38,7 @@ function studentAuth(id = STUDENT_ID): AuthUser {
   return {
     id,
     role: 'student',
-    email: 'student@novis.app',
+    email: 'student@nowvis.app',
     status: 'active',
   };
 }
@@ -47,7 +47,7 @@ function parentAuth(): AuthUser {
   return {
     id: PARENT_ID,
     role: 'parent',
-    email: 'parent@novis.app',
+    email: 'parent@nowvis.app',
     status: 'active',
   };
 }
@@ -60,7 +60,7 @@ function seedFamily(profiles: InMemoryProfileRepository): void {
         grade: 9,
         track: null,
         subjects: ['math'],
-        inviteCode: 'NOVIS-9A2K',
+        inviteCode: 'NOWVIS-9A2K',
         schoolName: null,
         birthYear: null,
         profileCompletedAt: new Date(),
@@ -71,13 +71,13 @@ function seedFamily(profiles: InMemoryProfileRepository): void {
   profiles.seed(
     makeStudentUser({
       id: OTHER_ID,
-      email: 'other@novis.app',
+      email: 'other@nowvis.app',
       status: 'active',
       student: {
         grade: 8,
         track: null,
         subjects: ['math'],
-        inviteCode: 'NOVIS-OTHR',
+        inviteCode: 'NOWVIS-OTHR',
         schoolName: null,
         birthYear: null,
         profileCompletedAt: new Date(),

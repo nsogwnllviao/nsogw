@@ -3,7 +3,7 @@ import { subjectLabel } from './subjects';
 export function welcomeMessageContent(subject: string): string {
   const label = subjectLabel(subject);
   return [
-    `سلام! من معلم هوشمند Novis هستم. امروز روی درس ${label} کار می‌کنیم (پوشش پایه‌های اول تا دوازدهم).`,
+    `سلام! من معلم هوشمند Nowvis هستم. امروز روی درس ${label} کار می‌کنیم (پوشش پایه‌های اول تا دوازدهم).`,
     '',
     'سوالت را بپرس؛ من قدم‌به‌قدم راهنمایی می‌کنم تا خودت به جواب برسی — نه اینکه جواب را یک‌جا بدهم.',
   ].join('\n');

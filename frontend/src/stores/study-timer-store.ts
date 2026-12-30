@@ -133,7 +133,7 @@ export const useStudyTimerStore = create<TimerState>()(
         return outcome.result;
       },
     }),
-    { name: "novis-study-timer" },
+    { name: "nowvis-study-timer" },
   ),
 );
 

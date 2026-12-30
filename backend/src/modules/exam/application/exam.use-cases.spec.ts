@@ -24,7 +24,7 @@ function studentAuth(): AuthUser {
   return {
     id: STUDENT_ID,
     role: 'student',
-    email: 'student@novis.app',
+    email: 'student@nowvis.app',
     status: 'active',
   };
 }
@@ -33,7 +33,7 @@ function teacherAuth(): AuthUser {
   return {
     id: TEACHER_ID,
     role: 'teacher',
-    email: 'teacher@novis.app',
+    email: 'teacher@nowvis.app',
     status: 'active',
   };
 }

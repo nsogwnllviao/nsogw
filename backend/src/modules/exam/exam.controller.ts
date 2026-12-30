@@ -106,7 +106,7 @@ export class ExamController {
     void reply
       .header(
         'Content-Disposition',
-        `attachment; filename="novis-exam-${id}.pdf"`,
+        `attachment; filename="nowvis-exam-${id}.pdf"`,
       )
       .send(buffer);
   }

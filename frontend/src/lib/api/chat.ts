@@ -110,7 +110,7 @@ export async function exportConversation(conversationId: string): Promise<void> 
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `novis-chat-${conversationId.slice(0, 8)}.txt`;
+    link.download = `nowvis-chat-${conversationId.slice(0, 8)}.txt`;
     link.click();
     URL.revokeObjectURL(url);
   } catch (error) {

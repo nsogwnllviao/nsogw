@@ -13,7 +13,7 @@ const STUDENT_ID = '11111111-1111-1111-1111-111111111111';
 const WEEK = '2026-12-12';
 
 function studentAuth(id = STUDENT_ID): AuthUser {
-  return { id, role: 'student', email: 'student@novis.app', status: 'active' };
+  return { id, role: 'student', email: 'student@nowvis.app', status: 'active' };
 }
 
 function item(overrides: Partial<StudyPlanItemInput> = {}): StudyPlanItemInput {

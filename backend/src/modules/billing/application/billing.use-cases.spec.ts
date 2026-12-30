@@ -50,7 +50,7 @@ function studentAuth(id = STUDENT_ID): AuthUser {
   return {
     id,
     role: 'student',
-    email: 'student@novis.app',
+    email: 'student@nowvis.app',
     status: 'active',
   };
 }
@@ -59,7 +59,7 @@ function parentAuth(): AuthUser {
   return {
     id: PARENT_ID,
     role: 'parent',
-    email: 'parent@novis.app',
+    email: 'parent@nowvis.app',
     status: 'active',
   };
 }
@@ -90,7 +90,7 @@ function seedFamily(profiles: InMemoryProfileRepository): void {
         grade: 9,
         track: null,
         subjects: ['math'],
-        inviteCode: 'NOVIS-9A2K',
+        inviteCode: 'NOWVIS-9A2K',
         schoolName: null,
         birthYear: null,
         profileCompletedAt: new Date(),
@@ -101,13 +101,13 @@ function seedFamily(profiles: InMemoryProfileRepository): void {
   profiles.seed(
     makeStudentUser({
       id: OTHER_ID,
-      email: 'other@novis.app',
+      email: 'other@nowvis.app',
       status: 'active',
       student: {
         grade: 8,
         track: null,
         subjects: ['math'],
-        inviteCode: 'NOVIS-OTHR',
+        inviteCode: 'NOWVIS-OTHR',
         schoolName: null,
         birthYear: null,
         profileCompletedAt: new Date(),
@@ -380,7 +380,7 @@ describe('Billing use cases', () => {
     });
     expect(await facade.getReceipt(studentAuth())).toEqual(paid.receipt);
     expect(mailer.sent).toHaveLength(1);
-    expect(mailer.sent[0]?.to).toBe('student@novis.app');
+    expect(mailer.sent[0]?.to).toBe('student@nowvis.app');
     expect(mailer.sent[0]?.text).toContain('۷۰۰٬۰۰۰ تومان');
     expect(mailer.sent[0]?.text).toContain('پلن دانش‌آموز ماهانه');
     expect(mailer.sent[0]?.text).toContain(checkout.authority);
@@ -428,7 +428,7 @@ describe('Billing use cases', () => {
           grade: 9,
           track: null,
           subjects: ['math'],
-          inviteCode: 'NOVIS-9A2K',
+          inviteCode: 'NOWVIS-9A2K',
           schoolName: null,
           birthYear: null,
           profileCompletedAt: new Date(),
@@ -504,7 +504,7 @@ describe('Billing use cases', () => {
     const first = await facade.sendExpiryReminders(now);
     expect(first.sent).toBe(1);
     expect(mailer.sent).toHaveLength(1);
-    expect(mailer.sent[0]?.to).toBe('student@novis.app');
+    expect(mailer.sent[0]?.to).toBe('student@nowvis.app');
     expect(mailer.sent[0]?.subject).toContain('انقضا');
     expect(mailer.sent[0]?.text).toContain('/billing');
     expect(mailer.sent[0]?.text).toContain('۱۰ سوال');

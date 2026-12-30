@@ -21,8 +21,8 @@ export default registerAs('app', () => ({
   minio: {
     endpoint: process.env.MINIO_ENDPOINT ?? 'localhost',
     port: Number(process.env.MINIO_API_PORT ?? 9000),
-    bucket: process.env.MINIO_BUCKET ?? 'novis',
-    accessKey: process.env.MINIO_ROOT_USER ?? 'novisminio',
+    bucket: process.env.MINIO_BUCKET ?? 'nowvis',
+    accessKey: process.env.MINIO_ROOT_USER ?? 'nowvisminio',
     secretKey: process.env.MINIO_ROOT_PASSWORD,
     useSsl: process.env.MINIO_USE_SSL === 'true',
     publicEndpoint:
@@ -112,7 +112,7 @@ export default registerAs('app', () => ({
     user: process.env.MAIL_USER ?? '',
     password: process.env.MAIL_PASSWORD ?? '',
     secure: process.env.MAIL_SECURE === 'true',
-    from: process.env.MAIL_FROM ?? 'Novis <noreply@novis.app>',
+    from: process.env.MAIL_FROM ?? 'Nowvis <noreply@nowvis.app>',
     tlsServername: process.env.MAIL_TLS_SERVERNAME ?? '',
     // SMTP timeouts (#123); see env.validation.ts.
     connectionTimeoutMs: Number(

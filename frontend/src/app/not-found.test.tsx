@@ -24,7 +24,7 @@ describe("root not-found (#43)", () => {
   });
 
   it("sets the Persian page title", () => {
-    expect(metadata.title).toBe("پیدا نشد | Novis");
+    expect(metadata.title).toBe("پیدا نشد | Nowvis");
   });
 });
 

@@ -3,8 +3,8 @@ import { Compass } from "lucide-react";
 import { RecoveryActions } from "@/components/app/RecoveryActions";
 
 export const metadata: Metadata = {
-  title: "پیدا نشد | Novis",
-  description: "این صفحه در Novis وجود ندارد یا جابه‌جا شده است.",
+  title: "پیدا نشد | Nowvis",
+  description: "این صفحه در Nowvis وجود ندارد یا جابه‌جا شده است.",
 };
 
 /**

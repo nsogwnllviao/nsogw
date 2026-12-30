@@ -1,6 +1,6 @@
-# معماری فنی پلتفرم Novis (وضعیت پیاده‌سازی‌شده)
+# معماری فنی پلتفرم Nowvis (وضعیت پیاده‌سازی‌شده)
 
-**محصول:** Novis (نوویس) — پلتفرم هوشمند آموزشی پایه‌های اول تا دوازدهم  
+**محصول:** Nowvis (نوویس) — پلتفرم هوشمند آموزشی پایه‌های اول تا دوازدهم  
 **مخاطبان:** تیم توسعه، Tech Lead، DevOps، مالک محصول  
 **وضعیت سند:** معماری as-built اسکوپ ۱ (B2C دانش‌آموز و ولی)  
 **تاریخ:** مرداد ۱۴۰۵  
@@ -12,7 +12,7 @@
 
 ## ۱. خلاصه اجرایی
 
-Novis امروز یک **مونولیت ماژولار (Modular Monolith)** است:
+Nowvis امروز یک **مونولیت ماژولار (Modular Monolith)** است:
 
 | لایه | فناوری واقعی |
 |---|---|
@@ -29,7 +29,7 @@ Novis امروز یک **مونولیت ماژولار (Modular Monolith)** اس�
 
 - ثبت‌نام / ورود / نوسازی نشست / خروج / درخواست بازیابی رمز (بدون ارسال ایمیل)
 - پروفایل و onboarding دانش‌آموز (پایه، رشته، دروس، کد دعوت)
-- پیوند ولی ↔ فرزند با کد `NOVIS-XXXX`
+- پیوند ولی ↔ فرزند با کد `NOWVIS-XXXX`
 - معلم هوشمند سقراطی با سهمیه روزانه از پلن (رایگان ۱۰ / دانش‌آموز ۵۰)، آپلود عکس تکلیف، OCR فارسی، استریم SSE
 - پلن B2C ماهانه/سالانه با checkout زرین‌پال (یا درگاه جعلی در توسعه)
 - داشبورد پیشرفت دانش‌آموز و ولی (امتیاز از سیگنال گفتگو، نه آزمون جدا)
@@ -51,7 +51,7 @@ flowchart TB
     WEB["Next.js PWA<br/>localhost:3000"]
   end
 
-  subgraph Backend["Novis API — NestJS + Fastify<br/>localhost:3001"]
+  subgraph Backend["Nowvis API — NestJS + Fastify<br/>localhost:3001"]
     ID[Identity]
     PR[Profile]
     MED[Media]
@@ -64,7 +64,7 @@ flowchart TB
   PG[(PostgreSQL 16)]
   LLM["LLM سازگار با OpenAI<br/>مثلاً GapGPT / OpenAI"]
   RD[(Redis 7 — آماده‌سازی)]
-  MN[(RustFS — باکت novis)]
+  MN[(RustFS — باکت nowvis)]
 
   S --> WEB
   P --> WEB
@@ -112,7 +112,7 @@ flowchart TB
 | PostgreSQL ۱۶ + pgvector | **در حال استفاده** — منبع حقیقت |
 | Prisma ۷ + `@prisma/adapter-pg` | **در حال استفاده** — migration در `backend/prisma/migrations` |
 | Redis ۷ | کانتینر و env آماده؛ **کد اپ هنوز به Redis وصل نیست** |
-| RustFS | باکت `novis`؛ **MediaModule** با URL امضاشده و آپلود jpeg/png/webp تا ۵ MiB |
+| RustFS | باکت `nowvis`؛ **MediaModule** با URL امضاشده و آپلود jpeg/png/webp تا ۵ MiB |
 | BullMQ / ioredis | در `package.json` هستند؛ **worker / صف در src نیست** (OCR هم‌زمان در HTTP) |
 | Refresh session | **PostgreSQL** `refresh_sessions` — چرخش jti، خانواده نشست، grace ۱۰ ثانیه؛ Redis هنوز به اپ وصل نیست |
 
@@ -207,11 +207,11 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-  U[کاربر] --> WEB["novis-web :3000"]
-  WEB -->|"API_PROXY_TARGET=http://api:3001"| API["novis-api :3001"]
-  API --> PG[(novis-postgres)]
-  API --> RD[(novis-redis)]
-  API --> MN[(novis-minio)]
+  U[کاربر] --> WEB["nowvis-web :3000"]
+  WEB -->|"API_PROXY_TARGET=http://api:3001"| API["nowvis-api :3001"]
+  API --> PG[(nowvis-postgres)]
+  API --> RD[(nowvis-redis)]
+  API --> MN[(nowvis-minio)]
   INIT[minio-init] --> MN
   API -->|"healthcheck GET /health"| API
   WEB -->|"healthcheck GET /"| WEB
@@ -360,7 +360,7 @@ Facade عمومی (`ProfileFacade`):
 - پایه ۱–۱۲؛ رشته اجباری برای ۱۰–۱۲: `math-physics`، `experimental`، `humanities`، `islamic`
 - حداقل یک درس تمرکز
 - موبایل ایران: `09xxxxxxxxx` و یکتا
-- کد دعوت دانش‌آموز: `NOVIS-` + ۴ کاراکتر از الفبای بدون ابهام؛ هنگام تکمیل پروفایل دانش‌آموز تخصیص می‌یابد
+- کد دعوت دانش‌آموز: `NOWVIS-` + ۴ کاراکتر از الفبای بدون ابهام؛ هنگام تکمیل پروفایل دانش‌آموز تخصیص می‌یابد
 - ولی با `childInviteCode` به دانش‌آموز وصل می‌شود؛ رکورد `parent_student_links` با `relation=parent`
 
 تکمیل پروفایل:
@@ -488,7 +488,7 @@ sequenceDiagram
   FE->>API: register email/password/fullName/role
   API->>DB: INSERT users + students|parents
   API-->>FE: accessToken, refreshToken, expiresAt, user
-  FE->>FE: localStorage novis.auth.session
+  FE->>FE: localStorage nowvis.auth.session
   alt پروفایل ناقص
     FE->>U: /profile
     U->>API: PATCH /api/v1/me
@@ -498,7 +498,7 @@ sequenceDiagram
   FE->>API: GET /dashboard/student یا /dashboard/parent/:id
 ```
 
-نشست کلاینت: `localStorage` کلید `novis.auth.session` شامل access، refresh، `expiresAt` و user. کوکی `novis_session=1` فقط پرچم UX است، نه محل توکن.
+نشست کلاینت: `localStorage` کلید `nowvis.auth.session` شامل access، refresh، `expiresAt` و user. کوکی `nowvis_session=1` فقط پرچم UX است، نه محل توکن.
 
 Axios روی ۴۰۱ (غیر از login/register/refresh/logout/password) یک‌بار `POST /auth/refresh` می‌زند (قفل بین‌تب + coalescing داخل تب) و درخواست اصلی را تکرار می‌کند. پس از پاسخ، `patchSessionUser` از `localStorage` تازه می‌خواند تا توکن چرخیده‌شده بازنویسی نشود. اگر refresh شکست بخورد ولی تب دیگر توکن را عوض کرده باشد، همان نشست استفاده می‌شود؛ وگرنه نشست پاک می‌شود.
 
@@ -508,7 +508,7 @@ Axios روی ۴۰۱ (غیر از login/register/refresh/logout/password) یک‌
 
 ```mermaid
 flowchart LR
-  ST[دانش‌آموز تکمیل پروفایل] --> CODE["invite_code = NOVIS-XXXX"]
+  ST[دانش‌آموز تکمیل پروفایل] --> CODE["invite_code = NOWVIS-XXXX"]
   PAR[ولی PATCH /me با childInviteCode] --> FIND[findStudentIdByInviteCode]
   FIND --> LINK["INSERT parent_student_links"]
   LINK --> DASH[داشبورد ولی و PDF]
@@ -744,7 +744,7 @@ PaymentStatus:       pending | paid | failed
 ### ۱۰.۶ Redis و RustFS
 
 - Redis: AOF روشن در Compose؛ **کد اپ هنوز وصل نیست**. نشست refresh در Postgres است. مناسب آینده برای rate limit / کش.
-- RustFS: باکت `novis`؛ **MediaModule** آپلود jpeg/png/webp تا ۵ MiB و URL امضاشده برای مرورگر. `MINIO_ENDPOINT` برای اتصال API و `MINIO_PUBLIC_ENDPOINT` برای امضای URL مرورگر (هاست داخلی Docker در مرورگر کار نمی‌کند).
+- RustFS: باکت `nowvis`؛ **MediaModule** آپلود jpeg/png/webp تا ۵ MiB و URL امضاشده برای مرورگر. `MINIO_ENDPOINT` برای اتصال API و `MINIO_PUBLIC_ENDPOINT` برای امضای URL مرورگر (هاست داخلی Docker در مرورگر کار نمی‌کند).
 
 ---
 

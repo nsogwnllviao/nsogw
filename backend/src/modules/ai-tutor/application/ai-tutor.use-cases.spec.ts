@@ -42,7 +42,7 @@ function studentAuth(id = STUDENT_ID): AuthUser {
   return {
     id,
     role: 'student',
-    email: 'student@novis.app',
+    email: 'student@nowvis.app',
     status: 'active',
   };
 }
@@ -51,7 +51,7 @@ function parentAuth(): AuthUser {
   return {
     id: '22222222-2222-2222-2222-222222222222',
     role: 'parent',
-    email: 'parent@novis.app',
+    email: 'parent@nowvis.app',
     status: 'active',
   };
 }
@@ -82,7 +82,7 @@ describe('AI Tutor use cases', () => {
           grade: 9,
           track: null,
           subjects: ['math'],
-          inviteCode: 'NOVIS-9A2K',
+          inviteCode: 'NOWVIS-9A2K',
           schoolName: null,
           birthYear: null,
           profileCompletedAt: new Date(),
@@ -93,7 +93,7 @@ describe('AI Tutor use cases', () => {
     profiles.seed(
       makeStudentUser({
         id: OTHER_ID,
-        email: 'other@novis.app',
+        email: 'other@nowvis.app',
         status: 'active',
       }),
     );

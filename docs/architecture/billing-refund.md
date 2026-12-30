@@ -22,7 +22,7 @@ human approves; only then does the system call the gateway.
 
 Status is visible to the payer via `GET /billing/refunds` (and the billing
 page panel) and to support via `GET /billing/admin/refunds` (admin page
-`/admin/refunds`). There is no separate support role in Novis; support =
+`/admin/refunds`). There is no separate support role in Nowvis; support =
 `platform_admin` for now.
 
 ## Eligibility (checked at request AND at approval)

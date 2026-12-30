@@ -72,7 +72,7 @@ class TestAuthGuard implements CanActivate {
     request[AUTH_USER_KEY] = {
       id,
       role: role as AuthUser['role'],
-      email: `${role}@novis.app`,
+      email: `${role}@nowvis.app`,
       status: 'active',
     };
     return true;
@@ -95,7 +95,7 @@ describe('BillingController (http)', () => {
           grade: 9,
           track: null,
           subjects: ['math'],
-          inviteCode: 'NOVIS-9A2K',
+          inviteCode: 'NOWVIS-9A2K',
           schoolName: null,
           birthYear: null,
           profileCompletedAt: new Date(),
@@ -399,16 +399,16 @@ describe('BillingController (http)', () => {
                 'app.nodeEnv': 'production',
                 'app.apiPrefix': 'api/v1',
                 'app.billing.provider': 'zarinpal',
-                'app.billing.apiPublicUrl': 'https://api.novis.app',
-                'app.billing.appPublicUrl': 'https://novis.app',
+                'app.billing.apiPublicUrl': 'https://api.nowvis.app',
+                'app.billing.appPublicUrl': 'https://nowvis.app',
               })[key],
             getOrThrow: (key: string) => {
               const value = {
                 'app.nodeEnv': 'production',
                 'app.apiPrefix': 'api/v1',
                 'app.billing.provider': 'zarinpal',
-                'app.billing.apiPublicUrl': 'https://api.novis.app',
-                'app.billing.appPublicUrl': 'https://novis.app',
+                'app.billing.apiPublicUrl': 'https://api.nowvis.app',
+                'app.billing.appPublicUrl': 'https://nowvis.app',
               }[key];
               if (value == null) throw new Error(`missing ${key}`);
               return value;

@@ -4,7 +4,7 @@ import { AppShell } from "@/components/app/AppShell";
 import { ExamTakeWorkspace } from "@/components/exams/ExamTakeWorkspace";
 
 export const metadata: Metadata = {
-  title: "شرکت در آزمون | Novis",
+  title: "شرکت در آزمون | Nowvis",
   description: "پاسخگویی به سوالات آزمون و ارسال آن",
 };
 

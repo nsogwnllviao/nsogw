@@ -3,7 +3,7 @@ import { LegalPage } from "@/components/legal/LegalPage";
 import { PRIVACY_SECTIONS } from "@/lib/legal/documents";
 
 export const metadata: Metadata = {
-  title: "حریم خصوصی | Novis",
+  title: "حریم خصوصی | Nowvis",
   description:
     "سیاست حداقل داده، رضایت ولی برای دانش‌آموز زیر ۱۸ سال، و عدم افشای متن گفتگو",
 };

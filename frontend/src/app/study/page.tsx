@@ -4,7 +4,7 @@ import { AppShell } from "@/components/app/AppShell";
 import { StudyWorkspace } from "@/components/study/StudyWorkspace";
 
 export const metadata: Metadata = {
-  title: "مطالعه | Novis",
+  title: "مطالعه | Nowvis",
   description: "ثبت جلسات مطالعه، زمانسنج و آمار هفتگی و ماهانه",
 };
 

@@ -37,7 +37,7 @@ export function AppHeader() {
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-deep text-on-primary">
             <Sparkles className="h-4 w-4" aria-hidden />
           </span>
-          <span className="font-display truncate text-base font-bold sm:text-lg">Novis</span>
+          <span className="font-display truncate text-base font-bold sm:text-lg">Nowvis</span>
         </Link>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">

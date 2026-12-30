@@ -4,7 +4,7 @@ import { AppShell } from "@/components/app/AppShell";
 import { QuestionEditorWorkspace } from "@/components/exams/QuestionEditorWorkspace";
 
 export const metadata: Metadata = {
-  title: "ویرایش سوال | Novis",
+  title: "ویرایش سوال | Nowvis",
   description: "ویرایش سوال بانک",
 };
 
