@@ -10,12 +10,11 @@
 # landing on `main` after CI went green is never deployed untested (#19).
 #
 # Required repository secrets (Settings > Secrets and variables > Actions):
-#   STAGING_SSH_KEY   ed25519 private key whose public half is in the
-#                     staging server's /root/.ssh/authorized_keys
-#   STAGING_HOST      staging hostname (nowvis.avyd.ir)
-#   STAGING_USER      ssh user (root)
-#   STAGING_SSH_PORT  ssh port (9011 on this server; workflow defaults below
-#                     cover root/9011 if the vars are ever unset)
+#   STAGING_SSH_KEY   ed25519 private key whose public half is restricted in
+#                     the nowvis user's ~/.ssh/authorized_keys (forced command)
+#   STAGING_HOST      hostname (nowvis.com)
+#   STAGING_USER      ssh user (nowvis; forced command runs the deploy script)
+#   STAGING_SSH_PORT  ssh port (9011 on this server; defaults cover 9011)
 name: Deploy Staging
 
 on:
@@ -107,5 +106,5 @@ jobs:
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
             -o GlobalKnownHostsFile=/dev/null \
-            "${STAGING_USER:-root}@${STAGING_HOST}" \
-            "cd /root/srv/nowvis && STAGING_DIR=/root/srv/nowvis STAGING_HEALTH_URL=https://nowvis.avyd.ir DEPLOY_REF=$DEPLOY_TARGET_SHA sh ops/staging/deploy.sh"
+            "${STAGING_USER:-nowvis}@${STAGING_HOST}" \
+            "cd /home/nowvis/nowvis && STAGING_DIR=/home/nowvis/nowvis STAGING_HEALTH_URL=https://nowvis.com DEPLOY_REF=$DEPLOY_TARGET_SHA sh ops/staging/deploy.sh"
