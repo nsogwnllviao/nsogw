@@ -127,4 +127,11 @@ describe('exam analytics domain', () => {
       { topic: 'معادله', answered: 5, correctRate: 60 },
     ]);
   });
+
+  it('keeps topicRates legacy shape without student-only grouping fields', () => {
+    const [row] = topicRates(questions, attempts);
+    expect(row).toEqual({ topic: 'معادله', answered: 5, correctRate: 60 });
+    expect('subject' in row).toBe(false);
+    expect('misconceptions' in row).toBe(false);
+  });
 });

@@ -3,6 +3,7 @@ import type { AuthUser } from '../../../common/auth';
 import { ProfileFacade } from '../../profile/application/profile.facade';
 import {
   attemptPercent,
+  questionAnalysis,
   tehranDayKey,
   topicRates,
   type TopicRateView,
@@ -125,14 +126,39 @@ export class GetStudentExamAnalyticsUseCase {
         attempts: row.count,
       }));
 
+    // WS3 learning-path grouping hints, always present on student topics:
+    // - subject: exam.subject of the largest-answered contributor exam for
+    //   the topic (answered > 0 only; ties keep the smallest examId because
+    //   exams are scanned in examId order and only a strictly larger
+    //   answered count replaces the winner). Null when no contributor
+    //   answered or the winning exam's subject is missing/blank.
+    // - misconceptions: distinct trimmed non-empty per-question
+    //   misconceptions in the topic, ordered by frequency (questions
+    //   yielding the same text) desc, then first-seen in that same scan
+    //   (examId asc, then sortOrder via questionAnalysis), capped at 2.
     const topics = new Map<string, TopicRateView>();
-    for (const [examId, exam] of examById) {
+    const subjectWinner = new Map<
+      string,
+      { answered: number; subject: string | null }
+    >();
+    const misconceptionCounts = new Map<
+      string,
+      Map<string, { count: number; firstSeen: number }>
+    >();
+    let misconceptionSeq = 0;
+    const sortedExams = [...examById.entries()].sort(([a], [b]) =>
+      a < b ? -1 : a > b ? 1 : 0,
+    );
+    for (const [examId, exam] of sortedExams) {
       const attempts = submitted.filter((attempt) => attempt.examId === examId);
-      for (const row of topicRates(exam.questions ?? [], attempts)) {
+      const questions = exam.questions ?? [];
+      for (const row of topicRates(questions, attempts)) {
         const merged = topics.get(row.topic) ?? {
           topic: row.topic,
           correctRate: 0,
           answered: 0,
+          subject: null,
+          misconceptions: [],
         };
         const total =
           merged.correctRate * merged.answered + row.correctRate * row.answered;
@@ -140,7 +166,53 @@ export class GetStudentExamAnalyticsUseCase {
         merged.correctRate =
           merged.answered > 0 ? round2(total / merged.answered) : 0;
         topics.set(row.topic, merged);
+        if (row.answered > 0) {
+          const winner = subjectWinner.get(row.topic);
+          if (!winner || row.answered > winner.answered) {
+            const rawSubject = exam.subject;
+            const subject =
+              typeof rawSubject === 'string' && rawSubject.trim().length > 0
+                ? rawSubject.trim()
+                : null;
+            subjectWinner.set(row.topic, {
+              answered: row.answered,
+              subject,
+            });
+          }
+        }
       }
+      if (questions.length > 0) {
+        const topicByQuestionId = new Map(
+          questions.map((link) => [link.id, link.question.topic || 'سایر']),
+        );
+        for (const analysis of questionAnalysis(questions, attempts)) {
+          const topic = topicByQuestionId.get(analysis.examQuestionId);
+          if (!topic) continue;
+          const text = analysis.misconception?.trim() ?? '';
+          if (!text) continue;
+          let byText = misconceptionCounts.get(topic);
+          if (!byText) {
+            byText = new Map();
+            misconceptionCounts.set(topic, byText);
+          }
+          const entry = byText.get(text);
+          if (entry) entry.count += 1;
+          else byText.set(text, { count: 1, firstSeen: misconceptionSeq++ });
+        }
+      }
+    }
+    for (const merged of topics.values()) {
+      merged.subject = subjectWinner.get(merged.topic)?.subject ?? null;
+      const byText = misconceptionCounts.get(merged.topic);
+      merged.misconceptions = byText
+        ? [...byText.entries()]
+            .sort(
+              (a, b) =>
+                b[1].count - a[1].count || a[1].firstSeen - b[1].firstSeen,
+            )
+            .slice(0, 2)
+            .map(([text]) => text)
+        : [];
     }
 
     const timed = submitted.filter(
