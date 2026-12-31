@@ -9,7 +9,6 @@ import {
   type ReactNode,
 } from "react";
 import { deriveFieldAria, type FieldControlProps } from "@/lib/a11y/form-field";
-import type { UserRole } from "@/lib/auth/types";
 
 type FieldProps = {
   label: string;
@@ -146,50 +145,5 @@ export function ConsentCheckbox({ checked, onChange, children }: ConsentCheckbox
       />
       <span className="text-muted-fg">{children}</span>
     </label>
-  );
-}
-
-type RoleToggleProps = {
-  value: UserRole;
-  onChange: (value: UserRole) => void;
-};
-
-const REGISTER_ROLES: Array<{ id: UserRole; label: string }> = [
-  { id: "student", label: "دانش‌آموز" },
-  { id: "parent", label: "ولی" },
-  { id: "teacher", label: "معلم" },
-  { id: "school_admin", label: "مدیر" },
-];
-
-export function RoleToggle({ value, onChange }: RoleToggleProps) {
-  const id = useId();
-  return (
-    <fieldset>
-      <legend className="mb-1.5 text-sm font-semibold text-foreground">نقش شما</legend>
-      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby={id}>
-        <span id={id} className="sr-only">
-          نقش شما
-        </span>
-        {REGISTER_ROLES.map((role) => {
-          const selected = value === role.id;
-          return (
-            <button
-              key={role.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => onChange(role.id)}
-              className={`min-h-12 cursor-pointer rounded-xl border px-3 text-sm font-bold transition ${
-                selected
-                  ? "border-primary bg-soft text-primary-strong shadow-sm"
-                  : "border-border bg-surface text-muted-fg hover:border-primary/40 hover:text-foreground"
-              }`}
-            >
-              {role.label}
-            </button>
-          );
-        })}
-      </div>
-    </fieldset>
   );
 }

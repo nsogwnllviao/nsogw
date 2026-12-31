@@ -15,6 +15,7 @@ const SINGLE_SEGMENT_ACTIONS = new Set([
   "refresh",
   "logout",
   "password",
+  "phone",
 ]);
 
 /** Pathname of a relative or absolute URL, without query or hash. */
@@ -38,8 +39,9 @@ function pathnameOf(url: string): string {
 /**
  * True when a 401 on this URL must not attempt a token refresh/retry:
  * `/auth/login`, `/auth/register`, `/auth/refresh`, `/auth/logout`,
- * `/auth/password[/...]` or `/auth/email/verify[/...]` (optionally prefixed,
- * e.g. `/api/v1/auth/login`, and with any query/hash).
+ * `/auth/password[/...]`, `/auth/phone[/...]` or
+ * `/auth/email/verify[/...]` (optionally prefixed, e.g.
+ * `/api/v1/auth/login`, and with any query/hash).
  */
 export function shouldSkipRefresh(url: string | null | undefined): boolean {
   if (!url) return false;

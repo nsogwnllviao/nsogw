@@ -68,7 +68,7 @@ export type AuthCredentials = {
 };
 
 export type RegisterInput = AuthCredentials & {
-  role: UserRole;
+  role: "student";
   fullName: string;
   acceptedTerms: boolean;
   parentalConsent?: boolean;
@@ -96,7 +96,10 @@ export type AuthErrorCode =
   | "EMAIL_NOT_VERIFIED"
   | "TERMS_NOT_ACCEPTED"
   | "PARENTAL_CONSENT_REQUIRED"
-  | "TOO_MANY_ATTEMPTS";
+  | "TOO_MANY_ATTEMPTS"
+  | "OTP_INVALID"
+  | "SMS_NOT_CONFIGURED"
+  | "SMS_SEND_FAILED";
 
 export class AuthError extends Error {
   code: AuthErrorCode;

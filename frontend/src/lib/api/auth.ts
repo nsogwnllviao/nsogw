@@ -5,6 +5,7 @@ import {
   tokensToSession,
 } from "@/lib/api/client";
 import type { AuthTokensResponse } from "@/lib/api/types";
+import { normalizeDigits } from "@/lib/auth/phone-otp";
 import { readSession, writeSession } from "@/lib/auth/storage";
 import {
   AuthError,
@@ -28,6 +29,10 @@ const ERROR_MESSAGES: Partial<Record<AuthErrorCode, string>> = {
   TERMS_NOT_ACCEPTED: "برای ادامه باید قوانین استفاده و حریم خصوصی را بپذیرید.",
   PARENTAL_CONSENT_REQUIRED:
     "برای حساب دانش‌آموز باید تأیید کنید که ولی از حساب مطلع است.",
+  OTP_INVALID: "کد واردشده درست نیست یا منقضی شده است.",
+  SMS_NOT_CONFIGURED: "ورود با پیامک فعلاً در دسترس نیست؛ با ایمیل وارد شوید.",
+  SMS_SEND_FAILED: "ورود با پیامک فعلاً در دسترس نیست؛ با ایمیل وارد شوید.",
+  TOO_MANY_ATTEMPTS: "تلاش‌های زیادی انجام داده‌اید؛ کمی بعد دوباره تلاش کنید.",
 };
 
 function toAuthError(error: unknown, fallback: string): AuthError {
@@ -68,6 +73,34 @@ export async function registerApi(input: RegisterInput): Promise<Session> {
     return persistAuth(data);
   } catch (error) {
     throw toAuthError(error, "ثبت‌نام ناموفق بود. دوباره تلاش کنید.");
+  }
+}
+
+export async function requestPhoneOtpApi(
+  phone: string,
+): Promise<{ ok: true }> {
+  try {
+    const { data } = await api.post<{ ok: true }>("/auth/phone/request", {
+      phone: normalizeDigits(phone),
+    });
+    return data;
+  } catch (error) {
+    throw toAuthError(error, "ارسال کد تأیید ناموفق بود. دوباره تلاش کنید.");
+  }
+}
+
+export async function verifyPhoneOtpApi(
+  phone: string,
+  code: string,
+): Promise<Session> {
+  try {
+    const { data } = await api.post<AuthTokensResponse>("/auth/phone/verify", {
+      phone: normalizeDigits(phone),
+      code: normalizeDigits(code),
+    });
+    return persistAuth(data);
+  } catch (error) {
+    throw toAuthError(error, "ورود ناموفق بود. دوباره تلاش کنید.");
   }
 }
 

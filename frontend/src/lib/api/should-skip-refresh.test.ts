@@ -11,6 +11,8 @@ describe("shouldSkipRefresh", () => {
     "/auth/password/reset",
     "/auth/password/reset/confirm",
     "/auth/email/verify",
+    "/auth/phone/request",
+    "/auth/phone/verify",
   ])("skips refresh for excluded auth path %s", (url) => {
     expect(shouldSkipRefresh(url)).toBe(true);
   });
@@ -20,6 +22,7 @@ describe("shouldSkipRefresh", () => {
     "/auth/password/reset?x=1",
     "/auth/email/verify?token=abc",
     "/auth/logout#done",
+    "/auth/phone/verify?attempt=1",
     "/auth/login/#top",
     "/auth/login/?next=/exams",
   ])("ignores query string and hash: %s", (url) => {
@@ -43,6 +46,8 @@ describe("shouldSkipRefresh", () => {
     // Substring only, not an exact auth action.
     "/auth/login-history",
     "/auth/passwordless",
+    "/auth/phone-otp",
+    "/auth/phonex/request",
     "/auth/email/verification",
     // The excluded substring appears in the query/hash, not the pathname.
     "/exams?next=/auth/login",
