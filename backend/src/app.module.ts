@@ -18,6 +18,7 @@ import { ReportErrorExceptionFilter } from './common/http/report-error.filter';
 import { ShutdownModule } from './common/lifecycle/shutdown.module';
 import { HealthModule } from './modules/health/health.module';
 import { MailModule } from './modules/mail/mail.module';
+import { SmsModule } from './modules/sms/sms.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { AiTutorModule } from './modules/ai-tutor/ai-tutor.module';
@@ -67,6 +68,7 @@ import { MessagingModule } from './modules/messaging/messaging.module';
     PrismaModule,
     HealthModule,
     MailModule,
+    SmsModule,
     IdentityModule,
     ProfileModule,
     MediaModule,

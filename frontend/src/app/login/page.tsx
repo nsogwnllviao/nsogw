@@ -15,7 +15,7 @@ export default function LoginPage() {
     <AuthGuard guestOnly>
       <AuthShell
         title="ورود به Nowvis"
-        subtitle="با ایمیل و رمز عبور وارد شوید."
+        subtitle="با ایمیل و رمز عبور یا با شماره موبایل و کد پیامکی وارد شوید."
         footer={
           <>
             حساب ندارید؟{" "}

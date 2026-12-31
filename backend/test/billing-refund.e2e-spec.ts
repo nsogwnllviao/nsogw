@@ -126,13 +126,21 @@ describe('Billing refund lifecycle over HTTP with the fake gateway (#6)', () => 
         email,
         password: 'ci-pass-1234',
         fullName: 'آزمون استرداد',
-        role,
+        // Registration is student-only: always register as student over
+        // HTTP, then promote the requested role in DB below.
+        role: 'student',
         acceptedTerms: true,
-        ...(role === 'student' ? { parentalConsent: true } : {}),
+        parentalConsent: true,
       },
     });
     expect(response.statusCode).toBe(201);
     const body = JSON.parse(response.payload) as AuthBody;
+    if (role !== 'student') {
+      await prisma.user.update({
+        where: { id: body.user.id },
+        data: { role },
+      });
+    }
     return { email, token: body.accessToken, userId: body.user.id };
   }
 

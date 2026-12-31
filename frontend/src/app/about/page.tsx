@@ -23,7 +23,7 @@ import { Reveal, Stagger, StaggerItem } from "@/components/landing/Reveal";
 export const metadata: Metadata = {
   title: "درباره ما | Nowvis",
   description:
-    "Nowvis (نوویس) پلتفرم هوشمند آموزشی پایه‌های اول تا دوازدهم است؛ معلم هوشمند منطبق با کتب رسمی وزارت، نمای شفاف برای ولی و ابزار برای معلم و مدرسه.",
+    "Nowvis پلتفرم هوشمند آموزشی پایه‌های اول تا دوازدهم است؛ معلم هوشمند منطبق با کتب رسمی وزارت، نمای شفاف برای ولی و ابزار برای معلم و مدرسه.",
 };
 
 const offerings: { title: string; body: string; detail: string; icon: LucideIcon }[] = [
@@ -109,12 +109,12 @@ export default function AboutRoute() {
             <div className="pointer-events-none absolute -start-20 bottom-0 h-56 w-56 rounded-full bg-primary/30 blur-3xl" />
             <div className="relative max-w-2xl">
               <Reveal>
-                <p className="text-xs font-semibold text-teal-200">Nowvis · نوویس</p>
+                <p className="text-xs font-semibold text-teal-200">Nowvis</p>
                 <h1
                   id="about-heading"
                   className="mt-3 text-3xl font-extrabold leading-snug tracking-tight sm:text-4xl"
                 >
-                  درباره‌ی نوویس
+                  درباره‌ی Nowvis
                 </h1>
                 <p className="mt-4 text-base leading-8 text-white/70 sm:text-lg">
                   Nowvis یک پلتفرم هوشمند آموزشی برای پایه‌های اول تا دوازدهم است؛ معلم خصوصی‌ای که دقیقاً روی کتاب

@@ -20,6 +20,7 @@ export type ProfileUserRecord = {
   notifySms: boolean;
   notifyPush: boolean;
   emailVerifiedAt: Date | null;
+  phoneVerifiedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   student: {
@@ -62,6 +63,8 @@ export type PersistStudentProfileInput = {
   userId: string;
   fullName: string;
   phone: string | null;
+  /** WS2: set by the use-case when the phone number changed or was cleared. */
+  clearPhoneVerifiedAt?: boolean;
   locale?: string;
   notifications?: Partial<NotificationPreferences>;
   grade: number;
@@ -77,6 +80,7 @@ export type PersistParentProfileInput = {
   userId: string;
   fullName: string;
   phone: string | null;
+  clearPhoneVerifiedAt?: boolean;
   locale?: string;
   notifications?: Partial<NotificationPreferences>;
   childStudentId: string;
@@ -86,6 +90,7 @@ export type PersistBasicProfileInput = {
   userId: string;
   fullName: string;
   phone: string | null;
+  clearPhoneVerifiedAt?: boolean;
   locale?: string;
   notifications?: Partial<NotificationPreferences>;
 };
@@ -154,6 +159,7 @@ export function toProfileView(record: ProfileUserRecord): UserProfileView {
     locale: record.locale,
     status: record.status,
     emailVerifiedAt: record.emailVerifiedAt,
+    phoneVerifiedAt: record.phoneVerifiedAt,
     notifications: {
       email: record.notifyEmail,
       sms: record.notifySms,

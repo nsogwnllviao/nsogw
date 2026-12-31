@@ -129,6 +129,24 @@ export const envSchema = z
       .default(10_000),
     MAIL_SOCKET_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
 
+    // SMS (phone OTP login, WS2). SMS_PROVIDER stays optional: unset means
+    // the fake driver outside production and the NotConfigured driver in
+    // production (OTP endpoints answer 503, the rest of the app boots).
+    // '' is how compose/.env files spell "unset"; normalize it to undefined
+    // so the hybrid production rules below (and the module factory) apply.
+    SMS_PROVIDER: z
+      .union([z.enum(['fake', 'melipayamak']), z.literal('')])
+      .optional()
+      .transform((value) => (value === '' ? undefined : value)),
+    MELIPAYAMAK_USERNAME: z.string().optional().default(''),
+    MELIPAYAMAK_API_KEY: z.string().optional().default(''),
+    MELIPAYAMAK_PATTERN_CODE: z.string().optional().default(''),
+    MELIPAYAMAK_BASE_URL: z
+      .string()
+      .optional()
+      .default('https://rest.payamak-panel.com'),
+    SMS_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+
     SENTRY_DSN: z.string().optional().default(''),
     SENTRY_ENVIRONMENT: z.string().optional().default(''),
 
@@ -185,6 +203,34 @@ export const envSchema = z
           'MAIL_DRIVER=console is not allowed in production; set MAIL_DRIVER=smtp with MAIL_HOST',
       });
     }
+
+    if (env.SMS_PROVIDER === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMS_PROVIDER'],
+        message: 'SMS_PROVIDER=fake is not allowed in production',
+      });
+    }
+
+    if (env.SMS_PROVIDER === 'melipayamak') {
+      const melipayamakFields: Array<[string, string]> = [
+        ['MELIPAYAMAK_USERNAME', env.MELIPAYAMAK_USERNAME],
+        ['MELIPAYAMAK_API_KEY', env.MELIPAYAMAK_API_KEY],
+        ['MELIPAYAMAK_PATTERN_CODE', env.MELIPAYAMAK_PATTERN_CODE],
+      ];
+      for (const [field, value] of melipayamakFields) {
+        if (!value.trim()) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [field],
+            message: `${field} is required in production when SMS_PROVIDER=melipayamak`,
+          });
+        }
+      }
+    }
+    // SMS_PROVIDER unset in production is allowed on purpose: the SMS
+    // module falls back to the NotConfigured driver and the phone OTP
+    // endpoints answer 503 SMS_NOT_CONFIGURED.
 
     if (!env.ZARINPAL_MERCHANT_ID.trim()) {
       ctx.addIssue({

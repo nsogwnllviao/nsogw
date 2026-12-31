@@ -324,12 +324,24 @@ describe('refresh token rotation and reuse detection on real PostgreSQL (#137)',
         email: httpEmail,
         password: 'ci-pass-1234',
         fullName: 'ولی آزمون',
-        role: 'parent',
+        role: 'student',
         acceptedTerms: true,
+        parentalConsent: true,
       },
     });
     expect(registered.statusCode).toBe(201);
     const session = JSON.parse(registered.payload) as AuthBody;
+    // Registration is student-only: promote to parent in DB (+ Parent
+    // shell) so /me sees the parent identity this test started with.
+    await prisma.user.update({
+      where: { id: session.user.id },
+      data: { role: 'parent' },
+    });
+    await prisma.parent.upsert({
+      where: { userId: session.user.id },
+      create: { userId: session.user.id },
+      update: {},
+    });
 
     const refreshed = await app.inject({
       method: 'POST',

@@ -208,7 +208,15 @@ export type StudentExamAnalytics = {
     percent: number;
   }>;
   subjects: Array<{ subject: string; averagePercent: number; attempts: number }>;
-  topics: Array<{ topic: string; correctRate: number; answered: number }>;
+  topics: Array<{
+    topic: string;
+    correctRate: number;
+    answered: number;
+    /** WS3 grouping hint (student analytics only; absent on staff topics). */
+    subject?: string | null;
+    /** Up to 2 common misconceptions for the topic (student analytics only). */
+    misconceptions?: string[];
+  }>;
   timePerQuestionSeconds: number;
   generatedAt: string;
 };

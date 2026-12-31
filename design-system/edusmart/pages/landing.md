@@ -5,8 +5,7 @@
 
 ## Brand
 
-- English: **Nowvis**
-- Persian: **نوویس**
+- Name: **Nowvis**
 
 ## Page Job
 

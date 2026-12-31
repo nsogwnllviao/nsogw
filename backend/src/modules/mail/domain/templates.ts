@@ -1,5 +1,5 @@
 const PRODUCT = 'Nowvis';
-const FALLBACK_NAME = 'کاربر نوویس';
+const FALLBACK_NAME = 'کاربر Nowvis';
 
 export type LinkEmailInput = {
   fullName: string | null | undefined;

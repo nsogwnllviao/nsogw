@@ -66,7 +66,7 @@ export default function ContactRoute() {
       <main className="flex-1">
         <article className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-16 lg:px-8">
           <Reveal>
-            <p className="text-xs font-semibold text-primary-deep">Nowvis · نوویس</p>
+            <p className="text-xs font-semibold text-primary-deep">Nowvis</p>
             <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
               تماس با ما
             </h1>

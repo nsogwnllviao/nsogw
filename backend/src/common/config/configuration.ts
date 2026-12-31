@@ -121,6 +121,21 @@ export default registerAs('app', () => ({
     greetingTimeoutMs: Number(process.env.MAIL_GREETING_TIMEOUT_MS ?? 10_000),
     socketTimeoutMs: Number(process.env.MAIL_SOCKET_TIMEOUT_MS ?? 60_000),
   },
+  sms: {
+    // SMS_PROVIDER unset: fake outside production, '' (NotConfigured
+    // driver) in production. See env.validation.ts hybrid rules (WS2).
+    provider:
+      process.env.SMS_PROVIDER ??
+      (process.env.NODE_ENV === 'production' ? '' : 'fake'),
+    melipayamak: {
+      username: process.env.MELIPAYAMAK_USERNAME ?? '',
+      apiKey: process.env.MELIPAYAMAK_API_KEY ?? '',
+      patternCode: process.env.MELIPAYAMAK_PATTERN_CODE ?? '',
+      baseUrl:
+        process.env.MELIPAYAMAK_BASE_URL || 'https://rest.payamak-panel.com',
+    },
+    timeoutMs: Number(process.env.SMS_TIMEOUT_MS ?? 10_000),
+  },
   logLevel: process.env.LOG_LEVEL ?? 'info',
   sentry: {
     dsn: process.env.SENTRY_DSN ?? '',

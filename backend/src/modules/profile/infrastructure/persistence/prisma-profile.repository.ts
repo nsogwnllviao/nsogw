@@ -26,6 +26,7 @@ type UserWithRelations = {
   notifySms: boolean;
   notifyPush: boolean;
   emailVerifiedAt: Date | null;
+  phoneVerifiedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   student: {
@@ -45,6 +46,7 @@ type UserWithRelations = {
 type UserBasicsInput = {
   fullName: string;
   phone: string | null;
+  clearPhoneVerifiedAt?: boolean;
   locale?: string;
   notifications?: Partial<NotificationPreferences>;
   status?: 'active';
@@ -248,6 +250,7 @@ export class PrismaProfileRepository implements ProfileRepository {
           data: this.userUpdateData({
             fullName: input.fullName,
             phone: input.phone,
+            clearPhoneVerifiedAt: input.clearPhoneVerifiedAt,
             locale: input.locale,
             notifications: input.notifications,
             status: 'active',
@@ -296,6 +299,7 @@ export class PrismaProfileRepository implements ProfileRepository {
           data: this.userUpdateData({
             fullName: input.fullName,
             phone: input.phone,
+            clearPhoneVerifiedAt: input.clearPhoneVerifiedAt,
             locale: input.locale,
             notifications: input.notifications,
             status: 'active',
@@ -344,6 +348,7 @@ export class PrismaProfileRepository implements ProfileRepository {
         data: this.userUpdateData({
           fullName: input.fullName,
           phone: input.phone,
+          clearPhoneVerifiedAt: input.clearPhoneVerifiedAt,
           locale: input.locale,
           notifications: input.notifications,
         }),
@@ -422,6 +427,8 @@ export class PrismaProfileRepository implements ProfileRepository {
     return {
       fullName: input.fullName,
       phone: input.phone,
+      // WS2: a changed/cleared phone number is no longer verified.
+      ...(input.clearPhoneVerifiedAt ? { phoneVerifiedAt: null } : {}),
       ...(input.locale != null ? { locale: input.locale } : {}),
       ...(input.notifications?.email != null
         ? { notifyEmail: input.notifications.email }
@@ -449,6 +456,7 @@ export class PrismaProfileRepository implements ProfileRepository {
       notifySms: user.notifySms,
       notifyPush: user.notifyPush,
       emailVerifiedAt: user.emailVerifiedAt,
+      phoneVerifiedAt: user.phoneVerifiedAt,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
       student: user.student

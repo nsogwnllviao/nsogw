@@ -12,6 +12,7 @@ import {
   SubmitButton,
   TextInput,
 } from "./FormFields";
+import { PhoneOtpForm } from "./PhoneOtpForm";
 
 function postAuthPath(completed: boolean, next?: string | null) {
   if (!completed) return "/profile";
@@ -25,6 +26,7 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const next = searchParams.get("next");
 
+  const [mode, setMode] = useState<"email" | "phone">("email");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [attempted, setAttempted] = useState(false);
@@ -50,7 +52,44 @@ export function LoginForm() {
     }
   }
 
+  function switchMode(nextMode: "email" | "phone") {
+    setMode(nextMode);
+    setError(null);
+    setAttempted(false);
+  }
+
   return (
+    <div className="space-y-4">
+      <div className="flex gap-2" role="group" aria-label="روش ورود">
+        <button
+          type="button"
+          aria-pressed={mode === "email"}
+          onClick={() => switchMode("email")}
+          className={`min-h-11 flex-1 rounded-xl border px-3 text-sm font-bold ${
+            mode === "email"
+              ? "border-primary bg-primary/10 text-primary-deep"
+              : "border-border"
+          }`}
+        >
+          ورود با ایمیل
+        </button>
+        <button
+          type="button"
+          aria-pressed={mode === "phone"}
+          onClick={() => switchMode("phone")}
+          className={`min-h-11 flex-1 rounded-xl border px-3 text-sm font-bold ${
+            mode === "phone"
+              ? "border-primary bg-primary/10 text-primary-deep"
+              : "border-border"
+          }`}
+        >
+          ورود با موبایل/پیامک
+        </button>
+      </div>
+
+      {mode === "phone" ? (
+        <PhoneOtpForm />
+      ) : (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       <FormError message={error} />
 
@@ -93,5 +132,7 @@ export function LoginForm() {
 
       <SubmitButton loading={loading}>ورود</SubmitButton>
     </form>
+      )}
+    </div>
   );
 }

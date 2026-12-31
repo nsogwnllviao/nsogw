@@ -33,6 +33,10 @@ export type TopicRateView = {
   topic: string;
   correctRate: number;
   answered: number;
+  // Optional so staff/single-exam topicRates keep their legacy shape; the
+  // student aggregate always populates both (see WS3 student analytics).
+  subject?: string | null;
+  misconceptions?: string[];
 };
 export type TimelinePointView = {
   date: string;

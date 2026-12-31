@@ -67,6 +67,9 @@ export class ProfileResponseDto {
   @ApiPropertyOptional({ nullable: true })
   emailVerifiedAt!: string | null;
 
+  @ApiPropertyOptional({ nullable: true })
+  phoneVerifiedAt!: string | null;
+
   @ApiProperty({ type: NotificationPreferencesResponseDto })
   notifications!: NotificationPreferencesResponseDto;
 

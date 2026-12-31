@@ -2,18 +2,27 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
 import { fetchMyChildren } from "@/lib/api/profile";
+import { createConversation } from "@/lib/api/chat";
 import {
   getExamAnalysis,
   getStudentExamAnalytics,
   listExamAttempts,
   listExams,
 } from "@/lib/api/exams";
-import { getSubjectLabel } from "@/lib/curriculum";
-import type { User } from "@/lib/auth/types";
+import { getSubjectLabel, isSubjectId } from "@/lib/curriculum";
+import type { SubjectId, User } from "@/lib/auth/types";
 import { childPickerModel } from "@/lib/exams/child-picker";
+import {
+  buildRootCausePrompt,
+  pickWeakTopics,
+  shouldShowTutorCta,
+  type AnalyticsTopic,
+} from "@/lib/exams/learning-path";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { FormError } from "@/components/auth/FormFields";
 import {
   DashboardPage,
   DashboardPanel,
@@ -38,7 +47,10 @@ import {
 
 export function ExamAnalyticsWorkspace() {
   const { user } = useAuth();
+  const router = useRouter();
   const isStaff = canManageQuestionBank(user?.role);
+  // «مسیر جبران» CTAs are student-only; parents see the same panel read-only.
+  const showStudentCtas = shouldShowTutorCta(user?.role);
   const [exams, setExams] = useState<Exam[]>([]);
   const [examId, setExamId] = useState("");
   const [analysis, setAnalysis] = useState<ExamAnalysisView | null>(null);
@@ -49,6 +61,9 @@ export function ExamAnalyticsWorkspace() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // Topic whose tutor conversation is being created («مسیر جبران» CTA1).
+  const [tutorTopic, setTutorTopic] = useState<string | null>(null);
+  const [tutorError, setTutorError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -132,6 +147,34 @@ export function ExamAnalyticsWorkspace() {
   }, [user, loading, isStaff, examId, childId]);
 
   const childPicker = childPickerModel(children);
+  const weakTopics = student ? pickWeakTopics(student.topics) : [];
+
+  async function askTutorAboutTopic(topic: AnalyticsTopic) {
+    setTutorError(null);
+    setTutorTopic(topic.topic);
+    try {
+      // CreateConversationInput.subject is a required SubjectId (see
+      // lib/chat/types), so a missing/unknown analytics subject falls back
+      // to the student's first profile subject, mirroring ChatWorkspace.
+      const subject: SubjectId =
+        topic.subject && isSubjectId(topic.subject)
+          ? topic.subject
+          : (user?.profile.subjects[0] ?? "math");
+      const created = await createConversation({
+        subject,
+        firstMessage: buildRootCausePrompt(topic),
+      });
+      router.push(`/chat/${created.id}`);
+    } catch (err) {
+      setTutorError(
+        err instanceof Error
+          ? err.message
+          : "شروع گفتگو ناموفق بود. دوباره تلاش کنید.",
+      );
+    } finally {
+      setTutorTopic(null);
+    }
+  }
 
   return (
     <DashboardPage>
@@ -443,6 +486,86 @@ export function ExamAnalyticsWorkspace() {
               </div>
             </DashboardPanel>
           </div>
+
+          <DashboardPanel padding="p-4">
+            <h2 className="text-sm font-extrabold">مسیر جبران</h2>
+            {weakTopics.length === 0 ? (
+              <div className="mt-2">
+                <p className="text-sm text-muted-fg">
+                  داده کافی برای مسیر جبران نیست
+                </p>
+                {showStudentCtas ? (
+                  <Link
+                    href="/exams"
+                    className="btn-primary mt-3 inline-flex min-h-11 items-center px-4"
+                  >
+                    ساخت آزمون
+                  </Link>
+                ) : null}
+              </div>
+            ) : (
+              <ul className="mt-3 space-y-3">
+                {weakTopics.map((topic) => (
+                  <li
+                    key={topic.topic}
+                    className="rounded-xl border border-border p-3"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold">{topic.topic}</span>
+                      {topic.subject ? (
+                        <span className="rounded-xl bg-soft px-2.5 py-1 text-xs font-bold text-muted-fg">
+                          {isSubjectId(topic.subject)
+                            ? getSubjectLabel(topic.subject)
+                            : topic.subject}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-1.5 text-xs text-muted-fg">
+                      دقت: {toFaDigits(String(topic.correctRate))}% · پاسخ‌داده‌شده:{" "}
+                      {toFaDigits(String(topic.answered))}
+                    </p>
+                    {topic.misconceptions && topic.misconceptions.length > 0 ? (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {topic.misconceptions.map((misconception) => (
+                          <span
+                            key={misconception}
+                            className="rounded-xl border border-border px-2.5 py-1 text-xs font-bold"
+                          >
+                            اشتباه رایج: {misconception}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    {showStudentCtas ? (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className="btn-primary inline-flex min-h-11 items-center px-4"
+                          disabled={tutorTopic !== null}
+                          onClick={() => void askTutorAboutTopic(topic)}
+                        >
+                          {tutorTopic === topic.topic
+                            ? "در حال ساخت گفتگو…"
+                            : "علت اشتباه و درسش را از معلم بپرس"}
+                        </button>
+                        <Link
+                          href="/exams/new"
+                          className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-bold"
+                        >
+                          تمرین این مبحث
+                        </Link>
+                      </div>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {tutorError ? (
+              <div className="mt-3">
+                <FormError message={tutorError} />
+              </div>
+            ) : null}
+          </DashboardPanel>
         </div>
       ) : null}
     </DashboardPage>

@@ -8,8 +8,15 @@ const authState = vi.hoisted(() => ({
 vi.mock("@/contexts/auth-context", () => ({
   useAuth: () => ({ status: authState.status }),
 }));
+vi.mock("next/font/local", () => ({
+  default: () => ({ variable: "", className: "" }),
+}));
+vi.mock("./providers", () => ({
+  Providers: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 import NotFound, { metadata } from "./not-found";
+import { metadata as rootMetadata } from "./layout";
 
 describe("root not-found (#43)", () => {
   it("renders Persian copy with public exits for a guest", () => {
@@ -25,6 +32,12 @@ describe("root not-found (#43)", () => {
 
   it("sets the Persian page title", () => {
     expect(metadata.title).toBe("پیدا نشد | Nowvis");
+  });
+});
+
+describe("root layout brand", () => {
+  it("uses the Latin brand name only in the root title", () => {
+    expect(rootMetadata.title).toBe("Nowvis — یادگیری هوشمند مطابق کتاب درسی");
   });
 });
 

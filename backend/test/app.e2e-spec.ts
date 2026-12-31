@@ -479,7 +479,7 @@ describe('Nowvis API (e2e)', () => {
         email: `e2e-legal-${randomUUID()}@nowvis.test`,
         password: 'ci-pass-1234',
         fullName: 'بدون قوانین',
-        role: 'parent',
+        role: 'student',
         acceptedTerms: false,
       },
     });
@@ -498,6 +498,21 @@ describe('Nowvis API (e2e)', () => {
     });
   });
 
+  it('rejects non-student registration roles at validation', async () => {
+    const parentRegister = await inject('POST', `${API}/auth/register`, {
+      ip: '203.0.113.77',
+      payload: {
+        email: `e2e-parent-role-${randomUUID()}@nowvis.test`,
+        password: 'ci-pass-1234',
+        fullName: 'ولی آزمون',
+        role: 'parent',
+        acceptedTerms: true,
+      },
+    });
+    expect(parentRegister.statusCode).toBe(400);
+    expect(parentRegister.payload).toContain('role');
+  });
+
   it('runs a public exam from start to analysis without leaking the key early', async () => {
     const teacherEmail = `e2e-teacher-${randomUUID()}@nowvis.test`;
     const teacherRegister = await inject('POST', `${API}/auth/register`, {
@@ -505,13 +520,20 @@ describe('Nowvis API (e2e)', () => {
         email: teacherEmail,
         password: 'ci-pass-1234',
         fullName: 'معلم آزمون',
-        role: 'teacher',
+        role: 'student',
         acceptedTerms: true,
+        parentalConsent: true,
       },
     });
     expect(teacherRegister.statusCode).toBe(201);
-    const teacherToken = (JSON.parse(teacherRegister.payload) as AuthBody)
-      .accessToken;
+    const teacherBody = JSON.parse(teacherRegister.payload) as AuthBody;
+    const teacherToken = teacherBody.accessToken;
+    // Registration is student-only: promote in DB. AuthGuard loads the
+    // role from DB per request, so the issued token now acts as teacher.
+    await app.get(PrismaService).user.update({
+      where: { id: teacherBody.user.id },
+      data: { role: 'teacher' },
+    });
 
     const questionIds: string[] = [];
     for (const key of ['a', 'b']) {
@@ -956,8 +978,9 @@ describe('Nowvis API (e2e)', () => {
         email: adminEmail,
         password: 'ci-pass-1234',
         fullName: 'مدیر دانشنامه',
-        role: 'teacher',
+        role: 'student',
         acceptedTerms: true,
+        parentalConsent: true,
       },
     });
     expect(registered.statusCode).toBe(201);
@@ -1234,8 +1257,9 @@ describe('Nowvis API (e2e)', () => {
         email: supportEmail,
         password: 'ci-pass-1234',
         fullName: 'پشتیبانی آزمون',
-        role: 'teacher',
+        role: 'student',
         acceptedTerms: true,
+        parentalConsent: true,
       },
     });
     expect(registered.statusCode).toBe(201);
@@ -1420,12 +1444,26 @@ describe('Nowvis API (e2e)', () => {
           email: `e2e-invite-${tag}-${randomUUID()}@nowvis.test`,
           password: 'ci-pass-1234',
           fullName: 'ولی آزمون',
-          role: 'parent',
+          role: 'student',
           acceptedTerms: true,
+          parentalConsent: true,
         },
       });
       expect(registered.statusCode).toBe(201);
-      return (JSON.parse(registered.payload) as AuthBody).accessToken;
+      const body = JSON.parse(registered.payload) as AuthBody;
+      // Registration is student-only: promote in DB and add the Parent
+      // shell (profile flows upsert it too, but mirror registration here).
+      const prisma = app.get(PrismaService);
+      await prisma.user.update({
+        where: { id: body.user.id },
+        data: { role: 'parent' },
+      });
+      await prisma.parent.upsert({
+        where: { userId: body.user.id },
+        create: { userId: body.user.id },
+        update: {},
+      });
+      return body.accessToken;
     }
 
     const guessingToken = await registerParent('guesser', guesserIp);

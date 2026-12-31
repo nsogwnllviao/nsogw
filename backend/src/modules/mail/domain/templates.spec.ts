@@ -54,6 +54,17 @@ describe('mail templates', () => {
     expect(verify.text).toContain('۲۴ ساعت');
   });
 
+  it('falls back to the Latin brand name when no name is given', () => {
+    const unnamed = buildVerifyEmail({
+      fullName: null,
+      link: 'http://localhost:3000/verify-email?token=plain-verify-token',
+      expiresLabel: '۲۴ ساعت',
+    });
+    expect(unnamed.text).toContain('سلام کاربر Nowvis');
+    expect(unnamed.html).toContain('کاربر Nowvis');
+    expect(unnamed.text).not.toContain('نوویس');
+  });
+
   it('includes amount, plan, Jalali date, and gateway tracking numbers', () => {
     expect(receipt.subject).toContain('Nowvis');
     expect(receipt.text).toContain('۷۰۰٬۰۰۰ تومان');

@@ -6,7 +6,7 @@ import { RegisterForm } from "@/components/auth/RegisterForm";
 
 export const metadata: Metadata = {
   title: "ثبت‌نام | Nowvis",
-  description: "ساخت حساب رایگان دانش‌آموز یا ولی در Nowvis",
+  description: "ساخت حساب رایگان دانش‌آموز در Nowvis",
 };
 
 export default function RegisterPage() {
@@ -14,7 +14,7 @@ export default function RegisterPage() {
     <AuthGuard guestOnly>
       <AuthShell
         title="ساخت حساب رایگان"
-        subtitle="نقش خود را انتخاب کنید. پس از ثبت‌نام، لینک تأیید به ایمیلتان می‌آید."
+        subtitle="حساب دانش‌آموز بسازید. پس از ثبت‌نام، لینک تأیید به ایمیلتان می‌آید."
         footer={
           <>
             قبلاً ثبت‌نام کرده‌اید؟{" "}

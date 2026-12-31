@@ -4,13 +4,12 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { hasFieldErrors, registerFieldErrors } from "@/lib/forms/validation";
-import { AuthError, isStaffRole, type UserRole } from "@/lib/auth/types";
+import { AuthError } from "@/lib/auth/types";
 import { LegalInlineLinks } from "@/components/legal/LegalLinks";
 import {
   ConsentCheckbox,
   Field,
   FormError,
-  RoleToggle,
   SubmitButton,
   TextInput,
 } from "./FormFields";
@@ -19,7 +18,6 @@ export function RegisterForm() {
   const { register } = useAuth();
   const router = useRouter();
 
-  const [role, setRole] = useState<UserRole>("student");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,9 +28,7 @@ export function RegisterForm() {
   const [error, setError] = useState<string | null>(null);
   const submitHintId = useId();
 
-  const needsParentalConsent = role === "student";
-  const canSubmit =
-    acceptedTerms && (!needsParentalConsent || parentalConsent);
+  const canSubmit = acceptedTerms && parentalConsent;
 
   const fieldErrors = registerFieldErrors({ fullName, email, password });
   const visibleErrors = attempted ? fieldErrors : {};
@@ -44,7 +40,7 @@ export function RegisterForm() {
       setError("برای ساخت حساب باید قوانین استفاده و حریم خصوصی را بپذیرید.");
       return;
     }
-    if (needsParentalConsent && !parentalConsent) {
+    if (!parentalConsent) {
       setError("برای حساب دانش‌آموز باید تأیید کنید که ولی از حساب مطلع است.");
       return;
     }
@@ -53,15 +49,14 @@ export function RegisterForm() {
     setLoading(true);
     try {
       await register({
-        role,
+        role: "student",
         fullName,
         email,
         password,
         acceptedTerms: true,
-        parentalConsent: needsParentalConsent ? true : undefined,
+        parentalConsent: true,
       });
-      const next = isStaffRole(role) ? "/home" : "/profile";
-      router.replace(next);
+      router.replace("/profile");
     } catch (err) {
       setError(err instanceof AuthError ? err.message : "ثبت‌نام ناموفق بود. دوباره تلاش کنید.");
     } finally {
@@ -72,8 +67,6 @@ export function RegisterForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       <FormError message={error} />
-
-      <RoleToggle value={role} onChange={setRole} />
 
       <Field label="نام و نام خانوادگی" error={visibleErrors.fullName}>
         <TextInput
@@ -123,11 +116,9 @@ export function RegisterForm() {
         <ConsentCheckbox checked={acceptedTerms} onChange={setAcceptedTerms}>
           <LegalInlineLinks /> را خواندم و می‌پذیرم.
         </ConsentCheckbox>
-        {needsParentalConsent ? (
-          <ConsentCheckbox checked={parentalConsent} onChange={setParentalConsent}>
-            ولی از ساخت این حساب مطلع است و با پردازش دادهٔ آموزشی من (از جمله برای زیر ۱۸ سال) موافق است.
-          </ConsentCheckbox>
-        ) : null}
+        <ConsentCheckbox checked={parentalConsent} onChange={setParentalConsent}>
+          ولی از ساخت این حساب مطلع است و با پردازش دادهٔ آموزشی من (از جمله برای زیر ۱۸ سال) موافق است.
+        </ConsentCheckbox>
       </div>
 
       <SubmitButton
@@ -139,9 +130,7 @@ export function RegisterForm() {
       </SubmitButton>
       {!canSubmit ? (
         <p id={submitHintId} role="status" className="text-center text-xs text-muted-fg">
-          {needsParentalConsent
-            ? "برای ادامه باید هر دو مورد را تأیید کنید."
-            : "برای ادامه باید قوانین استفاده و حریم خصوصی را بپذیرید."}
+          برای ادامه باید هر دو مورد را تأیید کنید.
         </p>
       ) : null}
     </form>

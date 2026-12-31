@@ -27,10 +27,12 @@ export class RegisterDto {
   fullName!: string;
 
   @ApiProperty({
-    enum: ['student', 'parent', 'teacher', 'school_admin'],
+    enum: ['student'],
+    example: 'student',
+    description: 'Student-only registration',
   })
-  @IsIn(['student', 'parent', 'teacher', 'school_admin'])
-  role!: 'student' | 'parent' | 'teacher' | 'school_admin';
+  @IsIn(['student'])
+  role!: 'student';
 
   @ApiProperty({
     example: true,
@@ -93,6 +95,38 @@ export class PasswordResetConfirmDto {
   @MinLength(8)
   @MaxLength(128)
   password!: string;
+}
+
+/**
+ * Phone OTP (WS2). Phone/code are intentionally loose here: the facade
+ * normalizes Persian/Arabic digits to Latin and then validates format,
+ * answering malformed input with the VALIDATION domain error shape.
+ * The 6-char limit is enforced after normalization in the facade.
+ */
+export class PhoneOtpRequestDto {
+  @ApiProperty({ example: '09120000001' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(32)
+  phone!: string;
+}
+
+export class PhoneOtpVerifyDto {
+  @ApiProperty({ example: '09120000001' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(32)
+  phone!: string;
+
+  @ApiProperty({
+    example: '123456',
+    description:
+      '6-digit code; Persian/Arabic digits are accepted and normalized',
+  })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(32)
+  code!: string;
 }
 
 export class EmailVerifyDto {
