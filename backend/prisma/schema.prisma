@@ -63,6 +63,7 @@ model User {
   notifySms       Boolean    @default(true) @map("notify_sms")
   notifyPush      Boolean    @default(true) @map("notify_push")
   emailVerifiedAt   DateTime?  @map("email_verified_at")
+  phoneVerifiedAt   DateTime?  @map("phone_verified_at")
   termsAcceptedAt   DateTime?  @map("terms_accepted_at")
   parentalConsentAt DateTime?  @map("parental_consent_at")
   createdAt         DateTime   @default(now()) @map("created_at")
@@ -73,6 +74,7 @@ model User {
   usageQuotas           UsageQuota[]
   refreshSessions       RefreshSession[]
   emailTokens           EmailToken[]
+  phoneLoginTokens      PhoneLoginToken[]
   subscriptions         Subscription[]
   paymentsAsPayer       Payment[]       @relation("PaymentPayer")
   paymentsAsBeneficiary Payment[]       @relation("PaymentBeneficiary")
@@ -102,6 +104,24 @@ model EmailToken {
   @@index([userId, purpose])
   @@index([expiresAt])
   @@map("email_tokens")
+}
+
+/// One-time phone login codes for existing accounts (WS2): only the SHA-256
+/// hash of `${phone}:${code}` is stored; the raw code goes out by SMS once.
+model PhoneLoginToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  phone      String
+  codeHash   String    @map("code_hash")
+  expiresAt  DateTime  @map("expires_at")
+  consumedAt DateTime? @map("consumed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consumedAt])
+  @@index([expiresAt])
+  @@map("phone_login_tokens")
 }
 
 model Student {
