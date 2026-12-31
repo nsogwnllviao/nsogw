@@ -234,6 +234,76 @@ describe('validateEnv mail driver (production, #114)', () => {
   );
 });
 
+describe('validateEnv SMS provider (production, WS2)', () => {
+  it('rejects SMS_PROVIDER=fake in production', () => {
+    expect(() => validateEnv(productionEnv({ SMS_PROVIDER: 'fake' }))).toThrow(
+      /SMS_PROVIDER=fake is not allowed in production/,
+    );
+  });
+
+  it.each([
+    'MELIPAYAMAK_USERNAME',
+    'MELIPAYAMAK_API_KEY',
+    'MELIPAYAMAK_PATTERN_CODE',
+  ])('rejects melipayamak in production without %s', (field) => {
+    expect(() =>
+      validateEnv(
+        productionEnv({
+          SMS_PROVIDER: 'melipayamak',
+          MELIPAYAMAK_USERNAME: 'panel-user',
+          MELIPAYAMAK_API_KEY: 'api-key-value',
+          MELIPAYAMAK_PATTERN_CODE: '123456',
+          [field]: '',
+        }),
+      ),
+    ).toThrow(
+      new RegExp(
+        `${field} is required in production when SMS_PROVIDER=melipayamak`,
+      ),
+    );
+  });
+
+  it('accepts melipayamak with full credentials in production', () => {
+    const env = validateEnv(
+      productionEnv({
+        SMS_PROVIDER: 'melipayamak',
+        MELIPAYAMAK_USERNAME: 'panel-user',
+        MELIPAYAMAK_API_KEY: 'api-key-value',
+        MELIPAYAMAK_PATTERN_CODE: '123456',
+      }),
+    );
+    expect(env.SMS_PROVIDER).toBe('melipayamak');
+    expect(env.MELIPAYAMAK_BASE_URL).toBe('https://rest.payamak-panel.com');
+    expect(env.SMS_TIMEOUT_MS).toBe(10_000);
+  });
+
+  it('accepts an unset SMS_PROVIDER in production (NotConfigured driver)', () => {
+    const env = validateEnv(productionEnv());
+    expect(env.SMS_PROVIDER).toBeUndefined();
+    expect(env.MELIPAYAMAK_USERNAME).toBe('');
+    expect(env.MELIPAYAMAK_API_KEY).toBe('');
+    expect(env.MELIPAYAMAK_PATTERN_CODE).toBe('');
+  });
+
+  it('normalizes an empty SMS_PROVIDER (compose passthrough) to undefined', () => {
+    const env = validateEnv(productionEnv({ SMS_PROVIDER: '' }));
+    expect(env.SMS_PROVIDER).toBeUndefined();
+  });
+
+  it('still allows the fake provider outside production', () => {
+    const env = validateEnv(
+      baseEnv({ NODE_ENV: 'development', SMS_PROVIDER: 'fake' }),
+    );
+    expect(env.SMS_PROVIDER).toBe('fake');
+  });
+
+  it('rejects an unknown SMS_PROVIDER', () => {
+    expect(() =>
+      validateEnv(baseEnv({ SMS_PROVIDER: 'carrier-pigeon' })),
+    ).toThrow(/Invalid environment configuration/);
+  });
+});
+
 describe('validateEnv dependency timeouts (#123)', () => {
   it('applies bounded defaults for SMTP and S3 when unset', () => {
     const env = validateEnv(baseEnv());

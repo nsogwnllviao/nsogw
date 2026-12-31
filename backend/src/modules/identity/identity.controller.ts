@@ -24,6 +24,8 @@ import {
   LogoutDto,
   PasswordResetConfirmDto,
   PasswordResetRequestDto,
+  PhoneOtpRequestDto,
+  PhoneOtpVerifyDto,
   RefreshDto,
   RegisterDto,
 } from './dto/auth.dto';
@@ -41,7 +43,7 @@ export class IdentityController {
     default: { limit: AUTH_RATE_LIMIT.limit, ttl: AUTH_RATE_LIMIT.ttl },
   })
   @ApiOperation({
-    summary: 'Register a student, parent, teacher, or school admin account',
+    summary: 'Register a student account',
   })
   @ApiCreatedResponse({ type: AuthTokensResponseDto })
   async register(@Body() body: RegisterDto) {
@@ -58,6 +60,32 @@ export class IdentityController {
   @ApiOkResponse({ type: AuthTokensResponseDto })
   async login(@Body() body: LoginDto) {
     const result = await this.identity.login(body);
+    return serializeAuth(result);
+  }
+
+  @Post('phone/request')
+  @HttpCode(200)
+  @Throttle({
+    default: { limit: AUTH_RATE_LIMIT.limit, ttl: AUTH_RATE_LIMIT.ttl },
+  })
+  @ApiOperation({
+    summary:
+      'Request a phone login OTP for an existing account. Always returns ok for a valid phone format when SMS is configured.',
+  })
+  @ApiOkResponse({ type: OkResponseDto })
+  async requestPhoneOtp(@Body() body: PhoneOtpRequestDto) {
+    return this.identity.requestPhoneOtp(body.phone);
+  }
+
+  @Post('phone/verify')
+  @HttpCode(200)
+  @Throttle({
+    default: { limit: AUTH_RATE_LIMIT.limit, ttl: AUTH_RATE_LIMIT.ttl },
+  })
+  @ApiOperation({ summary: 'Verify a phone login OTP and issue auth tokens' })
+  @ApiOkResponse({ type: AuthTokensResponseDto })
+  async verifyPhoneOtp(@Body() body: PhoneOtpVerifyDto) {
+    const result = await this.identity.verifyPhoneOtp(body.phone, body.code);
     return serializeAuth(result);
   }
 
@@ -148,6 +176,7 @@ function serializeProfile(user: UserProfileView) {
   return {
     ...user,
     emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
+    phoneVerifiedAt: user.phoneVerifiedAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
   };

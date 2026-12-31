@@ -41,6 +41,7 @@ export type UserProfileView = {
   locale: string;
   status: string;
   emailVerifiedAt: Date | null;
+  phoneVerifiedAt: Date | null;
   notifications: NotificationPreferences;
   createdAt: Date;
   updatedAt: Date;

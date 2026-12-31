@@ -54,6 +54,9 @@ export class UpdateMyProfileUseCase {
         ? normalizePhone(command.phone)
         : existing.phone;
     assertValidPhone(phone);
+    // WS2: changing (or clearing) the phone number drops its verified
+    // marker in the same update; re-saving the same number keeps it.
+    const clearPhoneVerifiedAt = phone !== existing.phone;
     await this.assertPhoneAvailable(phone, authUser.id);
 
     await this.profiles.ensureRoleShell(authUser.id, authUser.role);
@@ -65,17 +68,26 @@ export class UpdateMyProfileUseCase {
         command,
         fullName,
         phone,
+        clearPhoneVerifiedAt,
       );
     }
 
     if (authUser.role === 'parent') {
-      return this.updateParent(authUser.id, existing, command, fullName, phone);
+      return this.updateParent(
+        authUser.id,
+        existing,
+        command,
+        fullName,
+        phone,
+        clearPhoneVerifiedAt,
+      );
     }
 
     const record = await this.profiles.saveBasicProfile({
       userId: authUser.id,
       fullName,
       phone,
+      clearPhoneVerifiedAt,
       locale: command.locale,
       notifications: command.notifications,
     });
@@ -90,6 +102,7 @@ export class UpdateMyProfileUseCase {
     command: UpdateProfileCommand,
     fullName: string,
     phone: string | null,
+    clearPhoneVerifiedAt: boolean,
   ): Promise<UserProfileView> {
     const merged = {
       grade: command.grade ?? existing.student?.grade ?? undefined,
@@ -117,6 +130,7 @@ export class UpdateMyProfileUseCase {
       userId,
       fullName,
       phone,
+      clearPhoneVerifiedAt,
       locale: command.locale,
       notifications: command.notifications,
       grade,
@@ -145,6 +159,7 @@ export class UpdateMyProfileUseCase {
     command: UpdateProfileCommand,
     fullName: string,
     phone: string | null,
+    clearPhoneVerifiedAt: boolean,
   ): Promise<UserProfileView> {
     const hasLinkedChild = (existing.parent?.childrenCount ?? 0) > 0;
 
@@ -157,6 +172,7 @@ export class UpdateMyProfileUseCase {
         userId,
         fullName,
         phone,
+        clearPhoneVerifiedAt,
         locale: command.locale,
         notifications: command.notifications,
       });
@@ -205,6 +221,7 @@ export class UpdateMyProfileUseCase {
       userId,
       fullName,
       phone,
+      clearPhoneVerifiedAt,
       locale: command.locale,
       notifications: command.notifications,
       childStudentId,

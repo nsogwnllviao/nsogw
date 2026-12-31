@@ -18,7 +18,22 @@ import {
 import { IdentityDomainError } from '../domain/identity.errors';
 import { assertRegisterLegalConsent } from '../domain/legal-consent';
 import { hashPassword, verifyPassword } from '../domain/password';
+import { SMS_SENDER, type SmsSender } from '../../sms/domain/sms-sender';
+import { SmsNotConfiguredError } from '../../sms/domain/sms.errors';
+import {
+  isValidIranianMobile,
+  isValidPhoneOtpCode,
+  normalizeDigits,
+  normalizePhoneNumber,
+  phoneOtpCodeMatchesHash,
+  PHONE_OTP_TTL_MS,
+} from '../domain/phone-otp';
 import { EmailTokenService } from '../infrastructure/email-token.service';
+import {
+  PHONE_OTP_ATTEMPT_STORE,
+  type PhoneOtpAttemptStore,
+} from '../infrastructure/phone-otp-attempt-store';
+import { PhoneOtpTokenService } from '../infrastructure/phone-otp-token.service';
 import type { IssuedTokens } from '../infrastructure/token.service';
 import { TokenService } from '../infrastructure/token.service';
 
@@ -30,7 +45,7 @@ export type RegisterCommand = {
   email: string;
   password: string;
   fullName: string;
-  role: 'student' | 'parent' | 'teacher' | 'school_admin';
+  role: 'student';
   acceptedTerms: boolean;
   parentalConsent?: boolean;
 };
@@ -51,6 +66,10 @@ export class IdentityFacade {
     @Inject(MAILER) private readonly mailer: Mailer,
     private readonly emailTokens: EmailTokenService,
     private readonly config: ConfigService,
+    @Inject(SMS_SENDER) private readonly smsSender: SmsSender,
+    private readonly phoneOtpTokens: PhoneOtpTokenService,
+    @Inject(PHONE_OTP_ATTEMPT_STORE)
+    private readonly phoneOtpAttempts: PhoneOtpAttemptStore,
   ) {}
 
   async register(command: RegisterCommand): Promise<AuthResult> {
@@ -62,12 +81,7 @@ export class IdentityFacade {
       throw new IdentityDomainError('VALIDATION', 'Full name is required');
     }
 
-    const allowedRoles = new Set([
-      'student',
-      'parent',
-      'teacher',
-      'school_admin',
-    ]);
+    const allowedRoles = new Set(['student']);
     if (!allowedRoles.has(command.role)) {
       throw new IdentityDomainError('VALIDATION', 'Invalid role');
     }
@@ -103,13 +117,8 @@ export class IdentityFacade {
           role: command.role,
           status: 'active',
           termsAcceptedAt: new Date(),
-          parentalConsentAt:
-            command.role === 'student' ? new Date() : undefined,
-          student:
-            command.role === 'student'
-              ? { create: { subjects: [] } }
-              : undefined,
-          parent: command.role === 'parent' ? { create: {} } : undefined,
+          parentalConsentAt: new Date(),
+          student: { create: { subjects: [] } },
         },
         select: { id: true, role: true, email: true, fullName: true },
       });
@@ -282,6 +291,161 @@ export class IdentityFacade {
     return { ok: true };
   }
 
+  /**
+   * Phone OTP login (WS2), existing accounts only. Enumeration-safe: an
+   * unknown or suspended/inactive number gets the same { ok: true } as a
+   * real send, with no token issued and no SMS sent (mirrors password
+   * reset). The configured check runs before reservation/lookup so a missing
+   * SMS provider answers 503 without leaking account existence either way.
+   * Every well-formed phone reserves issue quota before the account lookup so
+   * cooldown/hourly 429s are identical whether or not the account exists.
+   * A failed SMS send still leaves the reservation consumed (prevents SMS
+   * pumping through failures; the client waits out the cooldown).
+   * `notifySms` is ignored here — the user initiated this login SMS.
+   */
+  async requestPhoneOtp(phoneRaw: string): Promise<{ ok: true }> {
+    const phone = normalizePhoneNumber(phoneRaw);
+    if (!isValidIranianMobile(phone)) {
+      throw new IdentityDomainError('VALIDATION', 'Enter a valid phone number');
+    }
+
+    if (!this.smsSender.isConfigured()) {
+      throw new IdentityDomainError(
+        'SMS_NOT_CONFIGURED',
+        'Phone login is not available right now',
+      );
+    }
+
+    const reservation = await this.phoneOtpAttempts.reserveIssue(phone);
+    if (!reservation.allowed) {
+      throw new IdentityDomainError(
+        'TOO_MANY_ATTEMPTS',
+        'Too many phone login attempts; try again later',
+      );
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { phone },
+      select: { id: true, role: true, email: true, status: true },
+    });
+
+    if (!user || user.status === 'suspended' || user.status === 'inactive') {
+      return { ok: true };
+    }
+
+    const issued = await this.phoneOtpTokens.issue(
+      user.id,
+      phone,
+      PHONE_OTP_TTL_MS,
+    );
+    try {
+      await this.smsSender.sendOtp(phone, issued.code);
+    } catch (error) {
+      await this.phoneOtpTokens.invalidate(issued.tokenId);
+      if (error instanceof SmsNotConfiguredError) {
+        throw new IdentityDomainError(
+          'SMS_NOT_CONFIGURED',
+          'Phone login is not available right now',
+        );
+      }
+      // Provider kind/code stay server-side; the client sees one generic code.
+      throw new IdentityDomainError(
+        'SMS_SEND_FAILED',
+        'Could not send the login code; try again later',
+      );
+    }
+
+    return { ok: true };
+  }
+
+  /**
+   * Verifies a phone OTP and issues exactly the login token response.
+   * Every failure (no user, no active token, wrong code, lost consume race,
+   * phone changed before stamping) is counted in the atomic attempt store and
+   * answers the identical generic OTP_INVALID. The 5th failed verify still
+   * answers OTP_INVALID but engages the 15-minute lock; further verifies
+   * answer TOO_MANY_ATTEMPTS before any account lookup. The fast-path lock
+   * pre-check is backed by recordFailure's atomic lock check, so a concurrent
+   * lock cannot be bypassed or double-counted.
+   */
+  async verifyPhoneOtp(phoneRaw: string, codeRaw: string): Promise<AuthResult> {
+    const phone = normalizePhoneNumber(phoneRaw);
+    if (!isValidIranianMobile(phone)) {
+      throw new IdentityDomainError('VALIDATION', 'Enter a valid phone number');
+    }
+    const code = normalizeDigits(codeRaw.trim());
+    if (!isValidPhoneOtpCode(code)) {
+      throw new IdentityDomainError('VALIDATION', 'Enter the 6-digit code');
+    }
+
+    if (!this.smsSender.isConfigured()) {
+      throw new IdentityDomainError(
+        'SMS_NOT_CONFIGURED',
+        'Phone login is not available right now',
+      );
+    }
+
+    if (await this.phoneOtpAttempts.isLocked(phone)) {
+      throw new IdentityDomainError(
+        'TOO_MANY_ATTEMPTS',
+        'Too many phone login attempts; try again later',
+      );
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { phone },
+      select: { id: true, role: true, email: true, status: true },
+    });
+    if (!user) {
+      throw await this.failedPhoneVerifyError(phone);
+    }
+
+    const token = await this.phoneOtpTokens.findLatestActive(user.id, phone);
+    if (!token) {
+      throw await this.failedPhoneVerifyError(phone);
+    }
+
+    if (!phoneOtpCodeMatchesHash(phone, code, token.codeHash)) {
+      throw await this.failedPhoneVerifyError(phone);
+    }
+
+    // Correct code on a suspended/inactive account is a hard 403, checked
+    // before consuming so the code is not burned by the rejection.
+    if (user.status === 'suspended' || user.status === 'inactive') {
+      throw new IdentityDomainError(
+        'INACTIVE_ACCOUNT',
+        'This account is not active',
+      );
+    }
+
+    const consumed = await this.phoneOtpTokens.consume(token.id);
+    if (!consumed) {
+      throw await this.failedPhoneVerifyError(phone);
+    }
+
+    // First successful phone login stamps phoneVerifiedAt; later logins
+    // never overwrite the original timestamp (updateMany where null). The
+    // phone snapshot guard ensures a number changed between token selection
+    // and this write is never verified on the new number.
+    const stamped = await this.prisma.user.updateMany({
+      where: { id: user.id, phone, phoneVerifiedAt: null },
+      data: { phoneVerifiedAt: new Date() },
+    });
+    if (stamped.count === 0) {
+      const current = await this.prisma.user.findUnique({
+        where: { id: user.id },
+        select: { phone: true },
+      });
+      if (!current || current.phone !== phone) {
+        throw await this.failedPhoneVerifyError(phone);
+      }
+      // Phone unchanged: the first-verify stamp already exists; proceed.
+    }
+    await this.phoneOtpAttempts.reset(phone);
+
+    return this.issueForUser(user);
+  }
+
   async getProfileForAuthUser(authUser: AuthUser): Promise<UserProfileView> {
     return this.profiles.getProfile(authUser);
   }
@@ -326,6 +490,19 @@ export class IdentityFacade {
         `Failed to send transactional email: ${redactEmailAddresses(detail)}`,
       );
     }
+  }
+
+  private async failedPhoneVerifyError(
+    phone: string,
+  ): Promise<IdentityDomainError> {
+    const failure = await this.phoneOtpAttempts.recordFailure(phone);
+    if (failure.alreadyLocked) {
+      return new IdentityDomainError(
+        'TOO_MANY_ATTEMPTS',
+        'Too many phone login attempts; try again later',
+      );
+    }
+    return new IdentityDomainError('OTP_INVALID', 'Invalid or expired code');
   }
 
   private async issueForUser(user: {

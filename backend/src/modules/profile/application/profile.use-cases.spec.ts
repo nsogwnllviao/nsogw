@@ -189,6 +189,117 @@ describe('Profile use cases', () => {
       ).rejects.toMatchObject({ code: 'CONFLICT' });
     });
 
+    it('clears phoneVerifiedAt when the phone number changes (WS2)', async () => {
+      const verifiedAt = new Date('2026-09-01T00:00:00.000Z');
+      repo.seed(
+        makeStudentUser({
+          phone: '09120000001',
+          phoneVerifiedAt: verifiedAt,
+          student: {
+            grade: 9,
+            track: null,
+            subjects: ['math'],
+            inviteCode: 'NOWVIS-9A2K',
+            schoolName: null,
+            birthYear: null,
+            profileCompletedAt: new Date(),
+          },
+        }),
+      );
+
+      const view = await updateMyProfile.execute(
+        {
+          id: '11111111-1111-1111-1111-111111111111',
+          role: 'student',
+          email: 'student@nowvis.app',
+          status: 'active',
+        },
+        {
+          fullName: 'آوا محمدی',
+          phone: '09120000002',
+          grade: 9,
+          subjects: ['math'],
+        },
+      );
+
+      expect(view.phone).toBe('09120000002');
+      expect(view.phoneVerifiedAt).toBeNull();
+    });
+
+    it('keeps phoneVerifiedAt when the same phone is re-saved (WS2)', async () => {
+      const verifiedAt = new Date('2026-09-01T00:00:00.000Z');
+      repo.seed(
+        makeStudentUser({
+          phone: '09120000001',
+          phoneVerifiedAt: verifiedAt,
+          student: {
+            grade: 9,
+            track: null,
+            subjects: ['math'],
+            inviteCode: 'NOWVIS-9A2K',
+            schoolName: null,
+            birthYear: null,
+            profileCompletedAt: new Date(),
+          },
+        }),
+      );
+
+      const view = await updateMyProfile.execute(
+        {
+          id: '11111111-1111-1111-1111-111111111111',
+          role: 'student',
+          email: 'student@nowvis.app',
+          status: 'active',
+        },
+        {
+          fullName: 'آوا محمدی',
+          phone: '09120000001',
+          grade: 9,
+          subjects: ['persian'],
+        },
+      );
+
+      expect(view.phoneVerifiedAt?.toISOString()).toBe(
+        verifiedAt.toISOString(),
+      );
+    });
+
+    it('clears phoneVerifiedAt when the phone is cleared (WS2)', async () => {
+      repo.seed(
+        makeStudentUser({
+          phone: '09120000001',
+          phoneVerifiedAt: new Date('2026-09-01T00:00:00.000Z'),
+          student: {
+            grade: 9,
+            track: null,
+            subjects: ['math'],
+            inviteCode: 'NOWVIS-9A2K',
+            schoolName: null,
+            birthYear: null,
+            profileCompletedAt: new Date(),
+          },
+        }),
+      );
+
+      const view = await updateMyProfile.execute(
+        {
+          id: '11111111-1111-1111-1111-111111111111',
+          role: 'student',
+          email: 'student@nowvis.app',
+          status: 'active',
+        },
+        {
+          fullName: 'آوا محمدی',
+          phone: null,
+          grade: 9,
+          subjects: ['math'],
+        },
+      );
+
+      expect(view.phone).toBeNull();
+      expect(view.phoneVerifiedAt).toBeNull();
+    });
+
     it('clears academic track when moving below grade 10', async () => {
       repo.seed(
         makeStudentUser({

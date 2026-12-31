@@ -257,12 +257,16 @@ export class InMemoryProfileRepository implements ProfileRepository {
     input: {
       fullName: string;
       phone: string | null;
+      clearPhoneVerifiedAt?: boolean;
       locale?: string;
       notifications?: { email?: boolean; sms?: boolean; push?: boolean };
     },
   ): void {
     user.fullName = input.fullName;
     user.phone = input.phone;
+    if (input.clearPhoneVerifiedAt) {
+      user.phoneVerifiedAt = null;
+    }
     if (input.locale) user.locale = input.locale;
     if (input.notifications?.email != null) {
       user.notifyEmail = input.notifications.email;
@@ -293,6 +297,7 @@ export function makeStudentUser(
     notifySms: true,
     notifyPush: true,
     emailVerifiedAt: new Date('2026-08-01T10:00:00.000Z'),
+    phoneVerifiedAt: null,
     createdAt: now,
     updatedAt: now,
     student: {
@@ -325,6 +330,7 @@ export function makeParentUser(
     notifySms: true,
     notifyPush: true,
     emailVerifiedAt: new Date('2026-08-01T10:00:00.000Z'),
+    phoneVerifiedAt: null,
     createdAt: now,
     updatedAt: now,
     student: null,
