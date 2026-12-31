@@ -60,7 +60,6 @@ export function Header() {
             <span className="font-display text-base font-bold tracking-tight text-foreground sm:text-xl">
               Nowvis
             </span>
-            <span className="mt-0.5 text-[11px] font-medium text-muted-fg">نوویس</span>
           </span>
         </Link>
 

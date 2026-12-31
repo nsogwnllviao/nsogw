@@ -12,7 +12,7 @@ export function Footer() {
           <div>
             <p className="font-display text-xl font-bold text-foreground">Nowvis</p>
             <p className="mt-1 text-sm text-muted-fg">
-              نوویس — یادگیری هوشمند برای پایه‌های اول تا دوازدهم
+              یادگیری هوشمند برای پایه‌های اول تا دوازدهم
             </p>
           </div>
         </div>

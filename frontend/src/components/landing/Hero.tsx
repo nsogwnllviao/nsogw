@@ -36,15 +36,6 @@ export function Hero() {
               Nowvis
             </motion.p>
 
-            <motion.p
-              initial={reduce ? false : { opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.12 }}
-              className="mt-3 text-lg font-semibold text-teal-200 sm:text-xl"
-            >
-              نوویس
-            </motion.p>
-
             <motion.h1
               initial={reduce ? false : { opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
